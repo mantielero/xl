@@ -1,0 +1,68 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: ${{ matrix.os }} / Nim ${{ matrix.nim }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        nim: ["2.0.16", "2.2.14"]
+    env:
+      CHOOSENIM_CHOOSE_VERSION: ${{ matrix.nim }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Nim
+        shell: bash
+        run: |
+          curl -sSfL https://nim-lang.org/choosenim/init.sh | sh -s -- -y
+          export PATH="$HOME/.nimble/bin:$PATH"
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            cygpath -w "$HOME/.nimble/bin" >> "$GITHUB_PATH"
+          else
+            echo "$HOME/.nimble/bin" >> "$GITHUB_PATH"
+          fi
+          nim --version
+
+      - name: Install dependencies
+        run: nimble install -y --depsOnly
+
+      - name: Check and run tests
+        run: nimble test
+
+      - name: Build examples
+        run: nimble example
+
+  sanitizers:
+    name: sanitizers / ubuntu-latest
+    runs-on: ubuntu-latest
+    env:
+      CHOOSENIM_CHOOSE_VERSION: "2.2.14"
+      NIMFLAGS: "--mm:orc -d:useMalloc --passC:-fsanitize=address,undefined --passL:-fsanitize=address,undefined"
+      ASAN_OPTIONS: "detect_leaks=0:halt_on_error=1"
+      UBSAN_OPTIONS: "halt_on_error=1:print_stacktrace=1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Nim
+        shell: bash
+        run: |
+          curl -sSfL https://nim-lang.org/choosenim/init.sh | sh -s -- -y
+          export PATH="$HOME/.nimble/bin:$PATH"
+          echo "$HOME/.nimble/bin" >> "$GITHUB_PATH"
+          nim --version
+
+      - name: Install dependencies
+        run: nimble install -y --depsOnly
+
+      - name: Run tests with AddressSanitizer and UndefinedBehaviorSanitizer
+        run: nimble test

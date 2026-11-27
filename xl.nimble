@@ -13,7 +13,7 @@ license       = "MIT"
 skipDirs      = @["examples", "docs"]
 
 # Dependencies
-requires "nim >= 1.6.0"
+requires "nim >= 2.0.16"
 requires "zippy >= 0.10.4"
 
 # Tests

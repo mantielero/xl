@@ -179,3 +179,34 @@ the code.
   writer at about 9 GiB RSS. OpenXLSX string writing is already pathological at
   100k. The numeric 1M workload still demonstrates the required scale and the
   memory gap, while the smaller levels show how each dataset type scales.
+
+## 2026-11-27 — Set the minimum supported Nim version to 2.0.16
+
+- **Decision:** require `nim >= 2.0.16` in `xl.nimble` and validate that version
+  in CI together with 2.2.14.
+- **Discarded alternative:** keep the inherited `nim >= 1.6.0` requirement.
+- **Reason:** the test harness imports `std/syncio`, which Nim 1.6.20 does not
+  provide. A clean Nim 2.0.16 environment with only the declared dependencies
+  passes `nimble test`; 2.0.16 is the oldest tested toolchain, so the package
+  metadata now reflects reality.
+
+## 2026-11-27 — Install Nim in CI with the official choosenim script
+
+- **Decision:** `.github/workflows/test.yml` installs pinned Nim versions with
+  `https://nim-lang.org/choosenim/init.sh` and adds `~/.nimble/bin` to
+  `GITHUB_PATH`.
+- **Discarded alternative:** use third-party setup-Nim GitHub Actions.
+- **Reason:** the official script supports Linux, macOS and Windows, and the
+  version is pinned through `CHOOSENIM_CHOOSE_VERSION`. No extra action
+  dependency has to be trusted or maintained.
+
+## 2026-11-27 — Run sanitized tests on Linux
+
+- **Decision:** a separate `sanitizers` job runs `nimble test` with
+  `-d:useMalloc`, AddressSanitizer and UndefinedBehaviorSanitizer. Leak checks
+  are disabled because the objective is memory-safety and undefined behaviour,
+  not allocator accounting.
+- **Discarded alternative:** add sanitizer flags to the normal OS matrix.
+- **Reason:** sanitizer builds are slower and platform-sensitive. A dedicated
+  Linux job keeps the normal matrix fast while satisfying the security
+  requirement.
