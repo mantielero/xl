@@ -107,9 +107,7 @@ const
   endOfCentralDirSignature = 0x06054b50'u32
   zip64EndOfCentralDirSignature = 0x06064b50'u32
   zip64LocatorSignature = 0x07064b50'u32
-  dataDescriptorSignature = 0x08074b50'u32
   zip64ExtraId = 0x0001'u16
-  flagDataDescriptor = 0x0008'u16
   flagUtf8 = 0x0800'u16
   maxCommentLen = 65535
 

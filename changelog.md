@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Add an OPC layer in `xl/opc.nim` with content-type resolution, relationship
+  parsing, relative target resolution and raw-byte access to unknown parts,
+  with unit tests in `tests/unit/topc.nim`.
 * Add a streaming ZIP layer in `xl/zipio.nim` with mmap central-directory
   parsing, ZIP64, stored/deflate entries, data descriptors, incremental CRC32,
   security limits and unit tests in `tests/unit/tzipio.nim`.

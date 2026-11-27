@@ -12,6 +12,7 @@ nimcache/
 /tests/dates/tdates
 /tests/unit/txmlcmp
 /tests/unit/tzipio
+/tests/unit/topc
 /tests/integration/tdifferential
 /tests/contract/tgolden
 /tools/xmlcmp

@@ -211,6 +211,21 @@ the code.
   Linux job keeps the normal matrix fast while satisfying the security
   requirement.
 
+## 2026-11-27 — OPC layer with raw-byte parts
+
+- **Decision:** `xl/opc.nim` reads `[Content_Types].xml` and `.rels` parts with
+  `std/xmlparser` as an initial bridge, indexes all other parts by normalized
+  name and returns their unmodified bytes through `readPart`. Internal
+  relationship targets are resolved relative to the source part, external ones
+  are kept verbatim, and names are matched case-insensitively.
+- **Discarded alternative:** parse and re-serialize every XML part eagerly with
+  a generic DOM.
+- **Reason:** lossless editing requires that parts we do not understand remain
+  byte-identical. Parsing only the two small OPC metadata kinds keeps the
+  critical path free of DOM allocations while still giving callers resolved
+  relationships. The plan already allows `std/xmltree` as a bridge until the
+  DOM-free tokenizer from task 1.4 is available.
+
 ## 2026-11-27 — Streaming ZIP reader with own inflate
 
 - **Decision:** `xl/zipio.nim` opens archives with `std/memfiles`, parses the
