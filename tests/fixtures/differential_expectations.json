@@ -1,0 +1,369 @@
+{
+  "cellDifferences": [
+    {
+      "cell": "A1",
+      "expected": "inline string\nLine 2\nLine 3",
+      "observed": "",
+      "path": "tests/fixtures/calamine/richtext-namespaced.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B1",
+      "expected": "Month",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B10",
+      "expected": "2006",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B11",
+      "expected": "2006",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B12",
+      "expected": "2006",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B13",
+      "expected": "2006",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B14",
+      "expected": "2007",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B15",
+      "expected": "2007",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B16",
+      "expected": "2007",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B17",
+      "expected": "2007",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B18",
+      "expected": "2007",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B19",
+      "expected": "2007",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B2",
+      "expected": "2006",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B20",
+      "expected": "2007",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B21",
+      "expected": "2007",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B22",
+      "expected": "2007",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B23",
+      "expected": "2007",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B24",
+      "expected": "2007",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B25",
+      "expected": "2007",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B3",
+      "expected": "2006",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B4",
+      "expected": "2006",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B5",
+      "expected": "2006",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B6",
+      "expected": "2006",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B7",
+      "expected": "2006",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B8",
+      "expected": "2006",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "B9",
+      "expected": "2006",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "C1",
+      "expected": "Budget ",
+      "observed": "",
+      "path": "tests/fixtures/closedxml/inlined_richtext.xlsx",
+      "reason": "Baseline inlineStr loader collects only <r> runs and ignores a direct <t> child, including namespace-prefixed <x:t>; rich strings are planned for 5.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells / 5.1 rich strings"
+    },
+    {
+      "cell": "A1",
+      "expected": "TRUE",
+      "observed": "1",
+      "path": "tests/fixtures/libxlsxwriter/types02.xlsx",
+      "reason": "Baseline exposes a cached boolean as the raw 1/0 value instead of TRUE/FALSE; typed cell values are planned for 2.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells"
+    },
+    {
+      "cell": "A2",
+      "expected": "FALSE",
+      "observed": "0",
+      "path": "tests/fixtures/libxlsxwriter/types02.xlsx",
+      "reason": "Baseline exposes a cached boolean as the raw 1/0 value instead of TRUE/FALSE; typed cell values are planned for 2.1.",
+      "sheet": "Sheet1",
+      "task": "2.1 typed cells"
+    }
+  ],
+  "loadFailures": [],
+  "schemaVersion": 1,
+  "sheetFailures": [
+    {
+      "error": "ml_out not found",
+      "path": "tests/fixtures/calamine/strict_iso_paths.xlsx",
+      "reason": "Baseline recognises only transitional OOXML namespaces, so Strict packages expose no sheets; Strict support is planned for 1.4/1.5.",
+      "sheet": "ml_out",
+      "task": "1.4 tokenizer / 1.5 migration"
+    },
+    {
+      "error": "First Sheet not found",
+      "path": "tests/fixtures/apache_poi/SampleSS.strict.xlsx",
+      "reason": "Baseline recognises only transitional OOXML namespaces, so Strict packages expose no sheets; Strict support is planned for 1.4/1.5.",
+      "sheet": "First Sheet",
+      "task": "1.4 tokenizer / 1.5 migration"
+    },
+    {
+      "error": "Sheet Number 2 not found",
+      "path": "tests/fixtures/apache_poi/SampleSS.strict.xlsx",
+      "reason": "Baseline recognises only transitional OOXML namespaces, so Strict packages expose no sheets; Strict support is planned for 1.4/1.5.",
+      "sheet": "Sheet Number 2",
+      "task": "1.4 tokenizer / 1.5 migration"
+    },
+    {
+      "error": "Sheet3 not found",
+      "path": "tests/fixtures/apache_poi/SampleSS.strict.xlsx",
+      "reason": "Baseline recognises only transitional OOXML namespaces, so Strict packages expose no sheets; Strict support is planned for 1.4/1.5.",
+      "sheet": "Sheet3",
+      "task": "1.4 tokenizer / 1.5 migration"
+    },
+    {
+      "error": "Sheet1 not found",
+      "path": "tests/fixtures/apache_poi/SimpleStrict.xlsx",
+      "reason": "Baseline recognises only transitional OOXML namespaces, so Strict packages expose no sheets; Strict support is planned for 1.4/1.5.",
+      "sheet": "Sheet1",
+      "task": "1.4 tokenizer / 1.5 migration"
+    },
+    {
+      "error": "Sheet Number 2 not found",
+      "path": "tests/fixtures/apache_poi/SimpleStrict.xlsx",
+      "reason": "Baseline recognises only transitional OOXML namespaces, so Strict packages expose no sheets; Strict support is planned for 1.4/1.5.",
+      "sheet": "Sheet Number 2",
+      "task": "1.4 tokenizer / 1.5 migration"
+    }
+  ],
+  "sourceDisagreements": [
+    {
+      "cell": "A3",
+      "path": "tests/fixtures/calamine/date.xlsx",
+      "reason": "openpyxl maps the elapsed-time number format to timedelta; calamine keeps the Excel serial value. The canonical value is the serial, which is what xl exposes as a cell value.",
+      "sheet": "Sheet1",
+      "task": "2.3 dates"
+    },
+    {
+      "cell": "A3",
+      "path": "tests/fixtures/calamine/date_1904.xlsx",
+      "reason": "openpyxl maps the elapsed-time number format to timedelta; calamine keeps the Excel serial value. The canonical value is the serial, which is what xl exposes as a cell value.",
+      "sheet": "Sheet1",
+      "task": "2.3 dates"
+    },
+    {
+      "cell": "*",
+      "path": "tests/fixtures/calamine/strict_iso_paths.xlsx",
+      "reason": "openpyxl 3.1.5 exposes no sheets for this Strict OOXML package; calamine reads it. Canonical values come from calamine.",
+      "sheet": "ml_out",
+      "task": "openpyxl 3.1.5 Strict OOXML limitation"
+    },
+    {
+      "cell": "*",
+      "path": "tests/fixtures/apache_poi/SampleSS.strict.xlsx",
+      "reason": "openpyxl 3.1.5 exposes no sheets for this Strict OOXML package; calamine reads it. Canonical values come from calamine.",
+      "sheet": "First Sheet",
+      "task": "openpyxl 3.1.5 Strict OOXML limitation"
+    },
+    {
+      "cell": "*",
+      "path": "tests/fixtures/apache_poi/SampleSS.strict.xlsx",
+      "reason": "openpyxl 3.1.5 exposes no sheets for this Strict OOXML package; calamine reads it. Canonical values come from calamine.",
+      "sheet": "Sheet Number 2",
+      "task": "openpyxl 3.1.5 Strict OOXML limitation"
+    },
+    {
+      "cell": "*",
+      "path": "tests/fixtures/apache_poi/SampleSS.strict.xlsx",
+      "reason": "openpyxl 3.1.5 exposes no sheets for this Strict OOXML package; calamine reads it. Canonical values come from calamine.",
+      "sheet": "Sheet3",
+      "task": "openpyxl 3.1.5 Strict OOXML limitation"
+    },
+    {
+      "cell": "*",
+      "path": "tests/fixtures/apache_poi/SimpleStrict.xlsx",
+      "reason": "openpyxl 3.1.5 exposes no sheets for this Strict OOXML package; calamine reads it. Canonical values come from calamine.",
+      "sheet": "Sheet1",
+      "task": "openpyxl 3.1.5 Strict OOXML limitation"
+    },
+    {
+      "cell": "*",
+      "path": "tests/fixtures/apache_poi/SimpleStrict.xlsx",
+      "reason": "openpyxl 3.1.5 exposes no sheets for this Strict OOXML package; calamine reads it. Canonical values come from calamine.",
+      "sheet": "Sheet Number 2",
+      "task": "openpyxl 3.1.5 Strict OOXML limitation"
+    }
+  ]
+}

@@ -1,3 +1,8 @@
+Unreleased
+----------
+* Fix non-terminating relationship ID allocation when a workbook uses
+  non-contiguous `rId` values.
+
 Version 1.1.0
 -------------
 * Optimize the code.

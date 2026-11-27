@@ -1,0 +1,9 @@
+[package]
+name = "xl-reference-calamine"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+calamine = "=0.38.0"
+serde_json = "1"

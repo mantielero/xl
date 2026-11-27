@@ -69,3 +69,36 @@ the code.
 - **Reason:** `AGENTS.md` requires `nimble test` after every change, but the
   baseline package defined only `example` and `sweep`. This documents the
   reference command change required by section 4.
+
+## 2026-11-27 — Differential reference source and normalization
+
+- **Decision:** precompute `tests/fixtures/reference.json` with calamine 0.38.0
+  as the canonical numeric/date source and check every cell against openpyxl
+  3.1.5. Raw dumps from both readers are retained. Source disagreements are
+  curated in `differential_expectations.json` with a reason and a target task.
+- **Discarded alternative:** generate the expected values only with openpyxl.
+- **Reason:** openpyxl 3.1.5 exposes no sheets for Strict OOXML fixtures and
+  treats elapsed-time formats as `timedelta`, while calamine reads both. Using
+  two independent readers and recording their disagreements avoids mistaking a
+  reference-tool limitation for an `xl` bug.
+
+## 2026-11-27 — Curate baseline differential gaps instead of blessing them
+
+- **Decision:** `tests/integration/tdifferential.nim` allows only the exact
+  differences recorded in `differential_expectations.json`: Strict OOXML sheets
+  invisible to `xl`, direct inline `<t>` strings dropped, and booleans returned
+  as raw `1`/`0`. Each entry pins the expected and observed value and must be
+  consumed exactly once.
+- **Discarded alternative:** skip fixtures that `xl` reads differently.
+- **Reason:** skipping hides regressions. A curated gap is visible, assigned to
+  a later phase, and fails the test if it disappears or changes.
+
+## 2026-11-27 — Fix non-terminating relationship ID allocation
+
+- **Decision:** increment `n` in `XlRels.nextId` (`xl.nim`) after a collision.
+- **Discarded alternative:** exclude the affected fixture from the differential
+  corpus.
+- **Reason:** `nextId` looped forever whenever `rId<len+1>` was already used,
+  for example in `closedxml/inlined_richtext.xlsx` (IDs `rId3` and `rId6`).
+  The one-line fix has no API impact and keeps the differential test from
+  hanging.

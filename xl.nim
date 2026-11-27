@@ -1430,6 +1430,7 @@ proc nextId(rels: XlRels): string =
   while true:
     result = "rId" & $n
     if result notin rels: break
+    inc n
 
 proc add(rels: var XlRels, rel: XlRel): string {.discardable, inline.} =
   result = rels.nextId()

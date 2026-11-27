@@ -146,3 +146,23 @@ the DOM (`$$`). Untouched OPC parts keep their XML bytes but are recompressed.
   duplicate-name overwrites or path traversal in principle.
 - No tests beyond `tests/dates/tdates.nim`; golden tests for the public API
   (Phase 0.7) must be created before refactoring.
+
+## 6. Findings added by the differential-read tests (task 0.4)
+
+- `XlRels.nextId (xl.nim:1428-1434)` started at `rels.len + 1` but never
+  incremented `n` after a collision. A workbook with relationship IDs `rId3`
+  and `rId6` (`tests/fixtures/closedxml/inlined_richtext.xlsx`) therefore hung
+  in `createSharedStrings (xl.nim:2239-2243)`. Fixed by adding `inc n`; no API
+  change.
+- `XlRiches.load (xl.nim:1238-1246)` iterates only `<r>` children. A direct
+  `<t>` inside `<is>` (`calamine/richtext-namespaced.xlsx:A1` and all inline
+  strings in `closedxml/inlined_richtext.xlsx`) is dropped. Curated for 2.1/5.1.
+- `parseCell (xl.nim:1620-1658)` copies `<v>` verbatim for `t="b"`, so booleans
+  appear as `1`/`0` instead of `TRUE`/`FALSE`. Curated for 2.1.
+- Strict OOXML URIs are absent from the namespace constants (`xl.nim:29-38`),
+  so `load (xl.nim:2254-2298)` creates no sheets for Strict fixtures even when
+  calamine reads them. Curated for 1.4/1.5.
+
+The complete machine-readable list is in
+`tests/fixtures/differential_expectations.json`; the comparison rules are in
+`tests/fixtures/DIFFERENTIALS.md`.
