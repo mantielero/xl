@@ -102,3 +102,80 @@ the code.
   for example in `closedxml/inlined_richtext.xlsx` (IDs `rId3` and `rId6`).
   The one-line fix has no API impact and keeps the differential test from
   hanging.
+
+## 2026-11-27 — Keep baseline benchmark dependencies outside the repository
+
+- **Decision:** `bench/setup.sh` downloads and builds calamine 0.38.0,
+  rust_xlsxwriter 0.104.0, libxlsxwriter 1.2.5, xlsxio 0.2.37 and OpenXLSX
+  0.5.1 in `${BENCH_DEPS_DIR:-/tmp/opencode/bench-deps}`, outside the repository.
+- **Discarded alternative:** vendor those sources into `bench/` or add Nim
+  bindings as package dependencies.
+- **Reason:** the baseline must compare independent implementations without
+  changing the dependency graph of the core library. The script verifies
+  download checksums and records the pins in `bench/RESULTS.md`.
+
+## 2026-11-27 — Build OpenXLSX against system packages
+
+- **Decision:** patch only the downloaded benchmark copy of OpenXLSX 0.5.1
+  from `pugixml::static` to `pugixml::pugixml`, and configure with
+  `CMAKE_POLICY_VERSION_MINIMUM=3.5`, `OPENXLSX_LOCAL_PACKAGES_ONLY=ON` and
+  `OPENXLSX_ENABLE_LIBZIP=ON`.
+- **Discarded alternative:** let CMake fetch miniz and other dependencies with
+  `FETCH_DEPS_AUTO`.
+- **Reason:** the fetched miniz 3.0.2 uses `cmake_minimum_required` below 3.5,
+  which CMake 4.5 rejects, and the installed pugixml package exports
+  `pugixml::pugixml`, not `pugixml::static`. This keeps the benchmark build
+  reproducible with system packages.
+
+## 2026-11-27 — Link xlsxio benchmarks against shared libraries
+
+- **Decision:** link `read_xlsxio` and `write_xlsxio` against
+  `libxlsxio_read.so`/`libxlsxio_write.so` plus `-lminizip -lexpat -lz`.
+- **Discarded alternative:** link the static `libxlsxio_*.a` files.
+- **Reason:** the static archives contain unresolved `unz*` references because
+  the distribution expects minizip separately. The shared libraries carry the
+  correct dependencies and produce a working reader and writer.
+
+## 2026-11-27 — Measure benchmarks in isolated child processes
+
+- **Decision:** `bench/bench.py` runs each command through `bench/time_one.py`,
+  records wall time with `perf_counter` and peak RSS with
+  `getrusage(RUSAGE_CHILDREN)`, then keeps the fastest sample.
+- **Discarded alternative:** use `/usr/bin/time -v` or a single long-lived
+  runner process.
+- **Reason:** `/usr/bin/time` is not installed in this environment, and a fresh
+  child makes `ru_maxrss` attributable to exactly one benchmark command.
+
+## 2026-11-27 — Run baseline benchmarks at increasing levels
+
+- **Decision:** `bench/bench.py` measures 10k, 100k and 1m rows (always 10
+  columns), writes `results.json` after every command and merges results from
+  partial runs. The default level set is 10k and 100k; 1m is requested with
+  `--levels 1m`.
+- **Discarded alternative:** run only the required 1m dataset in one long pass
+  and write results at the end.
+- **Reason:** a first 1m pass took more than six minutes and the baseline `xl`
+  writer was killed at about 9 GiB RSS (signal 9). Smaller levels expose the
+  scaling trend quickly and preserve completed measurements if a run is
+  interrupted. The 1m level remains available for the required baseline.
+
+## 2026-11-27 — Reuse cached benchmark measurements
+
+- **Decision:** `bench.py run` skips measurements already present in
+  `results.json`; `--force` repeats them. Each command also has a configurable
+  timeout, lowered to 120 seconds for the progressive comparison.
+- **Discarded alternative:** rerun the whole matrix after every interruption.
+- **Reason:** OpenXLSX writing 100k string rows took more than nine minutes with
+  its row-iterator API. Reusing cached entries keeps an anomalous library slow
+  without replaying every healthy measurement; a timeout records the anomaly as
+  a failed sample instead of blocking the rest of the matrix.
+
+## 2026-11-27 — Use the numeric dataset for the 1M level
+
+- **Decision:** run the full reader/writer matrix at 1,000,000 rows only for the
+  `numbers` dataset; keep `strings` and `dates` at 10k and 100k.
+- **Discarded alternative:** run all three 1M datasets for every library.
+- **Reason:** the first full 1M pass exceeded six minutes and killed the `xl`
+  writer at about 9 GiB RSS. OpenXLSX string writing is already pathological at
+  100k. The numeric 1M workload still demonstrates the required scale and the
+  memory gap, while the smaller levels show how each dataset type scales.

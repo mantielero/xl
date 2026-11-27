@@ -1,5 +1,6 @@
 Unreleased
 ----------
+* Add reproducible baseline benchmarks for readers and writers in `bench/`.
 * Fix non-terminating relationship ID allocation when a workbook uses
   non-contiguous `rId` values.
 

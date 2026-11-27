@@ -1,0 +1,26 @@
+[package]
+name = "xl-bench-rust"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "generate"
+path = "src/bin/generate.rs"
+
+[[bin]]
+name = "read_calamine"
+path = "src/bin/read_calamine.rs"
+
+[[bin]]
+name = "write_rust_xlsxwriter"
+path = "src/bin/write_rust_xlsxwriter.rs"
+
+[dependencies]
+calamine = "=0.38.0"
+rust_xlsxwriter = "=0.104.0"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
