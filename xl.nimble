@@ -16,6 +16,12 @@ skipDirs      = @["examples", "docs"]
 requires "nim >= 1.6.0"
 requires "zippy >= 0.10.4"
 
+# Tests
+task test, "Run unit and integration tests":
+  exec "nim check --mm:orc xl.nim"
+  exec "nim c -r --mm:orc tests/unit/txmlcmp.nim"
+  exec "nim c -r --mm:orc tests/dates/tdates.nim"
+
 # Examples
 task example, "Build all the examples":
   withDir "examples":

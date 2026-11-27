@@ -1,0 +1,11 @@
+nimcache/
+*.o
+*.a
+*.so
+*.dll
+*.exe
+
+# Compiled test and tool binaries
+/tests/dates/tdates
+/tests/unit/txmlcmp
+/tools/xmlcmp

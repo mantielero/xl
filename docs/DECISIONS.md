@@ -47,3 +47,25 @@ the code.
   redistribution terms of third-party LibreOffice files. The selected files
   cover empty cells, hidden rows/columns and inline rich text without that
   uncertainty.
+
+## 2026-11-27 — XML parity comparison rules
+
+- **Decision:** `tools/xmlcmp.nim` ignores attribute order, namespace
+  declarations, prefix names, comments and formatting whitespace by default.
+  Element order, attribute values and non-whitespace text remain significant.
+  `--exact-text`, `--keep-prefixes` and `--keep-namespace-declarations` restore
+  the stricter behaviour.
+- **Discarded alternative:** byte-for-byte XML comparison.
+- **Reason:** different generators emit different prefixes, namespace
+  declarations and indentation for the same OOXML document. Byte comparison
+  would produce false negatives; the options still allow strict inspection.
+
+## 2026-11-27 — Add a `nimble test` task
+
+- **Decision:** define a `test` task in `xl.nimble` that runs `nim check` on the
+  library and compiles/runs the XML parity unit test and the existing date
+  test.
+- **Discarded alternative:** keep invoking `nim c -r` manually.
+- **Reason:** `AGENTS.md` requires `nimble test` after every change, but the
+  baseline package defined only `example` and `sweep`. This documents the
+  reference command change required by section 4.
