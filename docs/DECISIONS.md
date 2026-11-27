@@ -211,6 +211,24 @@ the code.
   Linux job keeps the normal matrix fast while satisfying the security
   requirement.
 
+## 2026-11-27 — Streaming ZIP reader with own inflate
+
+- **Decision:** `xl/zipio.nim` opens archives with `std/memfiles`, parses the
+  central directory (including ZIP64) without copying entry data, and inflates
+  each entry on demand into a caller-provided buffer with a fixed 32 KiB history
+  window. The reader also validates CRC32 incrementally with slicing-by-8,
+  rejects unsafe paths and enforces configurable resource limits. `readEntry`
+  is a convenience wrapper for small parts; streaming callers use `openEntry`
+  and `read`.
+- **Discarded alternative:** keep using `zippy`'s `openZipArchive`/`extractFile`.
+- **Reason:** the installed zippy 0.10.20 uses mmap for the archive but
+  `extractFile` inflates the whole entry into a `string`, and its public
+  `zippy/inflate.nim` only exposes the non-incremental `inflate(dst, src, len,
+  pos)` API. Phase 1 requires bounded memory while reading sheet XML, so we
+  implemented streaming inflate locally instead of adding a dependency or
+  waiting for an upstream zippy API change. The new module is additive and
+  imported only by tests for now; the existing public API is unchanged.
+
 ## 2026-11-27 — Freeze the public API with golden tests
 
 - **Decision:** record `3f4a3ee50eff48e03502a6d3a5dc335ff9ba00b6` in
