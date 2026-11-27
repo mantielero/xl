@@ -211,6 +211,21 @@ the code.
   Linux job keeps the normal matrix fast while satisfying the security
   requirement.
 
+## 2026-11-27 — Copy compressed bytes on save
+
+- **Decision:** `xl/zipwriter.nim` writes local headers with final CRC and
+  sizes, `addRaw` copies a source entry's compressed bytes verbatim and
+  `addEntry` compresses only newly serialized content. `XlOpcPackage.save`
+  iterates the source directory, rewrites dirty parts and copies everything
+  else; saving to the same path goes through a temporary file.
+- **Discarded alternative:** delete and recreate the whole ZIP on every save
+  by inflating every part and calling `zippy.compress` again.
+- **Reason:** the lossless requirement is about part bytes, but recompression
+  also costs time and can change the compressed representation of parts we do
+  not understand. Copying compressed bytes preserves them exactly and avoids
+  that work. Classic ZIP sizes are checked at write time; ZIP64 writing is
+  deliberately out of scope for this task and raises a clear error.
+
 ## 2026-11-27 — OPC layer with raw-byte parts
 
 - **Decision:** `xl/opc.nim` reads `[Content_Types].xml` and `.rels` parts with

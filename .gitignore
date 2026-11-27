@@ -13,6 +13,7 @@ nimcache/
 /tests/unit/txmlcmp
 /tests/unit/tzipio
 /tests/unit/topc
+/tests/unit/tdirty
 /tests/integration/tdifferential
 /tests/contract/tgolden
 /tools/xmlcmp

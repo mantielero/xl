@@ -16,9 +16,10 @@
 ## Small XML parts are parsed with `std/xmlparser` as an initial bridge; the
 ## DOM-free tokenizer planned in task 1.4 will replace that dependency later.
 
-import std/[strtabs, strutils, tables, xmlparser, xmltree]
+import std/[os, strtabs, strutils, tables, xmlparser, xmltree]
 import ./zipio
-export zipio
+import ./zipwriter
+export zipio, zipwriter
 
 runnableExamples:
   import std/os
@@ -68,6 +69,9 @@ type
     defaults: Table[string, string]
     overrides: Table[string, string]
     rels: Table[string, seq[XlRelationship]]
+    dirty: Table[string, string]
+    path: string
+    limits: XlZipLimits
 
 const
   contentTypesPart = "[Content_Types].xml"
@@ -230,41 +234,52 @@ proc contentTypeFor(pkg: XlOpcPackage, name: string): string =
       return pkg.defaults[extension]
   defaultContentType
 
-proc openPackage*(path: string, limits = defaultZipLimits()): XlOpcPackage =
-  ## Open `path`, parse its content types and relationships, and index parts.
-  result = XlOpcPackage()
-  result.zip = openZip(path, limits)
+proc loadPackage(pkg: XlOpcPackage, path: string, limits: XlZipLimits) =
+  pkg.path = path
+  pkg.limits = limits
+  pkg.parts.setLen(0)
+  pkg.byName.clear()
+  pkg.defaults.clear()
+  pkg.overrides.clear()
+  pkg.rels.clear()
+  pkg.dirty.clear()
+  pkg.zip = openZip(path, limits)
   try:
-    if not result.zip.hasEntry(contentTypesPart):
+    if not pkg.zip.hasEntry(contentTypesPart):
       failOpc("OPC package has no " & contentTypesPart)
-    parseContentTypes(result.zip.readEntry(contentTypesPart),
-                       result.defaults, result.overrides)
+    parseContentTypes(pkg.zip.readEntry(contentTypesPart),
+                       pkg.defaults, pkg.overrides)
 
-    for entry in result.zip.entries:
+    for entry in pkg.zip.entries:
       if entry.kind != zkFile:
         continue
       if entry.name == contentTypesPart or entry.name.endsWith(".rels"):
         continue
       let name = normalizePartName(entry.name, "part name")
       let lowered = asciiLower(name)
-      if lowered in result.byName:
+      if lowered in pkg.byName:
         failOpc("duplicate OPC part: " & name)
-      result.byName[lowered] = result.parts.len
-      result.parts.add XlOpcPart(
+      pkg.byName[lowered] = pkg.parts.len
+      pkg.parts.add XlOpcPart(
         name: name,
-        contentType: result.contentTypeFor(name),
+        contentType: pkg.contentTypeFor(name),
         size: entry.uncompressedSize
       )
 
-    for entry in result.zip.entries:
+    for entry in pkg.zip.entries:
       if entry.kind != zkFile or not entry.name.endsWith(".rels"):
         continue
       let source = sourceOfRelsPart(entry.name)
-      result.rels[asciiLower(source)] =
-        parseRelationships(result.zip.readEntry(entry.name), source)
+      pkg.rels[asciiLower(source)] =
+        parseRelationships(pkg.zip.readEntry(entry.name), source)
   except CatchableError:
-    result.zip.close()
+    pkg.zip.close()
     raise
+
+proc openPackage*(path: string, limits = defaultZipLimits()): XlOpcPackage =
+  ## Open `path`, parse its content types and relationships, and index parts.
+  result = XlOpcPackage()
+  result.loadPackage(path, limits)
 
 proc close*(pkg: XlOpcPackage) =
   ## Release the underlying memory mapping. Calls after this one are undefined.
@@ -301,3 +316,49 @@ proc readPart*(pkg: XlOpcPackage, part: XlOpcPart): string =
 proc relationships*(pkg: XlOpcPackage, sourcePart = ""): seq[XlRelationship] =
   ## Relationships owned by `sourcePart`; the empty name means the package.
   pkg.rels.getOrDefault(asciiLower(sourcePart))
+
+proc markDirty*(pkg: XlOpcPackage, name, content: string) =
+  ## Replace the bytes of an existing part. The change is applied by `save`.
+  if not pkg.hasPart(name):
+    failOpc("cannot mark unknown part as dirty: " & name)
+  pkg.dirty[asciiLower(name)] = content
+
+proc isDirty*(pkg: XlOpcPackage, name: string): bool {.inline.} =
+  ## Whether `name` has unsaved changes.
+  asciiLower(name) in pkg.dirty
+
+proc save*(pkg: XlOpcPackage, path: string) =
+  ## Save to `path`, then reload from the result.
+  ##
+  ## Clean entries are copied as compressed bytes without inflation or
+  ## recompression; only dirty parts are serialized again. Saving to the same
+  ## path uses a temporary file so the source memory mapping stays valid until
+  ## it is closed.
+  let samePath = path == pkg.path
+  let target = if samePath: path & ".xl-tmp" else: path
+  let writer = openZipWriter(target)
+  try:
+    for entry in pkg.zip.entries:
+      if entry.kind == zkDirectory:
+        writer.addEntry(entry.name, "", stored = true)
+        continue
+      let lowered = asciiLower(entry.name)
+      if pkg.dirty.hasKey(lowered):
+        writer.addEntry(entry.name, pkg.dirty[lowered])
+      else:
+        writer.addRaw(entry.name, pkg.zip.rawEntryData(entry.name),
+                      entry.crc32, entry.uncompressedSize)
+    writer.close()
+  except CatchableError:
+    writer.abort()
+    removeFile(target)
+    raise
+
+  pkg.zip.close()
+  if samePath:
+    try:
+      removeFile(path)
+    except IOError:
+      discard
+    moveFile(target, path)
+  pkg.loadPackage(path, pkg.limits)

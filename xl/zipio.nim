@@ -63,6 +63,12 @@ type
     uncompressedSize*: int
     localHeaderOffset*: int
 
+  XlZipRawData* = object
+    ## Borrowed view of an entry's compressed bytes in the memory mapping.
+    ## The pointer is valid until `close` is called on the archive.
+    data*: ptr UncheckedArray[byte]
+    len*: int
+
   XlZipArchive* = ref object
     memFile: MemFile
     data: ptr UncheckedArray[byte]
@@ -599,14 +605,13 @@ proc finishEntry(reader: XlZipReader) =
     failFormat("CRC32 check failed for ZIP entry: " & reader.entry.name)
   reader.finished = true
 
-proc openEntry*(archive: XlZipArchive, name: string): XlZipReader =
-  ## Prepare a streaming reader for `name`.
-  let e = archive.entry(name)
+proc entryDataStart(archive: XlZipArchive, e: XlZipEntry): int =
+  ## Validate the local header and return the offset of the compressed bytes.
   if e.kind != zkFile:
-    failFormat("ZIP entry is a directory: " & name)
+    failFormat("ZIP entry is a directory: " & e.name)
   requireRange(archive.size, e.localHeaderOffset, 30, "local file header")
   if read32(archive.data, e.localHeaderOffset) != localHeaderSignature:
-    failFormat("invalid local file header for: " & name)
+    failFormat("invalid local file header for: " & e.name)
   if read16(archive.data, e.localHeaderOffset + 8) !=
      (if e.compression == zmStored: 0'u16 else: 8'u16):
     failFormat("local and central compression methods differ")
@@ -623,6 +628,29 @@ proc openEntry*(archive: XlZipArchive, name: string): XlZipReader =
     if char(archive.data[nameStart + i]) != e.name[i]:
       failFormat("local and central file names differ")
   requireRange(archive.size, dataStart, e.compressedSize, "entry data")
+  result = dataStart
+
+proc rawEntryData*(archive: XlZipArchive, name: string): XlZipRawData =
+  ## Borrow the compressed bytes of `name` without inflating or copying them.
+  ## This is what a lossless save uses to copy an unmodified part verbatim.
+  let e = archive.entry(name)
+  let dataStart = archive.entryDataStart(e)
+  result = XlZipRawData(
+    data: cast[ptr UncheckedArray[byte]](archive.data[dataStart].addr),
+    len: e.compressedSize
+  )
+
+proc zipCrc32*(data: string): uint32 =
+  ## CRC32 of a byte string, matching the value stored in ZIP entries.
+  if data.len == 0: return 0
+  var state = initCrc()
+  state.updateCrc(cast[ptr UncheckedArray[byte]](data[0].addr), data.len)
+  state.finalCrc()
+
+proc openEntry*(archive: XlZipArchive, name: string): XlZipReader =
+  ## Prepare a streaming reader for `name`.
+  let e = archive.entry(name)
+  let dataStart = archive.entryDataStart(e)
 
   result = XlZipReader(
     archive: archive,

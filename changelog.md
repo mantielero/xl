@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Add dirty tracking to the OPC layer with `markDirty`/`save`; unchanged ZIP
+  entries are copied as compressed bytes without recompression, with unit tests
+  in `tests/unit/tdirty.nim`.
 * Add an OPC layer in `xl/opc.nim` with content-type resolution, relationship
   parsing, relative target resolution and raw-byte access to unknown parts,
   with unit tests in `tests/unit/topc.nim`.
