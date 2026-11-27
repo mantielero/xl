@@ -109,7 +109,7 @@ Each task states its deliverable and verification. Mark it with `[x]` in this fi
 - [x] **0.4 Differential read tests.** A script that reads each fixture with `xl` and with calamine/openpyxl (in a separate environment) and compares cell values. The reference data can be precomputed and stored as JSON.
 - [x] **0.5 Baseline benchmarks.** `bench/`: datasets at 10k/100k and 1M rows × 10 columns (numbers at 1M; strings and dates at 10k/100k). Measure baseline `xl` against calamine, xlsxio, libxlsxwriter, rust_xlsxwriter and OpenXLSX: time, peak RAM and output size. Results in `bench/RESULTS.md`; the level strategy is recorded in `docs/DECISIONS.md`.
 - [x] **0.6 CI.** Build and test on Linux, macOS and Windows with Nim 2.0.16 and 2.2.14. Extra job with AddressSanitizer and UndefinedBehaviorSanitizer.
-- [ ] **0.7 Freeze the contract.** Record the upstream commit in `upstream/BASELINE.md`. Turn the tests and examples of `upstream/xl/` into executable behavioural tests against `src/` (golden tests of the current public API).
+- [x] **0.7 Freeze the contract.** Record the baseline commit in `upstream/BASELINE.md` (the fork is at the repository root, not in `upstream/xl/`). Turn the baseline examples and date test into executable behavioural tests against the current library (`tests/contract/tgolden.nim`).
 
 **Phase 0 exit:** `AUDIT.md`, corpus, harness and baseline benchmarks committed.
 

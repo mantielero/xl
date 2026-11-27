@@ -210,3 +210,18 @@ the code.
 - **Reason:** sanitizer builds are slower and platform-sensitive. A dedicated
   Linux job keeps the normal matrix fast while satisfying the security
   requirement.
+
+## 2026-11-27 — Freeze the public API with golden tests
+
+- **Decision:** record `3f4a3ee50eff48e03502a6d3a5dc335ff9ba00b6` in
+  `upstream/BASELINE.md`, noting that this repository is the fork itself and has
+  no separate `upstream/xl/` copy. `tests/contract/tgolden.nim` derives
+  assertions from the baseline examples and `tests/dates/tdates.nim`, then
+  exercises the same public API through a save/load round trip. The test runs as
+  part of `nimble test`.
+- **Discarded alternative:** execute the baseline examples unchanged and compare
+  their generated workbooks with a stored binary blob.
+- **Reason:** most baseline examples only call the API without asserting the
+  result, and their timestamps or random data make binary files unstable. A
+  round-trip test with explicit value assertions pins observable behaviour
+  while remaining deterministic and portable across the CI matrix.

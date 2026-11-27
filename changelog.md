@@ -1,5 +1,7 @@
 Unreleased
 ----------
+* Add executable golden tests for the frozen public API in `tests/contract/tgolden.nim`.
+* Record the baseline commit and the source-layout discrepancy in `upstream/BASELINE.md`.
 * Remove the donation and PayPal messages from `readme.md`.
 * Add CI for Linux, macOS and Windows with Nim 2.0.16 and 2.2.14.
 * Add an AddressSanitizer and UndefinedBehaviorSanitizer CI job.
