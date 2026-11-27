@@ -1,5 +1,6 @@
 Unreleased
 ----------
+* Remove the donation and PayPal messages from `readme.md`.
 * Add CI for Linux, macOS and Windows with Nim 2.0.16 and 2.2.14.
 * Add an AddressSanitizer and UndefinedBehaviorSanitizer CI job.
 * Raise the minimum supported Nim version to 2.0.16.
