@@ -1,6 +1,8 @@
 # Xl
 Xl is pure nim library to create, read, and modify open XML spreadsheet (Excel) files.
 
+[![test](https://github.com/mantielero/xl/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/mantielero/xl/actions/workflows/test.yml?query=branch%3Amain)
+
 ## Features
 - Pure nim, only dependency is [zippy](https://github.com/guzba/zippy "zippy") (pure nim too).
 - Support .xlsx and .xltx. format.
