@@ -1,0 +1,49 @@
+# Decisions
+
+All decisions are dated, name the discarded alternative and give the reason.
+This file is the authoritative record for choices that are not obvious from
+the code.
+
+## 2026-11-27 — openpyxl source for the Phase 0 corpus
+
+- **Decision:** use the official Heptapod repository
+  `https://foss.heptapod.net/openpyxl/openpyxl` at changeset
+  `52c77fdee169dceefc11aceef956aa0367e9759a` for openpyxl fixtures and license
+  text.
+- **Discarded alternative:** `https://github.com/theorchard/openpyxl` and
+  other GitHub mirrors found by repository search.
+- **Reason:** the GitHub URLs return HTTP 404, while the Heptapod project is
+  reachable, exposes a revision API and its sdist contains the MIT license.
+
+## 2026-11-27 — sanitize fixture document properties
+
+- **Decision:** rewrite `creator`, `lastModifiedBy`, `Company` and `Manager`
+  in every committed fixture through `tools/sanitize_fixture.py`; record both
+  upstream and committed SHA-256 values in `tests/fixtures/manifest.tsv`.
+- **Discarded alternative:** commit upstream files unchanged.
+- **Reason:** several upstream test files contain real contributor names and
+  company names. `AGENTS.md` forbids committing personal data. Rewriting only
+  these metadata fields keeps the spreadsheet parts under test identical to
+  upstream and keeps the corpus deterministic.
+
+## 2026-11-27 — libxlsxwriter fixtures are redistributable
+
+- **Decision:** include three `.xlsx` files from `jmcnamara/libxlsxwriter` and
+  commit its `License.txt` verbatim.
+- **Discarded alternative:** exclude the whole source because GitHub's license
+  API classifies it as `NOASSERTION`.
+- **Reason:** the repository's own license file is a FreeBSD-style license that
+  permits redistribution of source and binary forms when the copyright notice,
+  conditions and disclaimer are retained.
+
+## 2026-11-27 — exclude LibreOffice-sourced ClosedXML fixtures
+
+- **Decision:** select only ClosedXML files under `Resource/Examples` and
+  `Resource/Other/InlinedRichText`; exclude `Resource/TryToLoad/LO/**` and
+  similar LibreOffice-sourced files.
+- **Discarded alternative:** include every small `.xlsx` file in the ClosedXML
+  test resources.
+- **Reason:** the repository-level MIT license does not by itself establish the
+  redistribution terms of third-party LibreOffice files. The selected files
+  cover empty cells, hidden rows/columns and inline rich text without that
+  uncertainty.
