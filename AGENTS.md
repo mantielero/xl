@@ -1,228 +1,228 @@
-# AGENTS.md — Evolución de `xl` (Nim) hacia paridad con calamine / rust_xlsxwriter / umya / OpenXLSX / xlsxio
+# AGENTS.md — Evolving `xl` (Nim) towards parity with calamine / rust_xlsxwriter / umya / OpenXLSX / xlsxio
 
-Este documento es la guía de trabajo para el agente que ejecuta el plan. Léelo entero antes de tocar código y consúltalo al empezar cada fase.
+This document is the working guide for the agent that executes the plan. Read it in full before touching any code and consult it at the start of every phase.
 
-## 1. Objetivo
+## 1. Goal
 
-Ampliar `khchen/xl` (https://github.com/khchen/xl; librería Nim pura para leer, crear y modificar `.xlsx`/`.xltx`, dependencia actual: `zippy`) hasta cubrir, en Nim y sin bindings C obligatorios:
+Extend `khchen/xl` (https://github.com/khchen/xl; a pure Nim library to read, create and modify `.xlsx`/`.xltx` files; current dependency: `zippy`) to cover, in Nim and without mandatory C bindings:
 
-1. **Lectura en streaming** de ficheros grandes con memoria acotada (nivel calamine / xlsxio).
-2. **Escritura en streaming** de memoria constante (nivel rust_xlsxwriter / libxlsxwriter).
-3. **Edición sin pérdida** de ficheros existentes (abrir → modificar → guardar sin romper lo que no se entiende).
-4. **Funcionalidad rica**: estilos completos, paneles, validación, formato condicional, tablas, imágenes, gráficos (preservar primero, crear después).
-5. **Fórmulas**: lectura/escritura correctas; evaluador solo como paquete aparte.
+1. **Streaming reads** of large files with bounded memory (calamine / xlsxio level).
+2. **Constant-memory streaming writes** (rust_xlsxwriter / libxlsxwriter level).
+3. **Lossless editing** of existing files (open → modify → save without breaking what is not understood).
+4. **Rich functionality**: full styles, panes, validation, conditional formatting, tables, images, charts (preserve first, create later).
+5. **Formulas**: correct reading/writing; evaluator only as a separate package.
 
-### 1.1 Código de referencia (upstream)
+### 1.1 Reference code (upstream)
 
-El proyecto original está copiado en **`upstream/xl/`** (origen: https://github.com/khchen/xl). Es la **línea base y fuente de verdad del estado actual**:
+The original project is copied to **`upstream/xl/`** (origin: https://github.com/khchen/xl). It is the **baseline and source of truth for the current state**:
 
-- `upstream/xl/` es **solo lectura**: no lo modifiques, no lo reformatees y no lo borres. Si se necesita un cambio, se hace en `src/`.
-- La librería evolucionada vive en `src/`. Puedes **reutilizar y adaptar código de `upstream/xl/`** al construir `src/`, conservando la atribución y la licencia originales (revisa `upstream/xl/LICENSE` y copia el aviso de copyright a `NOTICE`/cabeceras donde corresponda).
-- Los benchmarks y los tests de paridad comparan siempre `src/` contra la línea base compilada desde `upstream/xl/` (por ejemplo con `--path:upstream/xl/src`; verifica la ruta real de su código fuente antes de usarla).
-- Si el upstream se actualiza, no lo mezcles automáticamente: registra en `docs/DECISIONS.md` qué commit de upstream es la línea base (anota el hash en `upstream/BASELINE.md`) y qué cambios se absorben.
-- Su API pública actual es el contrato de compatibilidad (regla 5 de la sección 2): los tests de la Fase 0 deben fijarla (*golden tests* de comportamiento) antes de refactorizar.
+- `upstream/xl/` is **read-only**: do not modify, reformat or delete it. If a change is needed, make it in `src/`.
+- The evolved library lives in `src/`. You may **reuse and adapt code from `upstream/xl/`** when building `src/`, keeping the original attribution and license (check `upstream/xl/LICENSE` and copy the copyright notice to `NOTICE`/headers where appropriate).
+- Benchmarks and parity tests always compare `src/` against the baseline compiled from `upstream/xl/` (for example with `--path:upstream/xl/src`; verify the real path of its source code before using it).
+- If upstream is updated, do not merge it automatically: record in `docs/DECISIONS.md` which upstream commit is the baseline (write the hash in `upstream/BASELINE.md`) and which changes are absorbed.
+- Its current public API is the compatibility contract (rule 5 of section 2): the Phase 0 tests must pin it (behavioural *golden tests*) before refactoring.
 
-## 2. Reglas del agente (obligatorias)
+## 2. Agent rules (mandatory)
 
-- **Idioma:** todo el código, identificadores, comentarios, nombres de tests, mensajes de commit y documentación nueva deben estar en inglés. Los ficheros ya existentes en español (incluido este `AGENTS.md`) no se reescriben salvo petición explícita.
-- **No asumas nada sobre el estado actual de `xl`.** Las "carencias" listadas en este plan son hipótesis. La Fase 0 las verifica leyendo el código de `upstream/xl/`. Si el código contradice este documento, manda el código; anota la discrepancia en `docs/AUDIT.md`.
-- **Trabaja por fases y por tareas pequeñas.** Una tarea = un commit con tests. No empieces una fase sin que la anterior cumpla su criterio de salida (sección 8).
-- **Tests continuos.** Después de cada cambio: `nimble test`. Nunca dejes el árbol en rojo al terminar una tarea.
-- **Compatibilidad de API.** No rompas la API pública existente sin añadir un alias o deprecación (`{.deprecated: "usa X".}`) y una nota en `CHANGELOG.md`.
-- **Lossless por defecto.** Lo que no se entiende, se conserva byte a byte. Perder datos de un fichero del usuario es el peor fallo posible.
-- **Sin dependencias nuevas sin justificarlo** en `docs/DECISIONS.md`. Dependencias opcionales detrás de un flag `-d:`.
-- **Seguridad desde el principio** (sección 7): todo fichero de entrada es hostil.
-- **No inventes APIs de Nim ni de zippy.** Comprueba en el código fuente o la documentación instalada antes de usarlas. Si dudas, escribe un test mínimo que lo demuestre.
-- **No afirmes rendimiento sin medirlo.** Todo cambio "de rendimiento" lleva un benchmark antes/después en `bench/`.
-- Si una tarea es mucho mayor de lo estimado, **para y divídela** en `docs/TODO.md` en vez de entregar algo a medias.
+- **Language:** all code, identifiers, comments, test names, commit messages and new documentation must be in English. Existing files written in Spanish are not rewritten unless explicitly requested.
+- **Assume nothing about the current state of `xl`.** The "gaps" listed in this plan are hypotheses. Phase 0 verifies them by reading the code of `upstream/xl/`. If the code contradicts this document, the code wins; record the discrepancy in `docs/AUDIT.md`.
+- **Work in phases and small tasks.** One task = one commit with tests. Do not start a phase until the previous one meets its exit criterion (section 8).
+- **Continuous testing.** After every change run `nimble test`. Never leave the tree red at the end of a task.
+- **API compatibility.** Do not break the existing public API without adding an alias or a deprecation (`{.deprecated: "use X".}`) and a note in `CHANGELOG.md`.
+- **Lossless by default.** Whatever is not understood is preserved byte for byte. Losing user data is the worst possible failure.
+- **No new dependencies without justification** in `docs/DECISIONS.md`. Optional dependencies go behind a `-d:` flag.
+- **Security from the start** (section 7): every input file is hostile.
+- **Do not invent Nim or zippy APIs.** Check the source code or the installed documentation before using them. If in doubt, write a minimal test that proves it.
+- **Do not claim performance without measuring.** Every "performance" change comes with a before/after benchmark in `bench/`.
+- If a task is much bigger than estimated, **stop and split it** in `docs/TODO.md` instead of delivering something half-done.
 
-## 3. Estructura objetivo del repositorio
+## 3. Target repository structure
 
 ```
 upstream/
-  xl/                         # copia de https://github.com/khchen/xl (SOLO LECTURA, línea base)
-  BASELINE.md                 # commit/versión de upstream usado como base
+  xl/                         # copy of https://github.com/khchen/xl (READ-ONLY, baseline)
+  BASELINE.md                 # upstream commit/version used as baseline
 xl.nimble
 src/
-  xl.nim                      # reexporta la API pública
+  xl.nim                      # re-exports the public API
   xl/
-    zipio/                    # lectura/escritura ZIP (streaming, ZIP64)
-    opc/                      # [Content_Types], .rels, partes, dirty tracking
+    zipio/                    # ZIP reading/writing (streaming, ZIP64)
+    opc/                      # [Content_Types], .rels, parts, dirty tracking
     xmlio/
-      tokenizer.nim           # pull-tokenizer sin DOM (camino crítico)
-      spandom.nim             # DOM de spans para partes pequeñas
-      writer.nim              # escritura XML por buffers con escape
+      tokenizer.nim           # DOM-free pull tokenizer (critical path)
+      spandom.nim             # span-based DOM for small parts
+      writer.nim              # buffer-based XML writing with escaping
     model/                    # workbook, sheet, cell, styles, names...
-    reader/                   # lector streaming + lector completo
-    writer/                   # escritor streaming + escritor completo
+    reader/                   # streaming reader + full reader
+    writer/                   # streaming writer + full writer
     features/                 # validation, condfmt, tables, drawing, chart...
-    formula/                  # tokenizador/AST/refs/_xlfn
-    util/                     # fechas, A1/R1C1, autofit, números
+    formula/                  # tokenizer/AST/refs/_xlfn
+    util/                     # dates, A1/R1C1, autofit, numbers
 tests/
   unit/  integration/  roundtrip/  fuzz/  fixtures/
-bench/                        # benchmarks reproducibles + scripts de comparación
+bench/                        # reproducible benchmarks + comparison scripts
 docs/
   AUDIT.md  DECISIONS.md  COMPAT.md  TODO.md
 tools/
   xl_cli.nim                  # info, dump, to-csv, diff, validate
 ```
 
-Mueve el código existente a esta estructura de forma gradual (con reexports), no de golpe.
+Move the existing code into this structure gradually (with re-exports), not all at once.
 
-## 4. Comandos de referencia
+## 4. Reference commands
 
-Ajusta si el proyecto ya define otros; documenta cualquier cambio en `docs/DECISIONS.md`.
+Adjust if the project already defines others; document any change in `docs/DECISIONS.md`.
 
 ```bash
-nimble test                                    # tests unitarios e integración
+nimble test                                    # unit and integration tests
 nim c -r -d:release --mm:orc tests/unit/ttokenizer.nim
 nim c -d:release --mm:orc --threads:on bench/bench_read.nim
-nim c -d:danger --mm:orc --threads:on bench/bench_read.nim   # medición final
+nim c -d:danger --mm:orc --threads:on bench/bench_read.nim   # final measurement
 ```
 
-Compila los tests también con `--mm:orc` y con `-d:useMalloc` + sanitizers (`--passC:-fsanitize=address,undefined --passL:-fsanitize=address,undefined`) en el job de CI de seguridad.
+Also compile the tests with `--mm:orc` and with `-d:useMalloc` + sanitizers (`--passC:-fsanitize=address,undefined --passL:-fsanitize=address,undefined`) in the security CI job.
 
-## 5. Decisión de XML (ya tomada; no la reabras sin datos)
+## 5. XML decision (already made; do not reopen without data)
 
-No dependas de una librería XML genérica en el camino crítico.
+Do not depend on a generic XML library on the critical path.
 
-1. **Camino crítico** (`sheetN.xml`, `sharedStrings.xml`): tokenizador pull propio en `xmlio/tokenizer.nim`.
-   - Opera sobre un buffer (`ptr char` + `len`) y emite eventos como slices (inicio, longitud), sin crear `string` por evento.
-   - Decodifica entidades solo si el slice contiene `&` (ruta rápida con `memchr`). Soporta `&amp; &lt; &gt; &quot; &apos;`, `&#N;`, `&#xH;` y los escapes `_xHHHH_` de OOXML en las cadenas.
-   - Resuelve prefijos de namespace una vez en la raíz y compara por nombre local (algunos generadores usan `x:row`). Soporta **OOXML Strict** (URIs de namespace distintas, p. ej. `http://purl.oclc.org/ooxml/spreadsheetml/main`).
-   - Maneja BOM UTF-8, `xml:space="preserve"`, CDATA, comentarios y PIs (se ignoran). Entrada UTF-8; UTF-16 se rechaza con error claro.
-   - API de entrada incremental (trozos con acarreo) para soportar inflate en streaming.
-2. **Partes pequeñas editables** (`workbook.xml`, `styles.xml`, `.rels`, `[Content_Types].xml`, drawings): `xmlio/spandom.nim`, un DOM donde cada nodo guarda índices al buffer original; los subárboles no modificados se reserializan como bytes crudos. Como puente inicial se puede usar `std/xmltree` o la librería `smelly` (guzba), anotándolo en `DECISIONS.md`.
-3. **Escritura**: sin librería. Buffers `string` preasignados + función de escape con ruta rápida (si no hay caracteres especiales, un único `add`).
+1. **Critical path** (`sheetN.xml`, `sharedStrings.xml`): own pull tokenizer in `xmlio/tokenizer.nim`.
+   - Operates on a buffer (`ptr char` + `len`) and emits events as slices (start, length), without creating a `string` per event.
+   - Decodes entities only if the slice contains `&` (fast path with `memchr`). Supports `&amp; &lt; &gt; &quot; &apos;`, `&#N;`, `&#xH;` and the OOXML `_xHHHH_` escapes in strings.
+   - Resolves namespace prefixes once at the root and compares by local name (some generators use `x:row`). Supports **OOXML Strict** (different namespace URIs, e.g. `http://purl.oclc.org/ooxml/spreadsheetml/main`).
+   - Handles UTF-8 BOM, `xml:space="preserve"`, CDATA, comments and PIs (ignored). Input is UTF-8; UTF-16 is rejected with a clear error.
+   - Incremental input API (chunks with carry-over) to support streaming inflate.
+2. **Small editable parts** (`workbook.xml`, `styles.xml`, `.rels`, `[Content_Types].xml`, drawings): `xmlio/spandom.nim`, a DOM where each node stores indices into the original buffer; unmodified subtrees are re-serialised as raw bytes. As an initial bridge, `std/xmltree` or the `smelly` library (guzba) may be used, noting it in `DECISIONS.md`.
+3. **Writing**: no library. Pre-allocated `string` buffers + an escape function with a fast path (if there are no special characters, a single `add`).
 
-**Puerta de decisión (Fase 1, tarea 1.4):** benchmark del tokenizador propio contra `std/parsexml` y `smelly` sobre un `sheet.xml` de ≥1M filas. Registra los resultados en `DECISIONS.md`. Si el tokenizador propio no es claramente más rápido que `smelly` en el DOM de partes pequeñas, usa `smelly` ahí y reserva el tokenizador para streaming.
+**Decision gate (Phase 1, task 1.4):** benchmark the own tokenizer against `std/parsexml` and `smelly` on a `sheet.xml` with ≥1M rows. Record the results in `DECISIONS.md`. If the own tokenizer is not clearly faster than `smelly` for the small-parts DOM, use `smelly` there and reserve the tokenizer for streaming.
 
-## 6. Fases y tareas
+## 6. Phases and tasks
 
-Cada tarea indica entregable y verificación. Marca con `[x]` en este fichero al completarla.
+Each task states its deliverable and verification. Mark it with `[x]` in this file when done.
 
-### Fase 0 — Cimientos (no añadir funcionalidad todavía)
+### Phase 0 — Foundations (do not add functionality yet)
 
-- [x] **0.1 Auditoría.** Lee todo el código de `upstream/xl/` (fuentes, tests, ejemplos y README). Produce `docs/AUDIT.md` con una matriz *característica × (leer / escribir / preservar al guardar)* para: estilos, rich strings, fórmulas, hipervínculos, merged cells, insert/delete filas y columnas (¿ajusta fórmulas, merges, nombres, validaciones?), freeze panes, autofiltro, validación, formato condicional, tablas, imágenes, gráficos, comentarios, nombres definidos, macros, propiedades del documento. Incluye cómo usa `zippy` (¿carga el ZIP entero? ¿descomprime a `string`?) y cómo parsea XML (¿`std/xmlparser`?). *Verificación:* cada fila cita fichero y función.
-- [ ] **0.2 Corpus de pruebas.** `tests/fixtures/`: ficheros reales de los repos de test de calamine, openpyxl, libxlsxwriter/rust_xlsxwriter, Apache POI y ClosedXML. **Comprueba la licencia de cada fixture** y documéntala en `tests/fixtures/LICENSES.md`; excluye lo que no pueda redistribuirse y descríbelo en un script de descarga. Incluye casos: prefijos de namespace distintos, Strict OOXML, hojas ocultas, celdas vacías/mixtas, sharedStrings con rich text, 1904, fechas, errores, fórmulas compartidas, arrays.
-- [ ] **0.3 Harness de paridad XML.** Utilidad que compara dos XML elemento a elemento ignorando el orden de atributos y el espaciado. Es la base del método: generar el mismo fichero con `xl` y compararlo con uno creado por Excel (como hacen libxlsxwriter y rust_xlsxwriter).
-- [ ] **0.4 Pruebas diferenciales de lectura.** Script que lee cada fixture con `xl` y con calamine/openpyxl (en un entorno aparte) y compara valores de celda. Los datos de referencia pueden precalcularse y guardarse como JSON.
-- [ ] **0.5 Benchmarks base.** `bench/`: conjuntos 1M filas × 10 columnas (números, cadenas, fechas). Medir `upstream/xl/` (línea base) contra calamine, xlsxio, libxlsxwriter, rust_xlsxwriter y OpenXLSX: tiempo, pico de RAM y tamaño de salida. Resultados en `bench/RESULTS.md`.
-- [ ] **0.6 CI.** Compilar y testear en Linux, macOS y Windows. Job extra con sanitizers.
-- [ ] **0.7 Congelar el contrato.** Registrar en `upstream/BASELINE.md` el commit de upstream. Convertir los tests y ejemplos de `upstream/xl/` en tests de comportamiento ejecutables contra `src/` (golden tests de la API pública actual).
+- [x] **0.1 Audit.** Read all the code in `upstream/xl/` (sources, tests, examples and README). Produce `docs/AUDIT.md` with a *feature × (read / write / preserve on save)* matrix for: styles, rich strings, formulas, hyperlinks, merged cells, insert/delete rows and columns (does it adjust formulas, merges, names, validations?), freeze panes, autofilter, validation, conditional formatting, tables, images, charts, comments, defined names, macros, document properties. Include how it uses `zippy` (does it load the whole ZIP? does it inflate to a `string`?) and how it parses XML (`std/xmlparser`?). *Verification:* every row cites file and function.
+- [ ] **0.2 Test corpus.** `tests/fixtures/`: real files from the test repositories of calamine, openpyxl, libxlsxwriter/rust_xlsxwriter, Apache POI and ClosedXML. **Check the license of each fixture** and document it in `tests/fixtures/LICENSES.md`; exclude anything that cannot be redistributed and describe it in a download script. Include cases: different namespace prefixes, Strict OOXML, hidden sheets, empty/mixed cells, sharedStrings with rich text, 1904, dates, errors, shared formulas, arrays.
+- [ ] **0.3 XML parity harness.** A utility that compares two XML documents element by element, ignoring attribute order and whitespace. It is the basis of the method: generate the same file with `xl` and compare it with one created by Excel (as libxlsxwriter and rust_xlsxwriter do).
+- [ ] **0.4 Differential read tests.** A script that reads each fixture with `xl` and with calamine/openpyxl (in a separate environment) and compares cell values. The reference data can be precomputed and stored as JSON.
+- [ ] **0.5 Baseline benchmarks.** `bench/`: datasets of 1M rows × 10 columns (numbers, strings, dates). Measure `upstream/xl/` (baseline) against calamine, xlsxio, libxlsxwriter, rust_xlsxwriter and OpenXLSX: time, peak RAM and output size. Results in `bench/RESULTS.md`.
+- [ ] **0.6 CI.** Build and test on Linux, macOS and Windows. Extra job with sanitizers.
+- [ ] **0.7 Freeze the contract.** Record the upstream commit in `upstream/BASELINE.md`. Turn the tests and examples of `upstream/xl/` into executable behavioural tests against `src/` (golden tests of the current public API).
 
-**Salida de Fase 0:** `AUDIT.md`, corpus, harness y línea base de benchmarks commiteados.
+**Phase 0 exit:** `AUDIT.md`, corpus, harness and baseline benchmarks committed.
 
-### Fase 1 — ZIP, OPC y round-trip sin pérdida
+### Phase 1 — ZIP, OPC and lossless round-trip
 
-- [ ] **1.1 Capa ZIP.** `zipio`: abrir por mmap o lectura acotada; directorio central; **ZIP64**; entradas *stored* y *deflate*; data descriptors (bit 3). Si `zippy` no ofrece inflate incremental, implementa **inflate en streaming** (ventana de 32 KB) o propón una API a zippy; documenta la decisión. CRC32 rápido (slicing-by-8).
-- [ ] **1.2 Capa OPC.** Partes, `[Content_Types].xml`, relaciones, resolución de rutas relativas. Todas las partes desconocidas se almacenan como bytes crudos.
-- [ ] **1.3 Dirty tracking.** Solo se reserializan las partes modificadas; el resto se copia tal cual (si es posible, sin recomprimir).
-- [ ] **1.4 Tokenizador y spandom.** Según la sección 5, con tests unitarios exhaustivos de entidades, namespaces, Strict, BOM y chunk boundaries (el tokenizador debe dar el mismo resultado partiendo la entrada en trozos de 1 byte, 7 bytes, 4 KB…). Incluye la puerta de decisión con benchmark.
-- [ ] **1.5 Migrar el código de `upstream/xl/` a `src/`** sobre el nuevo núcleo sin cambiar la API pública; los golden tests de 0.7 deben pasar.
-- [ ] **1.6 Round-trip.** Test: abrir → guardar sin cambios cada fixture → las partes no modificadas son idénticas byte a byte; abrir → modificar una celda → solo cambian las partes afectadas.
+- [ ] **1.1 ZIP layer.** `zipio`: open via mmap or bounded reads; central directory; **ZIP64**; *stored* and *deflate* entries; data descriptors (bit 3). If `zippy` does not offer incremental inflate, implement **streaming inflate** (32 KB window) or propose an API to zippy; document the decision. Fast CRC32 (slicing-by-8).
+- [ ] **1.2 OPC layer.** Parts, `[Content_Types].xml`, relationships, relative path resolution. All unknown parts are stored as raw bytes.
+- [ ] **1.3 Dirty tracking.** Only modified parts are re-serialised; the rest is copied as is (without recompressing, if possible).
+- [ ] **1.4 Tokenizer and spandom.** As per section 5, with exhaustive unit tests for entities, namespaces, Strict, BOM and chunk boundaries (the tokenizer must give the same result when the input is split into 1-byte, 7-byte, 4 KB… chunks). Includes the benchmark decision gate.
+- [ ] **1.5 Migrate the code from `upstream/xl/` to `src/`** on top of the new core without changing the public API; the golden tests from 0.7 must pass.
+- [ ] **1.6 Round-trip.** Test: open → save without changes for every fixture → unmodified parts are byte-identical; open → modify one cell → only the affected parts change.
 
-**Salida:** round-trip sin pérdida del corpus completo; tests y fuzzing básico del tokenizador sin crashes.
+**Exit:** lossless round-trip of the whole corpus; basic fuzzing of the tokenizer with no crashes.
 
-### Fase 2 — Lector en streaming
+### Phase 2 — Streaming reader
 
-- [ ] **2.1 Iterador de filas** (`for row in sheet.rows`) con celdas tipadas: `s`, `str`, `inlineStr`, `b`, `e`, `d`, `n`; celdas vacías y huecos.
-- [ ] **2.2 SharedStrings en tres modos:** en memoria, índice de offsets perezoso, y mmap. Selección por opción.
-- [ ] **2.3 Fechas.** Detectar celdas de fecha por `numFmtId` (integrados 14–22 y 45–47) y análisis de formatos personalizados; soporte 1900 y 1904; conversión a `DateTime`/`Time` de Nim sin ambigüedad de huso horario.
-- [ ] **2.4 Fórmulas.** Leer texto de fórmula, valor cacheado, fórmulas compartidas (`t="shared"`, expandir con traducción de referencias relativas) y de matriz (`t="array"`).
-- [ ] **2.5 Metadatos de hoja:** merged cells, hojas ocultas, filas/columnas ocultas, nombres definidos, dimensión.
-- [ ] **2.6 Parsing rápido de números.** Medir `parseFloat` frente a una implementación Eisel-Lemire; adoptar la mejor con test de equivalencia contra `strtod` sobre ≥1M valores aleatorios.
-- [ ] **2.7 Lectura paralela por hoja** (`--threads:on`, sin estado compartido mutable).
-- [ ] **2.8 Diferenciales.** Todos los fixtures coinciden con calamine/openpyxl.
+- [ ] **2.1 Row iterator** (`for row in sheet.rows`) with typed cells: `s`, `str`, `inlineStr`, `b`, `e`, `d`, `n`; empty cells and gaps.
+- [ ] **2.2 SharedStrings in three modes:** in memory, lazy offset index, and mmap. Selected by option.
+- [ ] **2.3 Dates.** Detect date cells by `numFmtId` (built-in 14–22 and 45–47) and analysis of custom formats; 1900 and 1904 support; conversion to Nim `DateTime`/`Time` without time-zone ambiguity.
+- [ ] **2.4 Formulas.** Read formula text, cached value, shared formulas (`t="shared"`, expanded with relative reference translation) and array formulas (`t="array"`).
+- [ ] **2.5 Sheet metadata:** merged cells, hidden sheets, hidden rows/columns, defined names, dimension.
+- [ ] **2.6 Fast number parsing.** Measure `parseFloat` against an Eisel-Lemire implementation; adopt the better one with an equivalence test against `strtod` over ≥1M random values.
+- [ ] **2.7 Parallel per-sheet reading** (`--threads:on`, no shared mutable state).
+- [ ] **2.8 Differentials.** All fixtures match calamine/openpyxl.
 
-**Salida:** lectura de 1M × 10 con RAM acotada (objetivo: pico independiente del número de filas, salvo el modo de sharedStrings en memoria) y tiempo del mismo orden que calamine. Si no se alcanza, documenta la brecha y el motivo en `bench/RESULTS.md`.
+**Exit:** reading 1M × 10 with bounded RAM (goal: peak independent of the number of rows, except for the in-memory sharedStrings mode) and time in the same order as calamine. If not reached, document the gap and the reason in `bench/RESULTS.md`.
 
-### Fase 3 — Escritor de memoria constante
+### Phase 3 — Constant-memory writer
 
-- [ ] **3.1 Registro de formatos** con deduplicación (fuente, relleno, borde, alineación, protección, numFmt) y volcado de `styles.xml` al cierre.
-- [ ] **3.2 Escritor streaming.** Filas ascendentes escritas directamente a la entrada ZIP. Cadenas con `inlineStr` (modo constante) o sharedStrings en fichero temporal (modo normal).
-- [ ] **3.3 Orden de elementos del esquema.** Antes de `sheetData` (sheetViews, cols, sheetFormatPr) se fijan antes de la primera fila. Después (mergeCells, autoFilter, conditionalFormatting, dataValidations, hyperlinks, pageSetup, drawing, tableParts) se bufferizan y se emiten al cierre. Respeta el orden del esquema ECMA-376.
-- [ ] **3.4 Validación de límites de Excel:** 1 048 576 filas × 16 384 columnas, 32 767 caracteres por celda, nombres de hoja ≤31 caracteres sin `[]:*?/\`, sin duplicados (insensible a mayúsculas).
-- [ ] **3.5 Números.** Formateo float *shortest round-trip* y enteros rápidos; enteros >2^53 con opción de escribir como cadena.
-- [ ] **3.6 Paridad.** Para cada característica escrita, un test de paridad XML contra un fichero de referencia creado en Excel (harness 0.3).
-- [ ] **3.7 Compresión por bloques en paralelo** (opcional, solo si el benchmark lo justifica).
+- [ ] **3.1 Format registry** with deduplication (font, fill, border, alignment, protection, numFmt) and `styles.xml` flushed on close.
+- [ ] **3.2 Streaming writer.** Ascending rows written directly to the ZIP entry. Strings via `inlineStr` (constant mode) or sharedStrings in a temporary file (normal mode).
+- [ ] **3.3 Schema element order.** Elements before `sheetData` (sheetViews, cols, sheetFormatPr) are fixed before the first row. Elements after it (mergeCells, autoFilter, conditionalFormatting, dataValidations, hyperlinks, pageSetup, drawing, tableParts) are buffered and emitted on close. Respect the ECMA-376 schema order.
+- [ ] **3.4 Excel limit validation:** 1,048,576 rows × 16,384 columns, 32,767 characters per cell, sheet names ≤31 characters without `[]:*?/\`, no duplicates (case-insensitive).
+- [ ] **3.5 Numbers.** *Shortest round-trip* float formatting and fast integers; integers >2^53 with an option to write them as strings.
+- [ ] **3.6 Parity.** For every feature written, an XML parity test against a reference file created in Excel (harness 0.3).
+- [ ] **3.7 Parallel block compression** (optional, only if the benchmark justifies it).
 
-**Salida:** escribir 1M × 10 con memoria constante; el fichero abre sin reparaciones en LibreOffice (verificación automática en CI) y pasa la paridad XML.
+**Exit:** write 1M × 10 with constant memory; the file opens without repairs in LibreOffice (automatic verification in CI) and passes XML parity.
 
-### Fase 4 — Ergonomía Nim
+### Phase 4 — Nim ergonomics
 
-- [ ] **4.1 Mapeo de tipos:** `toSheet[T](seq[T])` y `fromSheet[T](sheet)` para `object`/tuplas por macros, con pragma `{.xlColumn: "Nombre".}`; `Option[T]` para celdas vacías; `DateTime`/`Time`.
-- [ ] **4.2 Autofit** sin cargar fuentes: tablas embebidas de anchos de carácter (Calibri 11 por defecto, Arial) y la fórmula de ancho de columna de la especificación; caracteres CJK a doble ancho; saltos de línea para alto de fila.
-- [ ] **4.3 CLI `xl`:** `info`, `dump`, `to-csv`, `diff`, `validate`.
-- [ ] **4.4 Documentación:** `docs/COMPAT.md` con la matriz final de características y ejemplos ejecutables.
+- [ ] **4.1 Type mapping:** `toSheet[T](seq[T])` and `fromSheet[T](sheet)` for `object`/tuples via macros, with the pragma `{.xlColumn: "Name".}`; `Option[T]` for empty cells; `DateTime`/`Time`.
+- [ ] **4.2 Autofit** without loading fonts: embedded character-width tables (Calibri 11 by default, Arial) and the specification's column-width formula; CJK characters at double width; line breaks for row height.
+- [ ] **4.3 `xl` CLI:** `info`, `dump`, `to-csv`, `diff`, `validate`.
+- [ ] **4.4 Documentation:** `docs/COMPAT.md` with the final feature matrix and executable examples.
 
-### Fase 5 — Funcionalidad de hoja (orden por valor/coste)
+### Phase 5 — Sheet functionality (ordered by value/cost)
 
-Para cada elemento: leer, escribir y **preservar al editar**; test de round-trip y de paridad XML.
+For each item: read, write and **preserve on edit**; round-trip and XML parity tests.
 
-- [ ] **5.1 Estilos completos:** `cellXfs`, `dxfs`, estilos con nombre, colores de tema e indexados, rich strings.
-- [ ] **5.2 Vista y página:** freeze y split panes, autofiltro con columnas filtradas, filas/columnas ocultas, outline/agrupación, configuración de página, cabeceras/pies, áreas y títulos de impresión.
-- [ ] **5.3 Reglas:** data validation (lista, rango, numérica, fecha, personalizada), formato condicional (`cellIs`, expresión, `colorScale`, `dataBar`, `iconSet`; extensiones x14 se **preservan**), nombres definidos.
-- [ ] **5.4 Tablas** (`tableN.xml`), incluidas referencias estructuradas.
-- [ ] **5.5 Comentarios:** notas legacy (comments + VML). Comentarios hilados: solo preservar.
-- [ ] **5.6 Imágenes:** `drawingN.xml` con anclajes oneCell/twoCell/absolute; dimensiones leídas de la cabecera PNG/JPEG/GIF/BMP.
-- [ ] **5.7 Gráficos:** **primero preservarlos al editar**; después, crear barras/columnas, líneas, tarta y dispersión.
-- [ ] **5.8 Solo preservar:** tablas dinámicas, slicers, controles de formulario, objetos incrustados, enlaces externos, `vbaProject.bin` (`.xlsm`) con sus relaciones y content types.
-- [ ] **5.9 Propiedades del documento:** `core.xml`, `app.xml`, `custom.xml`.
-- [ ] **5.10 Sparklines** (extensión x14).
+- [ ] **5.1 Full styles:** `cellXfs`, `dxfs`, named styles, theme and indexed colors, rich strings.
+- [ ] **5.2 View and page:** freeze and split panes, autofilter with filtered columns, hidden rows/columns, outline/grouping, page setup, headers/footers, print areas and titles.
+- [ ] **5.3 Rules:** data validation (list, range, numeric, date, custom), conditional formatting (`cellIs`, expression, `colorScale`, `dataBar`, `iconSet`; x14 extensions are **preserved**), defined names.
+- [ ] **5.4 Tables** (`tableN.xml`), including structured references.
+- [ ] **5.5 Comments:** legacy notes (comments + VML). Threaded comments: preserve only.
+- [ ] **5.6 Images:** `drawingN.xml` with oneCell/twoCell/absolute anchors; dimensions read from the PNG/JPEG/GIF/BMP header.
+- [ ] **5.7 Charts:** **first preserve them on edit**; afterwards, create bar/column, line, pie and scatter charts.
+- [ ] **5.8 Preserve only:** pivot tables, slicers, form controls, embedded objects, external links, `vbaProject.bin` (`.xlsm`) with its relationships and content types.
+- [ ] **5.9 Document properties:** `core.xml`, `app.xml`, `custom.xml`.
+- [ ] **5.10 Sparklines** (x14 extension).
 
-### Fase 6 — Seguridad avanzada y cifrado
+### Phase 6 — Advanced security and encryption
 
-- [ ] **6.1 Lectura de ficheros cifrados** con contraseña (MS-OFFCRYPTO: contenedor CFB + cifrado agile AES). Evalúa dependencias criptográficas (p. ej. `nimcrypto`) y justifícalo en `DECISIONS.md`.
-- [ ] **6.2 Protección de hoja y libro** (hash legacy y SHA-512).
+- [ ] **6.1 Reading password-encrypted files** (MS-OFFCRYPTO: CFB container + agile AES encryption). Evaluate cryptographic dependencies (e.g. `nimcrypto`) and justify the choice in `DECISIONS.md`.
+- [ ] **6.2 Sheet and workbook protection** (legacy hash and SHA-512).
 
-### Fase 7 — Fórmulas
+### Phase 7 — Formulas
 
-- [ ] **7.1 Reescritura de referencias.** Insertar/eliminar filas y columnas debe reescribir: fórmulas, merged cells, nombres definidos, rangos de formato condicional y validación, tablas, hipervínculos y anclajes de dibujos. Tests con casos borde (rangos que se parten, referencias absolutas/relativas, hojas externas).
-- [ ] **7.2 Prefijos de funciones modernas** al escribir (`_xlfn.`, `_xlfn._xlws.`, `_xlpm.`) con una tabla mantenida en un único fichero; sin ellos Excel muestra `#NAME?`.
-- [ ] **7.3 Fórmulas de matriz y arrays dinámicos** (`t="array"`, atributo `cm`, `metadata.xml`).
-- [ ] **7.4 Parser de fórmulas:** tokenizador + AST para A1, R1C1, referencias 3D y estructuradas.
-- [ ] **7.5 `fullCalcOnLoad`** como opción de escritura.
-- [ ] **7.6 Evaluador como paquete aparte `xl_calc`** (grafo de dependencias + funciones núcleo). **Fuera del alcance del núcleo**; no empezar sin aprobación explícita.
+- [ ] **7.1 Reference rewriting.** Inserting/deleting rows and columns must rewrite: formulas, merged cells, defined names, conditional-formatting and validation ranges, tables, hyperlinks and drawing anchors. Tests with edge cases (ranges that get split, absolute/relative references, external sheets).
+- [ ] **7.2 Modern-function prefixes** when writing (`_xlfn.`, `_xlfn._xlws.`, `_xlpm.`) with a table maintained in a single file; without them Excel shows `#NAME?`.
+- [ ] **7.3 Array formulas and dynamic arrays** (`t="array"`, `cm` attribute, `metadata.xml`).
+- [ ] **7.4 Formula parser:** tokenizer + AST for A1, R1C1, 3D and structured references.
+- [ ] **7.5 `fullCalcOnLoad`** as a write option.
+- [ ] **7.6 Evaluator as a separate package `xl_calc`** (dependency graph + core functions). **Out of scope for the core**; do not start without explicit approval.
 
-## 7. Seguridad (aplica a todas las fases)
+## 7. Security (applies to all phases)
 
-- Límites configurables con valores por defecto conservadores: tamaño máximo descomprimido por parte y total, ratio máximo de compresión, número máximo de entradas ZIP, profundidad máxima de XML, número máximo de entidades, longitud máxima de atributo.
-- Rutas de entradas ZIP: rechazar `..`, rutas absolutas y nombres duplicados.
-- Nunca resolver entidades externas ni DTD (se ignoran o se rechazan).
-- Todo `raise` en el lector usa tipos de error propios (`XlError`, `XlLimitError`, `XlFormatError`), con mensaje y parte/posición.
-- **Fuzzing:** mutador propio sobre el corpus y/o AFL++/libFuzzer sobre tokenizador, lector ZIP y lector de estilos. Criterio: sin crashes, sin consumo de memoria no acotado.
+- Configurable limits with conservative defaults: maximum uncompressed size per part and in total, maximum compression ratio, maximum number of ZIP entries, maximum XML depth, maximum number of entities, maximum attribute length.
+- ZIP entry paths: reject `..`, absolute paths and duplicate names.
+- Never resolve external entities or DTDs (they are ignored or rejected).
+- Every `raise` in the reader uses dedicated error types (`XlError`, `XlLimitError`, `XlFormatError`), with a message and the part/position.
+- **Fuzzing:** own mutator over the corpus and/or AFL++/libFuzzer on the tokenizer, ZIP reader and styles reader. Criterion: no crashes, no unbounded memory consumption.
 
-## 8. Criterios de salida por hito
+## 8. Exit criteria per milestone
 
-| Hito | Fases | Se considera cumplido cuando |
+| Milestone | Phases | Considered done when |
 |---|---|---|
-| 1 | 0–1 | Round-trip sin pérdida del corpus; fuzzing del tokenizador/ZIP sin crashes; benchmarks base publicados |
-| 2 | 2 | Lectura 1M × 10 con RAM acotada; diferenciales OK con calamine/openpyxl |
-| 3 | 3–4 | Escritura 1M × 10 en memoria constante; paridad XML con ficheros de Excel; ficheros abren limpios en LibreOffice |
-| 4 | 5 | Estilos, paneles, validación, formato condicional, tablas e imágenes verificados; gráficos y macros preservados al editar |
-| 5 | 6–7 | Cifrado de lectura; reescritura de referencias; prefijos `_xlfn` |
+| 1 | 0–1 | Lossless round-trip of the corpus; tokenizer/ZIP fuzzing with no crashes; baseline benchmarks published |
+| 2 | 2 | Reading 1M × 10 with bounded RAM; differentials OK with calamine/openpyxl |
+| 3 | 3–4 | Writing 1M × 10 in constant memory; XML parity with Excel files; files open cleanly in LibreOffice |
+| 4 | 5 | Styles, panes, validation, conditional formatting, tables and images verified; charts and macros preserved on edit |
+| 5 | 6–7 | Encrypted-file reading; reference rewriting; `_xlfn` prefixes |
 
-## 9. Estilo de código y documentación
+## 9. Code style and documentation
 
-- Idioma: inglés para código, comentarios y documentación nueva (regla 2).
-- Nim idiomático: `std/` primero, `func` cuando no haya efectos, `{.inline.}` solo con benchmark que lo justifique. Compila sin warnings.
-- Nombres de tipos en `PascalCase`, procs en `camelCase`; API pública documentada con `##`.
-- Cada módulo público incluye `runnableExamples`.
-- `CHANGELOG.md` actualizado en cada fase; `docs/DECISIONS.md` con fecha, alternativa descartada y motivo.
+- Language: English for code, comments and new documentation (rule 2).
+- Idiomatic Nim: `std/` first, `func` when there are no effects, `{.inline.}` only with a benchmark that justifies it. Compile without warnings.
+- Type names in `PascalCase`, procs in `camelCase`; public API documented with `##`.
+- Every public module includes `runnableExamples`.
+- `CHANGELOG.md` updated at every phase; `docs/DECISIONS.md` with date, discarded alternative and reason.
 
-## 10. Qué NO hacer
+## 10. What NOT to do
 
-- No reescribir `xl` de cero ni cambiar su API pública de golpe.
-- No añadir creación de gráficos completos ni evaluador de fórmulas antes de que preservación, streaming y paridad estén cerrados.
-- No usar bindings C como atajo en el núcleo (se admiten como extras opcionales detrás de un flag y documentados).
-- No dar por buena una característica sin test de round-trip y, cuando se escriba, test de paridad XML.
-- No subir fixtures con licencia incompatible o datos personales.
+- Do not rewrite `xl` from scratch or change its public API all at once.
+- Do not add full chart creation or a formula evaluator before preservation, streaming and parity are closed.
+- Do not use C bindings as a shortcut in the core (they are allowed as optional extras behind a flag and documented).
+- Do not consider a feature done without a round-trip test and, when it is written, an XML parity test.
+- Do not commit fixtures with an incompatible license or personal data.
 
-## 11. Preguntas abiertas (resolver en Fase 0 y anotar en `DECISIONS.md`)
+## 11. Open questions (resolve in Phase 0 and record in `DECISIONS.md`)
 
-1. ¿`zippy` permite lectura incremental o mmap? Si no, ¿inflate propio o contribución a zippy?
-2. ¿Qué parser XML usa `xl` hoy y qué parte del rendimiento actual se le debe?
-3. ¿Qué características de las listadas ya existen (por ejemplo freeze panes) y con qué fidelidad?
-4. ¿Licencia de `upstream/xl/` (revisa `upstream/xl/LICENSE`) y compatibilidad con los fixtures y dependencias previstas?
-5. ¿Soporte de Nim mínimo (versión y gestor de memoria soportados)?
+1. Does `zippy` allow incremental reading or mmap? If not, own inflate or a contribution to zippy?
+2. Which XML parser does `xl` use today and how much of the current performance is due to it?
+3. Which of the listed features already exist (for example freeze panes) and with what fidelity?
+4. License of `upstream/xl/` (check `upstream/xl/LICENSE`) and compatibility with the planned fixtures and dependencies?
+5. Minimum supported Nim (version and memory managers supported)?
