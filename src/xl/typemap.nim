@@ -20,6 +20,7 @@
 import std/[macros, math, options, strutils, times]
 import ./legacy
 import ./reader/stream as readstream
+import ./util/autofit
 import ./writer/styles
 import ./writer/stream as writestream
 
@@ -252,25 +253,46 @@ proc xlFromCell*[T](cell: XlStreamCell, dest: Option[T]): Option[T] =
   discard dest
   if cell.kind == sctEmpty: none(T) else: some(xlFromCell(cell, default(T)))
 
-proc writeSheet*(writer: XlStreamingWriter, data: XlSheetData, firstRow = 1) =
+proc writeSheet*(writer: XlStreamingWriter, data: XlSheetData, firstRow = 1,
+                 fit = defaultAutofitOptions()) =
   ## Stream `data` into `writer`, registering pending styles before each row.
   ##
   ## The optional header is written at `firstRow`; data rows follow immediately.
-  var rowNumber = firstRow
+  ## When `fit.enabled` is true, column widths and row heights are computed from
+  ## the embedded font metrics and emitted with the worksheet.
+  var
+    rowNumber = firstRow
+    heights: seq[float] = @[]
+    prepared: seq[seq[XlWriteCell]] = @[]
+  if fit.enabled:
+    prepared = newSeq[seq[XlWriteCell]](data.rows.len)
+    for r, row in data.rows:
+      prepared[r] = newSeq[XlWriteCell](row.len)
+      for c, item in row:
+        prepared[r][c] = item.value
+        if item.format.isSome:
+          prepared[r][c].style = writer.registry.registerFormat(item.format.get)
+    writer.setColumnWidths(autoFitColumnWidths(data.header, prepared, fit))
+    heights = autoFitRowHeights(prepared, fit)
   if data.header.len > 0:
     var header = newSeq[XlWriteCell](data.header.len)
     for index, label in data.header:
       header[index] = textCell(label)
-    writer.writeRow(rowNumber, header)
+    let headerHeight =
+      if fit.enabled: autoFitRowHeights(@[header], fit)[0] else: 0.0
+    writer.writeRow(rowNumber, header, headerHeight)
     inc rowNumber
-  for row in data.rows:
-    var cells = newSeq[XlWriteCell](row.len)
-    for index, item in row:
-      var value = item.value
-      if item.format.isSome:
-        value.style = writer.registry.registerFormat(item.format.get)
-      cells[index] = value
-    writer.writeRow(rowNumber, cells)
+  for r, row in data.rows:
+    if fit.enabled:
+      writer.writeRow(rowNumber, prepared[r], heights[r])
+    else:
+      var cells = newSeq[XlWriteCell](row.len)
+      for index, item in row:
+        var value = item.value
+        if item.format.isSome:
+          value.style = writer.registry.registerFormat(item.format.get)
+        cells[index] = value
+      writer.writeRow(rowNumber, cells)
     inc rowNumber
 
 proc unwrapField(node: NimNode): NimNode =

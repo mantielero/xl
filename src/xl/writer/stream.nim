@@ -366,6 +366,39 @@ proc setDimension*(writer: XlStreamingWriter, reference: string) =
   fragment.add("\"/>")
   writer.writeSheetElement(sekDimension, fragment)
 
+proc setColumnWidths*(writer: XlStreamingWriter, widths: openArray[float]) =
+  ## Set worksheet column widths, in Excel character units.
+  ##
+  ## Consecutive columns with the same width are grouped into one `<col>`
+  ## element. This must be called before the first row; widths outside
+  ## `0 .. 255` are rejected.
+  if writer.closed:
+    failWrite("writer is closed")
+  if writer.sheetDataStarted:
+    failWrite("<cols> must be written before the first row")
+  if widths.len == 0:
+    return
+  var fragment = newStringOfCap(widths.len * 64 + 16)
+  fragment.add("<cols>")
+  var index = 0
+  while index < widths.len:
+    let width = widths[index]
+    if not (width > 0.0) or width > 255.0:
+      failWrite("column width must be within 0 and 255: " & $width)
+    var last = index
+    while last + 1 < widths.len and widths[last + 1] == width:
+      inc last
+    fragment.add("<col min=\"")
+    fragment.add($(index + 1))
+    fragment.add("\" max=\"")
+    fragment.add($(last + 1))
+    fragment.add("\" width=\"")
+    appendNumber(fragment, width)
+    fragment.add("\" customWidth=\"1\"/>")
+    index = last + 1
+  fragment.add("</cols>")
+  writer.writeSheetElement(sekCols, fragment)
+
 proc writeSheetChunk(writer: XlStreamingWriter, chunk: string) =
   if writer.options.compression:
     writer.deflatedSheet.writeChunk(chunk)
@@ -417,8 +450,11 @@ proc openStreamingWriter*(path: string, sheetName = "Sheet1",
     except IOError as ex:
       failWrite("cannot create shared strings file: " & ex.msg)
 
-proc beginRow*(writer: XlStreamingWriter, row: int) =
+proc beginRow*(writer: XlStreamingWriter, row: int, height = 0.0) =
   ## Start row `row`, which must be greater than every previous row.
+  ##
+  ## A positive `height` is written in points with `customHeight="1"`; zero
+  ## leaves the row at the worksheet default.
   if writer.closed:
     failWrite("writer is closed")
   if writer.activeRow != 0:
@@ -431,7 +467,12 @@ proc beginRow*(writer: XlStreamingWriter, row: int) =
     writer.buffer.add("<sheetData>")
     writer.sheetDataStarted = true
     writer.flushBuffer()
-  writer.appendBuffer("<row r=\"" & $row & "\">")
+  var attributes = ""
+  if height > 0.0:
+    if not (height <= 409.5):
+      failWrite("row height must be within 0 and 409.5 points: " & $height)
+    attributes = " ht=\"" & formatNumber(height) & "\" customHeight=\"1\""
+  writer.appendBuffer("<row r=\"" & $row & "\"" & attributes & ">")
   writer.activeRow = row
   writer.lastColumn = 0
 
@@ -597,9 +638,10 @@ proc writeCell*(writer: XlStreamingWriter, column: int, cell: XlWriteCell) =
   writer.lastColumn = column
 
 proc writeRow*(writer: XlStreamingWriter, row: int,
-               cells: openArray[XlWriteCell]) =
+               cells: openArray[XlWriteCell], height = 0.0) =
   ## Write a complete row with cells starting at column A.
-  writer.beginRow(row)
+  ## An optional positive `height` is emitted in points.
+  writer.beginRow(row, height)
   for i, cell in cells:
     writer.writeCell(i + 1, cell)
   writer.endRow()

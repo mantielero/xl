@@ -19,6 +19,8 @@ import xl/writer
 export writer
 import xl/typemap
 export typemap
+import xl/util/autofit
+export autofit
 
 runnableExamples:
   import std/os

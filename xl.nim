@@ -16,3 +16,5 @@ import src/xl/writer
 export writer
 import src/xl/typemap
 export typemap
+import src/xl/util/autofit
+export autofit
