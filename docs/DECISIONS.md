@@ -829,3 +829,19 @@ the code.
 - **Reason:** pure functions keep the tests fast and deterministic while the
   executable remains a thin adapter. No new dependency is introduced, and the
   CLI exercises the same public reader API that library users call.
+
+## 2026-11-28 — Phase 4.4 compatibility documentation
+
+- **Decision:** `docs/COMPAT.md` is the authoritative Phase 4 feature matrix.
+  It separates the legacy DOM edit path, the OPC raw part path and the new-file
+  streaming path, because their preservation guarantees differ. `Yes (OPC)`
+  marks features whose parts survive byte-for-byte when the legacy DOM would
+  rewrite them. The document links `examples/compat.nim`, one executable file
+  containing every documented example; `nimble example` runs it in CI.
+- **Discarded alternative:** keep only generated API documentation (`docs/index.html`)
+  and copy snippets into the README. That would not show preservation semantics
+  and would let examples drift out of sync with the code. A documentation-only
+  code block test was also considered but would duplicate the snippets.
+- **Reason:** one executable example file is the smallest single source of truth
+  and is already covered by all CI toolchains. The matrix is deliberately
+  explicit about Phase 5–7 gaps so compatibility claims are auditable.

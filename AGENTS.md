@@ -154,7 +154,7 @@ Each task states its deliverable and verification. Mark it with `[x]` in this fi
 - [x] **4.1 Type mapping:** `toSheet[T](seq[T])` and `fromSheet[T](sheet)` for `object`/tuples via macros, with the pragma `{.xlColumn: "Name".}`; `Option[T]` for empty cells; `DateTime`/`Time`.
 - [x] **4.2 Autofit** without loading fonts: embedded character-width tables (Calibri 11 by default, Arial) and the specification's column-width formula; CJK characters at double width; line breaks for row height.
 - [x] **4.3 `xl` CLI:** `info`, `dump`, `to-csv`, `diff`, `validate`.
-- [ ] **4.4 Documentation:** `docs/COMPAT.md` with the final feature matrix and executable examples.
+- [x] **4.4 Documentation:** `docs/COMPAT.md` with the final feature matrix and executable examples.
 
 ### Phase 5 — Sheet functionality (ordered by value/cost)
 

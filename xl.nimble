@@ -52,6 +52,7 @@ task test, "Run unit and integration tests":
 task example, "Build all the examples":
   withDir "examples":
     exec "nim r cell_referencing.nim"
+    exec "nim r compat.nim"
     exec "nim r demo.nim"
     exec "nim r doc_properties.nim"
     exec "nim r hello_world.nim"

@@ -1,0 +1,114 @@
+#====================================================================
+#
+#         Xl - Open XML Spreadsheet (Excel) Library for Nim
+#               Copyright (c) Chen Kai-Hung, Ward
+#
+#====================================================================
+
+## Executable examples for `docs/COMPAT.md`.
+##
+## Every example writes to the system temporary directory and asserts its own
+## result, so `nimble example` verifies the documented API without leaving
+## workbooks in the repository.
+
+import std/[options, os, strutils, times]
+import xl
+import ../tools/xl_cli
+
+proc tempPath(name: string): string =
+  getTempDir() / "xl-compat-" & name & ".xlsx"
+
+proc legacyExample() =
+  ## The original DOM API: create, modify and read back a workbook.
+  let path = tempPath("legacy")
+  var workbook = newWorkbook()
+  var sheet = workbook.add("Hello")
+  sheet.cell("A1").value = "English:"
+  sheet["B1"].value = "Hello"
+  workbook.save(path)
+
+  var loaded = xl.load(path)
+  doAssert loaded.active["A1"].value == "English:"
+  doAssert loaded.active["B1"].value == "Hello"
+  removeFile(path)
+
+proc streamingExample() =
+  ## Constant-memory write followed by a bounded-memory read.
+  let path = tempPath("stream")
+  var writer = openStreamingWriter(
+    path, "Data", XlWriteOptions(compression: false))
+  writer.writeRow(1, @[textCell("Name"), numberCell(42)])
+  writer.close()
+
+  var reader = openReader(path)
+  defer:
+    reader.close()
+    removeFile(path)
+  let sheet = reader.sheet(0)
+  var firstRow: seq[string] = @[]
+  for row in sheet.rows:
+    for cell in row.cells:
+      firstRow.add cell.value
+  doAssert firstRow == @["Name", "42"]
+
+xlType:
+  type Person = object
+    name {.xlColumn: "Full Name".}: string
+    nickname: Option[string]
+    born: DateTime
+
+proc typedExample() =
+  ## Objects become header rows and cell values; empty options round-trip.
+  let born = dateTime(2020, mJan, 2, 3, 4, 5, zone = utc())
+  let people = @[Person(name: "Ada", nickname: none(string), born: born)]
+  let data = toSheet(people)
+  doAssert data.header == @["Full Name", "nickname", "born"]
+
+  let path = tempPath("typed")
+  var writer = openStreamingWriter(path)
+  writer.writeSheet(data)
+  writer.close()
+
+  var reader = openReader(path)
+  defer:
+    reader.close()
+    removeFile(path)
+  let loaded = fromSheet[Person](reader.sheet(0))
+  doAssert loaded[0].name == "Ada"
+  doAssert loaded[0].nickname.isNone
+  doAssert loaded[0].born == born
+
+proc autofitExample() =
+  ## Fit column widths and row heights without loading a font.
+  let born = dateTime(2020, mJan, 2, 3, 4, 5, zone = utc())
+  let data = toSheet(@[Person(name: "Ada", nickname: some("first\nsecond"),
+                              born: born)])
+  let path = tempPath("autofit")
+  var writer = openStreamingWriter(path)
+  writer.writeSheet(data, 1, XlAutoFitOptions(enabled: true))
+  writer.close()
+
+  let result = validateText(path)
+  doAssert result.code == 0
+  doAssert result.text.contains("sheets: 1")
+  removeFile(path)
+
+proc cliExample() =
+  ## The CLI commands are pure functions before they are shell commands.
+  let path = tempPath("cli")
+  var writer = openStreamingWriter(path, "Data")
+  writer.writeRow(1, @[textCell("a,b"), numberCell(7)])
+  writer.close()
+
+  doAssert xlCsvField("a,b") == "\"a,b\""
+  doAssert csvText(path, "1").startsWith("\"a,b\",7\n")
+  doAssert runCli(@["validate", path]) == 0
+  removeFile(path)
+
+when isMainModule:
+  legacyExample()
+  streamingExample()
+  typedExample()
+  autofitExample()
+  cliExample()
+  echo "examples/compat.nim: OK"

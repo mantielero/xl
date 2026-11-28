@@ -83,6 +83,7 @@ nim r -d:release -d:danger --opt:speed -d:lto --gc:arc large.nim
 
 ## Docs
 * https://khchen.github.io/xl
+* `docs/COMPAT.md` — Phase 4 feature matrix and executable examples.
 
 ## License
 Read license.txt for more details.

@@ -1,0 +1,173 @@
+# Compatibility and feature matrix
+
+Status: 2026-11-28, after Phases 0–4. This document describes what the current
+repository actually supports; items planned for Phases 5–7 are listed as gaps,
+not as available functionality. The matrix follows the feature list in
+`AGENTS.md` section 2 and the baseline findings in `docs/AUDIT.md`.
+
+## API layers
+
+| Layer | Module | Purpose |
+| --- | --- | --- |
+| Legacy DOM API | `xl` (`src/xl/legacy.nim`) | Create, load, edit and save a whole workbook with the original public API. |
+| Streaming reader | `xl/reader` | Bounded-memory row iteration, three `sharedStrings` modes, dates, formulas and sheet metadata. |
+| Streaming writer | `xl/writer` | Constant-memory worksheets, format registry, schema-order elements, limits and shortest round-trip numbers. |
+| Typed mapping | `xl/typemap` | `toSheet[T]` / `fromSheet[T]` for objects and tuples, `Option[T]`, `DateTime` and `Time`. |
+| Autofit | `xl/util/autofit` | Embedded Calibri/Arial metrics, ECMA-376 column widths and line-break row heights. |
+| OPC and XML core | `xl/opc`, `xl/zipio`, `xl/xmlio` | Raw parts, dirty tracking, ZIP64/deflate, pull tokenizer and small-part DOM. |
+| CLI | `tools/xl_cli.nim` | `info`, `dump`, `to-csv`, `diff` and `validate`, also available as pure functions. |
+
+There are three ways to handle a file:
+
+1. **Legacy edit** — `xl.load` / `workbook.save`. Convenient for structured edits;
+   parsed parts are rebuilt through the DOM, so byte-level preservation is only
+   partial.
+2. **OPC edit** — `openPackage` / `markDirty` / `save`. Undirty parts are copied
+   without recompression, which is the lossless path for unknown features.
+3. **New-file write** — `openStreamingWriter`. Intended for large outputs; it
+   creates a new workbook rather than editing an existing one.
+
+In the matrix, **preserve** means "open a file, change an unrelated cell and
+save it". `Yes (OPC)` means the OPC path keeps the part byte-for-byte even when
+the legacy DOM path rewrites it.
+
+## Feature matrix
+
+Legend: **Yes** = typed API available; **Partial** = available with documented
+limits or only as raw XML; **No** = no API; **N/A** = not a read/write feature.
+
+| Feature | Read | Write | Preserve on edit | Notes |
+| --- | --- | --- | --- | --- |
+| ZIP central directory, ZIP64, stored/deflate, data descriptors | Yes | Yes | Yes | `xl/zipio.nim`, `xl/zipwriter.nim`; bounded reads and optional parallel block compression. |
+| OPC parts, content types, relationships | Yes | Yes | Yes | `xl/opc.nim`; unknown parts stay raw, only dirty parts are serialized. |
+| XML tokenizer / small-part DOM | Yes | Yes | Yes | Prefixes, Strict OOXML, BOM, CDATA, entities and chunk boundaries covered by tests. |
+| Cell kinds `s`, `str`, `inlineStr`, `b`, `e`, `d`, `n`, empty cells and gaps | Yes | Yes | Yes | Streaming cells are `XlStreamCell`; writer cells are `XlWriteCell`. |
+| Shared strings | Yes | Yes | Yes (OPC) | Eager, lazy offset and mmap read modes; writer appends `<si>` to a temporary file. |
+| Rich strings | Partial | Partial | Partial (OPC) | Legacy exposes a limited `rPr` subset; the streaming reader decodes text only. OPC keeps the original part. |
+| Formulas: normal, shared, array, cached value | Yes | Partial | Partial (OPC) | Reader expands shared formulas and reports `formulaType`, `formulaRef`, `sharedIndex` and `cachedValue`. Writer emits plain formula text only. |
+| Dates: built-in/custom formats, 1900 and 1904, ISO `t="d"` | Yes | Partial | Partial | `dateTimeValue` / `timeValue`; typed mapping serializes `DateTime` and `Time` as UTC serials. |
+| Styles: fonts, fills, borders, alignment, protection, number formats | Yes | Yes | Partial | Legacy exposes the full `XlStyle`; the streaming registry deduplicates the same public type. `dxfs`, named styles and theme colors are opaque. |
+| Hyperlinks | Partial | Partial | Partial (OPC) | Legacy handles external links; internal `location` links are not modelled. Raw `<hyperlinks>` can be emitted with `writeSheetElement`. |
+| Merged cells | Yes | Yes | Partial | Legacy `merge`/`unmerge`; streaming `mergedRangeAt`; writer accepts raw `sekMergeCells`. |
+| Insert/delete rows and columns | N/A | Yes | No | Cell values and merges move, but formulas, names, validation, tables, hyperlinks and drawing anchors are not rewritten (Phase 7). |
+| Freeze and split panes | Partial | Partial | Yes (OPC) | Preserved as raw `sheetViews`; no typed pane API yet. |
+| AutoFilter | Partial | Partial | Yes (OPC) | Preserved as raw XML; filter criteria are not modelled. |
+| Data validation | Partial | Partial | Yes (OPC) | Preserved as raw XML; ranges are not adjusted on insert/delete. |
+| Conditional formatting, including x14 extensions | Partial | Partial | Yes (OPC) | Raw `sekConditionalFormatting` can be emitted; extension subtrees survive OPC edits. |
+| Tables and structured references | Partial | Partial | Yes (OPC) | `tableParts` is recognized and table parts are opaque; no structured-reference API. |
+| Images and drawing anchors | No | No | Yes (OPC) | Parts and relationships survive an OPC edit; `XlSheet.copy` deletes drawings. PNG/JPEG header parsing is not implemented yet. |
+| Charts | No | No | Yes (OPC) | Chart XML is opaque; creation is a Phase 5 item. |
+| Comments and threaded comments | No | No | Yes (OPC) | Legacy notes and VML survive as raw parts; `XlSheet.copy` deletes `legacyDrawing`. |
+| Defined names | Yes | Partial | Yes (OPC) | `reader.definedNames` and `definedNamesFor`; no typed writer API, and names are not rewritten on sheet rename. |
+| Macros (`.xlsm`, `vbaProject.bin`) | No | No | Partial | Binary parts are opaque; legacy `save` does not select the macro-enabled content type reliably. |
+| Document properties (`core.xml`, `app.xml`, `custom.xml`) | Partial | Partial | Partial (OPC) | Legacy exposes 13 core fields; `custom.xml` is opaque. |
+| Sheet and workbook protection | Partial | Partial | Partial | Legacy hash works; SHA-512 parameters are not generated. |
+| Hidden sheets, rows, columns, outline metadata | Yes | Yes | Partial | Streaming reports visibility, hidden rows/columns and outline levels; legacy regenerates row/column records. |
+| Pivot tables, slicers, form controls, OLE objects, external links | No | No | Yes (OPC) | Parts and relationship entries are opaque and copied. |
+| Typed object/tuple mapping | Yes | Yes | N/A | `toSheet` / `fromSheet`; `Option.none` becomes an empty cell. |
+| Font-free autofit | Yes | Yes | N/A | Column widths before `sheetData`, row heights on each row. |
+| CLI `info`, `dump`, `to-csv`, `diff`, `validate` | Yes | N/A | N/A | Pure functions plus an executable; exit codes 0/1/2. |
+
+## Gaps explicitly out of scope for Phase 4
+
+- High-level creation of panes, validation rules, conditional formatting rules,
+  tables, images and charts (Phase 5).
+- Encryption and modern password protection (Phase 6).
+- Reference rewriting after structural edits, `_xlfn.` prefixes, dynamic arrays
+  and the formula evaluator (Phase 7). The evaluator belongs to a separate
+  `xl_calc` package and is not part of the core.
+
+## Executable examples
+
+The snippets below are taken from `examples/compat.nim`, which is run by
+`nimble example` on every CI job. You can also run it directly:
+
+```bash
+nim r examples/compat.nim
+```
+
+### Legacy DOM API
+
+```nim
+import xl
+
+var workbook = newWorkbook()
+var sheet = workbook.add("Hello")
+sheet.cell("A1").value = "English:"
+sheet["B1"].value = "Hello"
+workbook.save(path)
+
+var loaded = xl.load(path)
+doAssert loaded.active["A1"].value == "English:"
+```
+
+### Streaming write and read
+
+```nim
+import xl
+
+var writer = openStreamingWriter(path, "Data")
+writer.writeRow(1, @[textCell("Name"), numberCell(42)])
+writer.close()
+
+var reader = openReader(path)
+defer: reader.close()
+for row in reader.sheet(0).rows:
+  for cell in row.cells:
+    echo cell.reference, " = ", cell.value
+```
+
+### Typed mapping with `Option` and `DateTime`
+
+```nim
+import std/[options, times]
+import xl
+
+xlType:
+  type Person = object
+    name {.xlColumn: "Full Name".}: string
+    nickname: Option[string]
+    born: DateTime
+
+let born = dateTime(2020, mJan, 2, 3, 4, 5, zone = utc())
+let people = @[Person(name: "Ada", nickname: none(string), born: born)]
+var writer = openStreamingWriter(path)
+writer.writeSheet(toSheet(people))
+writer.close()
+
+var reader = openReader(path)
+defer: reader.close()
+let loaded = fromSheet[Person](reader.sheet(0))
+doAssert loaded[0].name == "Ada"
+doAssert loaded[0].nickname.isNone
+```
+
+`xlType:` is required for the `{.xlColumn: "Name".}` pragma because Nim
+2.0.16 and 2.2.14 reject user pragmas with arguments outside a macro. Tuples
+cannot carry field pragmas; define an `xlColumnName` overload instead.
+
+### Autofit
+
+```nim
+import xl
+
+var writer = openStreamingWriter(path)
+writer.writeSheet(data, 1, XlAutoFitOptions(enabled: true))
+writer.close()
+```
+
+`writer.setColumnWidths(widths)` and `writer.writeRow(row, cells, height)` are
+the lower-level primitives. Direct writer users must call them before and while
+writing rows respectively.
+
+### CLI
+
+```bash
+nim c -r --path:. tools/xl_cli.nim -- info workbook.xlsx
+nim c -r --path:. tools/xl_cli.nim -- to-csv workbook.xlsx --sheet 1
+nim c -r --path:. tools/xl_cli.nim -- diff left.xlsx right.xlsx
+nim c -r --path:. tools/xl_cli.nim -- validate workbook.xlsx
+```
+
+The same commands are available without subprocesses through `infoText`,
+`dumpText`, `csvText`, `diffText`, `validateText` and `runCli`.

@@ -1,5 +1,11 @@
 Unreleased
 ----------
+* Add Phase 4.4 compatibility documentation in `docs/COMPAT.md`. It records the
+  final Phase 4 feature matrix for read, write and preserve-on-edit across the
+  legacy, OPC, streaming and typed APIs, and lists the Phase 5–7 gaps. Add
+  `examples/compat.nim` so every documented example is compiled and executed by
+  `nimble example`; remove unused imports and `result` shadowing warnings in
+  `tools/xl_cli.nim` discovered by that run.
 * Add Phase 4.3 command-line utilities in `tools/xl_cli.nim`: `info`, `dump`,
   `to-csv`, `diff` and `validate`. Commands are exposed as pure functions
   (`infoText`, `dumpText`, `csvText`, `diffText`, `validateText`, `runCli`) so
