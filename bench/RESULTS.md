@@ -172,14 +172,17 @@ their callbacks only receive rows.
 
 | Mode | Workers | Best of 3 (s) | Checksum |
 | --- | ---: | ---: | --- |
-| sequential | 1 | 2.0435 | `CF4C2BE0297F0D53` |
+| sequential | 1 | 2.0557 | `CF4C2BE0297F0D53` |
 | parallel, before metadata fix | 1 | 3.5074 | `CF4C2BE0297F0D53` |
 | parallel, before metadata fix | 2 | 3.3373 | `CF4C2BE0297F0D53` |
 | parallel, before metadata fix | 4 | 3.0497 | `CF4C2BE0297F0D53` |
-| parallel, final | 1 | 2.0695 | `CF4C2BE0297F0D53` |
-| parallel, final | 2 | 1.4184 | `CF4C2BE0297F0D53` |
-| parallel, final | 4 | 1.0898 | `CF4C2BE0297F0D53` |
+| parallel, final | 1 | 2.0599 | `CF4C2BE0297F0D53` |
+| parallel, final | 2 | 1.4455 | `CF4C2BE0297F0D53` |
+| parallel, final | 4 | 1.1002 | `CF4C2BE0297F0D53` |
 
-The final four-worker run is 1.87x faster than the sequential baseline; one
-worker is within 1.3% of it. The speedup is below the ideal 4x because each
-worker opens the ZIP independently and the workbook has only four sheets.
+The final measurements were repeated after switching the callbacks to
+`nimcall` procs with an opaque `context` pointer, required for deterministic
+behaviour on macOS and Windows; the results are unchanged within noise. The
+final four-worker run is 1.87x faster than the sequential baseline; one worker
+is within 0.3% of it. The speedup is below the ideal 4x because each worker
+opens the ZIP independently and the workbook has only four sheets.

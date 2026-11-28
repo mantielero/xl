@@ -3,12 +3,20 @@
 ## The parallel API must produce exactly the same rows as the sequential reader
 ## for every worksheet, both with and without `--threads:on`. Tests also check
 ## the ready-made bounded summary and that worker failures are propagated to
-## the caller only after all workers have been joined.
+## the caller only after all workers have been joined. Accumulators live in
+## shared raw memory; no GC-managed reference is passed to workers.
 
 import std/[os, strutils]
 import ../../src/xl/reader
 
-const Fixture = "tests/fixtures/openpyxl/hidden_sheets.xlsx"
+const
+  Fixture = "tests/fixtures/openpyxl/hidden_sheets.xlsx"
+  FnvOffset = 14695981039346656037'u64
+  FnvPrime = 1099511628211'u64
+
+type Counters = object
+  rows: int
+  checksum: uint64
 
 proc repoRoot(): string =
   result = currentSourcePath().splitPath.head / ".." / ".."
@@ -24,32 +32,55 @@ proc rowLine(sheetIndex: int, row: XlStreamRow): string =
   for cell in row.cells:
     result.add ";" & cell.reference & "=" & $cell.kind & ":" & cell.value
 
-proc collectSequential(path: string): seq[seq[string]] =
+proc noteLine(item: var Counters, line: string) =
+  for ch in line:
+    item.checksum = item.checksum * FnvPrime xor uint64(ord(ch))
+
+proc collectSequential(path: string): seq[Counters] =
   let reader = openReader(path)
   defer: reader.close()
-  result = newSeq[seq[string]](reader.count)
+  result = newSeq[Counters](reader.count)
+  for item in result.mitems:
+    item.checksum = FnvOffset
   for sheet in reader.sheets:
     for row in sheet.rows:
-      result[sheet.index].add rowLine(sheet.index, row)
+      inc result[sheet.index].rows
+      noteLine(result[sheet.index], rowLine(sheet.index, row))
 
-proc collectParallel(path: string, threads: int): seq[seq[string]] =
-  var rows = new seq[seq[string]]
-  rows[] = newSeq[seq[string]](sheetCount(path))
+proc collectParallel(path: string, threads: int): seq[Counters] =
+  let count = sheetCount(path)
+  let slots = cast[ptr UncheckedArray[Counters]](
+    allocShared0(count * sizeof(Counters)))
+  try:
+    for index in 0 ..< count:
+      slots[index].checksum = FnvOffset
 
-  proc collect(sheetIndex: int, row: XlStreamRow) {.gcsafe.} =
-    rows[sheetIndex].add rowLine(sheetIndex, row)
+    proc collect(sheetIndex: int, row: XlStreamRow,
+                 context: pointer) {.gcsafe, nimcall.} =
+      let items = cast[ptr UncheckedArray[Counters]](context)
+      inc items[sheetIndex].rows
+      noteLine(items[sheetIndex], rowLine(sheetIndex, row))
 
-  readSheetsParallel(path, collect, defaultReaderOptions(), threads)
-  result = rows[]
+    readSheetsParallel(path, collect, cast[pointer](slots),
+                       defaultReaderOptions(), threads)
+    result = newSeq[Counters](count)
+    for index in 0 ..< count:
+      result[index] = slots[index]
+  finally:
+    deallocShared(slots)
 
 proc testRowsMatch(root: string, threads: int) =
   let path = root / Fixture
   let expected = collectSequential(path)
   doAssert expected.len == 3, "fixture should contain three worksheets"
-  for sheetRows in expected:
-    doAssert sheetRows.len > 0, "fixture worksheets should contain rows"
-  doAssert collectParallel(path, threads) == expected,
-    "parallel rows differ from sequential rows with " & $threads & " workers"
+  for item in expected:
+    doAssert item.rows > 0, "fixture worksheets should contain rows"
+  let actual = collectParallel(path, threads)
+  for index, item in actual:
+    doAssert item.rows == expected[index].rows,
+      "row count differs from sequential with " & $threads & " workers"
+    doAssert item.checksum == expected[index].checksum,
+      "row checksum differs from sequential with " & $threads & " workers"
 
 proc testSummary(root: string) =
   let path = root / Fixture
@@ -59,7 +90,7 @@ proc testSummary(root: string) =
   for index, item in items:
     doAssert item.sheetIndex == index
     doAssert item.name.len > 0
-    doAssert item.rows == expected[index].len
+    doAssert item.rows == expected[index].rows
     doAssert item.cells > 0
     doAssert item.nonEmpty > 0
     doAssert item.checksum != 0'u64
@@ -67,12 +98,13 @@ proc testSummary(root: string) =
 proc testWorkerError(root: string) =
   var raised = false
 
-  proc fail(sheetIndex: int, row: XlStreamRow) {.gcsafe.} =
+  proc fail(sheetIndex: int, row: XlStreamRow,
+            context: pointer) {.gcsafe, nimcall.} =
     if sheetIndex == 1:
       raise newException(ValueError, "callback failed on sheet " & $sheetIndex)
 
   try:
-    readSheetsParallel(root / Fixture, fail, defaultReaderOptions(), 3)
+    readSheetsParallel(root / Fixture, fail, nil, defaultReaderOptions(), 3)
   except XlParallelError as exc:
     raised = true
     doAssert "callback failed on sheet 1" in exc.msg

@@ -44,20 +44,29 @@ proc collectSequential(path: string): seq[Stats] =
     result.add item
 
 proc collectParallel(path: string, threads: int): seq[Stats] =
-  var items = new seq[Stats]
-  items[] = newSeq[Stats](sheetCount(path))
-  for i in 0 ..< items[].len:
-    items[i].checksum = FnvOffset
+  let count = sheetCount(path)
+  let slots = cast[ptr UncheckedArray[Stats]](
+    allocShared0(count * sizeof(Stats)))
+  try:
+    for index in 0 ..< count:
+      slots[index].checksum = FnvOffset
 
-  proc collect(sheetIndex: int, row: XlStreamRow) {.gcsafe.} =
-    inc items[sheetIndex].rows
-    for cell in row.cells:
-      inc items[sheetIndex].cells
-      if not cell.isEmpty:
-        noteValue(items[sheetIndex], cell.value)
+    proc collect(sheetIndex: int, row: XlStreamRow,
+                 context: pointer) {.gcsafe, nimcall.} =
+      let items = cast[ptr UncheckedArray[Stats]](context)
+      inc items[sheetIndex].rows
+      for cell in row.cells:
+        inc items[sheetIndex].cells
+        if not cell.isEmpty:
+          noteValue(items[sheetIndex], cell.value)
 
-  readSheetsParallel(path, collect, defaultReaderOptions(), threads)
-  result = items[]
+    readSheetsParallel(path, collect, cast[pointer](slots),
+                       defaultReaderOptions(), threads)
+    result = newSeq[Stats](count)
+    for index in 0 ..< count:
+      result[index] = slots[index]
+  finally:
+    deallocShared(slots)
 
 proc aggregate(items: seq[Stats]): Stats =
   result.checksum = FnvOffset
