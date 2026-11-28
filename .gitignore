@@ -23,6 +23,7 @@ nimcache/
 /tests/unit/tschemaorder
 /tests/unit/tstreamingwriter
 /tests/unit/ttypemap
+/tests/unit/tautofit
 /tests/integration/tdifferential
 /tests/integration/tdifferential_stream
 /tests/integration/tparallel
