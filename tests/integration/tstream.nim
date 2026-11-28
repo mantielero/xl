@@ -8,7 +8,7 @@
 ## entities, OOXML escapes and phonetic runs identically, and that the mmap
 ## temporary file is removed on close.
 
-import std/[json, os, tempfiles]
+import std/[json, os, strutils, tempfiles, times]
 import ../../src/xl/opc
 import ../../src/xl/reader
 
@@ -26,6 +26,10 @@ const
 <sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="5" uniqueCount="5"><si><t>plain &amp; simple</t></si><si><r><t>rich </t></r><r><t>run</t></r></si><si><t>visible</t><rPh sb="0" eb="3"><t>PHONETIC</t></rPh></si><si><t>x_x0041_y</t></si><si><r><t>last</t></r></si></sst>"""
   CraftedSharedSheetXml = """<?xml version="1.0" encoding="UTF-8"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row><row r="2"><c r="A2" t="s"><v>1</v></c></row><row r="3"><c r="A3" t="s"><v>2</v></c></row><row r="4"><c r="A4" t="s"><v>3</v></c></row><row r="5"><c r="A5" t="s"><v>4</v></c></row></sheetData></worksheet>"""
+  CraftedDateStylesXml = """<?xml version="1.0" encoding="UTF-8"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="165" formatCode="yyyy-mm-dd"/></numFmts><cellXfs count="5"><xf numFmtId="0"/><xf numFmtId="14"/><xf numFmtId="165"/><xf numFmtId="0"/><xf numFmtId="46"/></cellXfs></styleSheet>"""
+  CraftedDateSheetXml = """<?xml version="1.0" encoding="UTF-8"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" s="1"><v>0</v></c></row><row r="2"><c r="A2" s="2"><v>1</v></c></row><row r="3"><c r="A3" t="d"><v>2021-01-01T02:00:00+02:00</v></c></row><row r="4"><c r="A4" s="3"><v>1</v></c></row><row r="5"><c r="A5" s="4"><v>0.5</v></c></row></sheetData></worksheet>"""
 
 proc repoRoot(): string =
   result = currentSourcePath().splitPath.head / ".." / ".."
@@ -91,14 +95,22 @@ proc assertFixtureValues(root: string) =
   try:
     doAssert dateReader.count == 1
     assertRows(dateReader, "Sheet1", @[
-      @["A1:n:44197", "B1:n:15"],
-      @["A2:n:44198", "B2:n:16"],
-      @["A3:n:10.6320601851852", "B3:n:17"]
+      @["A1:d:44197", "B1:n:15"],
+      @["A2:d:44198", "B2:n:16"],
+      @["A3:d:10.6320601851852", "B3:n:17"]
     ])
+    var serialDates: seq[DateTime] = @[]
     for row in dateReader.sheet(0).rows:
       for cell in row.cells:
         if not cell.isEmpty:
           discard cell.numberValue
+      let converted = row.cells[0].dateTimeValue
+      serialDates.add converted
+      doAssert row.cells[0].timeValue == converted.toTime
+    doAssert serialDates[0] == dateTime(2021, mJan, 1, zone = utc())
+    doAssert serialDates[1] == dateTime(2021, mJan, 2, zone = utc())
+    doAssert serialDates[2] == dateTime(1900, mJan, 10, hour = 15,
+                                        minute = 10, second = 10, zone = utc())
   finally:
     dateReader.close()
 
@@ -206,6 +218,11 @@ proc assertStrictAndGaps(root: string) =
     doAssert rows[0].cells[1].style == -1
     doAssert rows[0].cell(1).isEmpty
     doAssert rows[0].cell("B1").isEmpty
+    var secondRows: seq[XlStreamRow] = @[]
+    for row in reader.sheet(1).rows:
+      secondRows.add row
+    doAssert secondRows[3].cells[0].dateTimeValue == dateTime(1990, mJan, 1,
+                                                             zone = utc())
   finally:
     reader.close()
   echo "tstream: Strict namespaces, gaps and empty rows streamed correctly"
@@ -240,6 +257,50 @@ proc assertCraftedTypes(root: string) =
     reader.close()
     removeFile(target)
   echo "tstream: prefixed elements, formula strings and generated references work"
+
+proc assertDateSystems(root: string) =
+  let source = root / "tests" / "fixtures" / "calamine" / "date.xlsx"
+  let (dirFile, tempDir) = createTempFile("xl-dates-", ".dir", getTempDir())
+  close dirFile
+  removeFile(tempDir)
+  createDir(tempDir)
+  let target = tempDir / "dates.xlsx"
+  copyFile(source, target)
+
+  let pkg = openPackage(target)
+  try:
+    let workbookXml = pkg.readPart("xl/workbook.xml").replace(
+      "date1904=\"false\"", "date1904=\"1\"")
+    doAssert workbookXml.contains("date1904=\"1\"")
+    pkg.markDirty("xl/workbook.xml", workbookXml)
+    pkg.markDirty("xl/styles.xml", CraftedDateStylesXml)
+    pkg.markDirty("xl/worksheets/sheet1.xml", CraftedDateSheetXml)
+    pkg.save(target)
+  finally:
+    pkg.close()
+
+  let reader = openReader(target)
+  try:
+    var rows: seq[XlStreamRow] = @[]
+    for row in reader.sheet(0).rows:
+      rows.add row
+    doAssert rows[0].cells[0].kind == sctDate
+    doAssert rows[0].cells[0].date1904
+    doAssert rows[0].cells[0].dateTimeValue == dateTime(1904, mJan, 1,
+                                                        zone = utc())
+    doAssert rows[1].cells[0].dateTimeValue == dateTime(1904, mJan, 2,
+                                                        zone = utc())
+    doAssert rows[2].cells[0].kind == sctDate
+    doAssert rows[2].cells[0].dateTimeValue == dateTime(2021, mJan, 1,
+                                                        zone = utc())
+    doAssert rows[3].cells[0].kind == sctNumber
+    doAssert rows[4].cells[0].dateTimeValue == dateTime(1904, mJan, 1,
+                                                        hour = 12, zone = utc())
+  finally:
+    reader.close()
+  removeFile(target)
+  removeDir(tempDir)
+  echo "tstream: built-in/custom date styles, 1904 serials and ISO offsets work"
 
 proc assertSharedStringModes(root: string) =
   doAssert defaultReaderOptions().sharedStrings == ssmMemory
@@ -287,6 +348,7 @@ proc main() =
   assertFixtureValues(root)
   assertStrictAndGaps(root)
   assertCraftedTypes(root)
+  assertDateSystems(root)
   assertSharedStringModes(root)
 
 when isMainModule:

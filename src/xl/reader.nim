@@ -28,3 +28,13 @@ runnableExamples:
   defer: lazy.close()
   for row in lazy.sheet(0).rows:
     discard row.number
+
+  # Styled numeric cells are returned as dates. Conversion is always UTC,
+  # whether the source is a serial number or an ISO `t="d"` value.
+  let dates = openReader("examples/files/data.xlsx")
+  defer: dates.close()
+  for row in dates.sheet(0).rows:
+    let cell = row.cells[0]
+    if cell.kind == sctDate:
+      discard cell.dateTimeValue
+      discard cell.timeValue

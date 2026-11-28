@@ -1,5 +1,14 @@
 Unreleased
 ----------
+* Add date support to the streaming reader. Numeric cells whose style uses a
+  built-in date/time `numFmtId` (14–22, 45–47) or a custom date format code are
+  returned as `sctDate`; `dateTimeValue` converts serials to UTC using the
+  workbook's 1900/1904 date system, while ISO `t="d"` values (including timezone
+  offsets) are normalized to UTC. `timeValue` returns the same instant as
+  `Time`, and `XlStreamCell.date1904` exposes the detected date system.
+  Integration tests cover the calamine date fixture, Strict OOXML ISO dates,
+  crafted built-in/custom styles, 1904 serials, elapsed-time formats and
+  malformed inputs.
 * Add three `sharedStrings` modes to the streaming reader via
   `XlReaderOptions(sharedStrings: ...)`: eager `ssmMemory` (default), lazy
   decoding from an offset index (`ssmLazy`), and a memory-mapped temporary file

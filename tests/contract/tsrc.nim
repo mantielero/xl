@@ -1,6 +1,6 @@
 ## Verify that the public entry point under `src/` exports the frozen API.
 
-import std/[os, options]
+import std/[os, options, times]
 import ../../src/xl
 
 proc main() =
@@ -37,6 +37,24 @@ proc main() =
   defer: lazy.close()
   for row in lazy.sheet(0).rows:
     doAssert row.cell("A1").value == "ok"
+
+  let serialCell = XlStreamCell(col: 0, reference: "A1", kind: sctDate,
+                                value: "44197")
+  let expected = dateTime(2021, mJan, 1, zone = utc())
+  doAssert serialCell.dateTimeValue == expected
+  doAssert serialCell.timeValue == expected.toTime
+  let isoCell = XlStreamCell(col: 0, reference: "A1", kind: sctDate,
+                             value: "2021-01-01T02:00:00+02:00")
+  doAssert isoCell.dateTimeValue == expected
+  var rejected = 0
+  for value in ["not-a-date", "2021-01-01T02:00:00+99:00", "2958466"]:
+    let badCell = XlStreamCell(col: 0, reference: "A1", kind: sctDate,
+                               value: value)
+    try:
+      discard badCell.dateTimeValue
+    except CatchableError:
+      inc rejected
+  doAssert rejected == 3
 
 main()
 echo "tsrc: src entry point exports the public API"

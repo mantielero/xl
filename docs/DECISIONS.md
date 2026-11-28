@@ -393,3 +393,28 @@ the code.
   once to a temporary file avoids repeated DEFLATE work and gives stable byte
   ranges for spans. The tokenizer now strips the UTF-8 BOM once and tracks
   `baseOffset`, so spans stay correct across chunk compaction.
+
+## 2026-11-28 — Streaming date conversion
+
+- **Decision:** the streaming reader marks numeric cells as `sctDate` when their
+  `cellXfs` entry uses a built-in date/time `numFmtId` (14–22 or 45–47) or a
+  custom format code that contains unquoted date/time tokens. It reads
+  `workbookPr/@date1904` once in `openReader`, exposes it as
+  `XlStreamCell.date1904`, and converts values through `dateTimeValue` and
+  `timeValue`. Serials use UTC (`1899-12-31` plus the Excel leap-year
+  correction for serials ≥ 60, or `1904-01-01` in the 1904 system); ISO
+  `t="d"` values are parsed as UTC and timezone offsets are normalized to UTC.
+  Serials outside Excel's representable range and malformed ISO values raise
+  `XlXmlFormatError` with the cell reference.
+- **Discarded alternative:** reuse the legacy `XlCell.date` conversion (fixed
+  1900 system, local time zone, no style lookup), or treat every numeric cell
+  as a date when its format is unknown.
+- **Reason:** the frozen golden API must remain unchanged, while calamine
+  0.38.0 is the canonical differential source: it reports the elapsed-time
+  cell in `calamine/date.xlsx` as `1900-01-10T15:10:10`, whereas openpyxl
+  returns a `timedelta`. Following calamine keeps the streaming reader aligned
+  with the recorded reference. Explicit UTC avoids the local-time ambiguity of
+  the legacy API, and style-based detection avoids misclassifying ordinary
+  numbers. The heuristic ignores quoted literals and bracket sections so that
+  codes such as `"days"` or `[Red]` are not treated as dates; elapsed-time
+  formats are intentionally included because Excel stores them as serials.

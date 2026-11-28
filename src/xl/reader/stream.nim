@@ -13,7 +13,7 @@
 ## memory, decoded lazily from indexed spans, or indexed from a memory-mapped
 ## temporary file with `XlReaderOptions`.
 
-import std/[memfiles, os, strutils, tables, tempfiles]
+import std/[math, memfiles, os, strutils, tables, tempfiles, times]
 import ../opc
 import ../xmlio/tokenizer
 
@@ -65,6 +65,8 @@ type
       ## Formula text, if the cell has `<f>`.
     style*: int
       ## Style index, or -1 when not set.
+    date1904*: bool
+      ## Date system of the workbook; used by `dateTimeValue` for serial dates.
 
   XlStreamRow* = object
     ## One streamed row. Missing columns are represented by `sctEmpty` cells.
@@ -95,6 +97,8 @@ type
     pkg: XlOpcPackage
     sheets: seq[XlStreamSheet]
     options: XlReaderOptions
+    date1904: bool
+    styleIsDate: seq[bool]
     sharedValues: seq[string]
     sharedData: string
     sharedSpans: seq[SharedStringSpan]
@@ -243,7 +247,126 @@ proc parseCellKind(value: string): XlStreamCellType =
   of "d": sctDate
   else: failStream("unsupported cell type: " & value)
 
-proc parseWorkbookSheets(xml: string): seq[tuple[name, rid: string]] =
+proc isDateFormatCode(code: string): bool =
+  ## Heuristic used by readers to distinguish date/time formats from numbers.
+  ## Quoted literals and bracket sections such as `[Red]` or `[$-409]` are
+  ## ignored; escaped characters are skipped.
+  var i = 0
+  var quoted = false
+  while i < code.len:
+    let c = code[i]
+    if c == '"':
+      quoted = not quoted
+      inc i
+      continue
+    if quoted:
+      inc i
+      continue
+    if c == '\\':
+      inc i, 2
+      continue
+    if c == '[':
+      let close = code.find(']', i)
+      if close < 0:
+        break
+      if close > i + 1 and code[i + 1] in {'h', 'H', 'm', 'M', 's', 'S'}:
+        return true
+      i = close + 1
+      continue
+    if c in {'d', 'D', 'y', 'Y', 'h', 'H', 's', 'S', 'm', 'M'}:
+      return true
+    inc i
+  false
+
+proc parseIsoDateTime(value: string): DateTime =
+  var
+    text = value
+    zoneSeconds = 0
+    zonePos = -1
+  if text.len > 10:
+    for i in 10 ..< text.len:
+      if text[i] in {'Z', 'z', '+', '-'}:
+        zonePos = i
+        break
+  if zonePos >= 0:
+    let marker = text[zonePos]
+    let suffix = text[zonePos .. ^1]
+    text = text[0 ..< zonePos]
+    if marker in {'Z', 'z'}:
+      if suffix.len != 1:
+        failStream("invalid ISO date timezone: " & value)
+    else:
+      var digits = ""
+      for c in suffix[1 .. ^1]:
+        if c >= '0' and c <= '9':
+          digits.add c
+        elif c != ':':
+          failStream("invalid ISO date timezone: " & value)
+      if digits.len != 2 and digits.len != 4:
+        failStream("invalid ISO date timezone: " & value)
+      let hours = parseInt(digits[0 .. 1])
+      let minutes = if digits.len == 4: parseInt(digits[2 .. 3]) else: 0
+      if hours > 23 or minutes > 59:
+        failStream("invalid ISO date timezone: " & value)
+      zoneSeconds = hours * 3600 + minutes * 60
+      if marker == '+':
+        zoneSeconds = -zoneSeconds
+  let dot = text.find('.')
+  if dot > 10:
+    text = text[0 ..< dot]
+  try:
+    if text.len == 10:
+      result = parse(text, "yyyy-MM-dd", utc())
+    else:
+      result = parse(text, "yyyy-MM-dd'T'HH:mm:ss", utc())
+  except CatchableError:
+    failStream("invalid ISO date value: " & value)
+  if zoneSeconds != 0:
+    result = result + zoneSeconds.seconds
+
+proc serialToDateTime(serial: float, date1904: bool): DateTime =
+  let
+    maxSerial = if date1904: 2957003.0 else: 2958465.0
+    base =
+      if date1904: dateTime(1904, mJan, 1, zone = utc())
+      else: dateTime(1899, mDec, 31, zone = utc())
+  if classify(serial) in {fcNan, fcInf, fcNegInf} or serial < 0.0 or
+     serial > maxSerial:
+    failStream("date serial outside Excel range: " & $serial)
+  var adjusted = serial
+  # Excel deliberately treats 1900 as a leap year; serial 60 is the fictitious
+  # 1900-02-29, so later serials are shifted back by one day.
+  if not date1904 and adjusted >= 60.0:
+    adjusted -= 1.0
+  let whole = floor(adjusted)
+  let seconds = round((adjusted - whole) * 86400.0).int
+  result = base + whole.int.days + seconds.seconds
+
+proc dateTimeValue*(cell: XlStreamCell): DateTime =
+  ## Convert a date cell to UTC. Serial numbers use the workbook's date system;
+  ## ISO values from `t="d"` cells are parsed as UTC (timezone offsets, when
+  ## present, are converted to UTC).
+  if cell.kind != sctDate:
+    failStream("cell " & cell.reference & " is not a date")
+  if cell.value.len == 0:
+    failStream("empty date in cell " & cell.reference)
+  if cell.value.len >= 10 and cell.value[4] == '-' and cell.value[7] == '-':
+    result = parseIsoDateTime(cell.value)
+  else:
+    let serial =
+      try:
+        parseFloat(cell.value)
+      except ValueError:
+        failStream("invalid date serial in cell " & cell.reference & ": " &
+                   cell.value)
+    result = serialToDateTime(serial, cell.date1904)
+
+proc timeValue*(cell: XlStreamCell): Time =
+  ## The same instant as `dateTimeValue`, as a `Time`.
+  cell.dateTimeValue.toTime()
+
+proc parseWorkbookSheets(xml: string, date1904: var bool):
+    seq[tuple[name, rid: string]] =
   var tokenizer = newXmlTokenizer()
   tokenizer.addChunk(xml, final = true)
   var inSheets = false
@@ -253,7 +376,10 @@ proc parseWorkbookSheets(xml: string): seq[tuple[name, rid: string]] =
     of xtEof: break
     of xtNeedMore: failStream("incomplete workbook.xml")
     of xtStart:
-      if token.localIs("sheets"):
+      if token.localIs("workbookPr"):
+        let value = token.attrString("date1904").toLowerAscii
+        date1904 = value == "1" or value == "true"
+      elif token.localIs("sheets"):
         inSheets = true
       elif inSheets and token.localIs("sheet"):
         let name = token.attrString("name")
@@ -399,6 +525,60 @@ proc writeSharedStringsTemp(reader: XlReader, part: string) =
     reader.sharedTempPath = ""
     raise
 
+proc loadStyles(reader: XlReader, workbookPart: string) =
+  let rels = reader.pkg.relationships(workbookPart)
+  var part = ""
+  for rel in rels:
+    if rel.mode == tmInternal and rel.kind.endsWith("/styles"):
+      part = rel.target
+      break
+  if part.len == 0 and reader.pkg.hasPart("xl/styles.xml"):
+    part = "xl/styles.xml"
+  if part.len == 0 or not reader.pkg.hasPart(part):
+    return
+
+  var
+    tokenizer = newXmlTokenizer()
+    inNumFmts = false
+    inCellXfs = false
+    fmtId = 0
+    formatCode = ""
+    ids: seq[int] = @[]
+    custom = initTable[int, string]()
+  tokenizer.addChunk(reader.pkg.readPart(part), final = true)
+  while true:
+    let token = tokenizer.next()
+    case token.kind
+    of xtEof: break
+    of xtNeedMore: failStream("incomplete styles.xml")
+    of xtStart:
+      if token.localIs("numFmts"):
+        inNumFmts = true
+      elif inNumFmts and token.localIs("numFmt"):
+        fmtId = token.attrInt("numFmtId", -1)
+        formatCode = token.attrString("formatCode")
+      elif token.localIs("cellXfs"):
+        inCellXfs = true
+      elif inCellXfs and token.localIs("xf"):
+        ids.add token.attrInt("numFmtId", 0)
+    of xtEnd:
+      if token.localIs("numFmt") and inNumFmts:
+        if fmtId >= 0 and formatCode.len > 0:
+          custom[fmtId] = formatCode
+        formatCode = ""
+      elif token.localIs("numFmts"):
+        inNumFmts = false
+      elif token.localIs("cellXfs"):
+        inCellXfs = false
+    else:
+      discard
+
+  reader.styleIsDate.setLen(ids.len)
+  for i, id in ids:
+    reader.styleIsDate[i] =
+      (id >= 14 and id <= 22) or (id >= 45 and id <= 47) or
+      (custom.hasKey(id) and isDateFormatCode(custom[id]))
+
 proc loadSharedStrings(reader: XlReader, workbookPart: string) =
   let rels = reader.pkg.relationships(workbookPart)
   var part = ""
@@ -468,12 +648,15 @@ proc openReader*(path: string, options = defaultReaderOptions()): XlReader =
     let
       workbookXml = result.pkg.readPart(workbookPart)
       rels = result.pkg.relationships(workbookPart)
-    for item in parseWorkbookSheets(workbookXml):
+    var date1904 = false
+    for item in parseWorkbookSheets(workbookXml, date1904):
       result.sheets.add XlStreamSheet(
         name: item.name,
         part: relationshipTarget(rels, item.rid, "/worksheet"),
         reader: result
       )
+    result.date1904 = date1904
+    result.loadStyles(workbookPart)
     result.loadSharedStrings(workbookPart)
   except CatchableError:
     result.cleanupSharedStrings()
@@ -549,13 +732,17 @@ proc storeCell(sheet: XlStreamSheet, cells: var Table[int, XlStreamCell],
     if index < 0 or index >= sheet.reader.sharedStringCount:
       failStream("shared string index out of range in " & refText & ": " & value)
     finalValue = sheet.reader.sharedStringAt(index)
+  elif finalKind == sctNumber and finalValue.len > 0 and style >= 0 and
+       style < sheet.reader.styleIsDate.len and sheet.reader.styleIsDate[style]:
+    finalKind = sctDate
   cells[col] = XlStreamCell(
     col: col,
     reference: refText,
     kind: finalKind,
     value: finalValue,
     formula: formula,
-    style: style
+    style: style,
+    date1904: sheet.reader.date1904
   )
 
 iterator rows*(sheet: XlStreamSheet): XlStreamRow =
