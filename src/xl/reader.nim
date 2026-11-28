@@ -18,9 +18,13 @@
 ## Worksheet metadata is available before iterating rows: sheet visibility,
 ## declared dimension, merged ranges, column definitions and workbook defined
 ## names. Streamed rows carry their hidden flag and outline level.
+## `readSheetsParallel` and `summarizeSheetsParallel` distribute whole sheets
+## across workers when compiled with `--threads:on`.
 
 import reader/stream
 export stream
+import reader/parallel
+export parallel
 
 runnableExamples:
   let reader = openReader("examples/files/data.xlsx")
@@ -72,3 +76,8 @@ runnableExamples:
   for row in structured.sheet(0).rows:
     discard row.hidden
     discard row.outlineLevel
+
+  # Whole worksheets can be read in parallel; each worker owns its reader.
+  for item in summarizeSheetsParallel("examples/files/data.xlsx",
+                                      defaultReaderOptions(), 2):
+    echo item.name, ": ", item.rows, " rows"

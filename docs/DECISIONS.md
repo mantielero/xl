@@ -4,6 +4,34 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-28 — Parallel reads use explicit typed threads
+
+- **Decision:** implement `readSheetsParallel` on `std/typedthreads` with one
+  `createThread`/`joinThreads` pair per worker. Each worker opens its own
+  `XlReader`; workers write only to their own error slot and to caller-provided
+  distinct result slots. A non-positive `threadCount` means `countProcessors()`.
+  Builds without `--threads:on` use a sequential fallback with the same API.
+- **Discarded alternative:** `std/threadpool` with `spawn`/`^`. It works on the
+  minimum supported compiler, but emits a deprecation warning on Nim 2.0.16
+  and later; the project compiles without warnings.
+- **Reason:** raw typed threads add no dependency, are warning-free on both CI
+  compilers, and make the isolation boundary (one reader per worker) explicit.
+  Worker arguments are explicitly allocated and destroyed after `joinThreads`,
+  because `Thread[T]` arguments containing GC references leak under ASan.
+
+## 2026-11-28 — Skip worksheet metadata in parallel helpers
+
+- **Decision:** add `XlReaderOptions.readSheetMetadata` (default `true`) and set
+  it to `false` inside `readSheetsParallel`/`summarizeSheetsParallel`. Their
+  callbacks receive rows only, so dimension, column and merge metadata are
+  never observed through those APIs.
+- **Discarded alternative:** let every worker call `openReader` with the default
+  options, which runs `loadSheetMetadata` once per sheet in every worker.
+- **Reason:** `loadSheetMetadata` tokenizes the whole worksheet. With the
+  default options, one worker took 3.5074 s versus 2.0435 s sequential; after
+  skipping the redundant pass, one worker takes 2.0695 s and four workers take
+  1.0898 s on the same 4 x 50k-row dataset.
+
 ## 2026-11-27 — openpyxl source for the Phase 0 corpus
 
 - **Decision:** use the official Heptapod repository

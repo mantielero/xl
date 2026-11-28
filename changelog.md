@@ -1,5 +1,14 @@
 Unreleased
 ----------
+* Add parallel per-sheet streaming reads. `readSheetsParallel` distributes whole
+  worksheets among explicit workers, each with its own `XlReader`, and
+  `summarizeSheetsParallel` returns bounded per-sheet statistics in workbook
+  order. Worker errors are propagated after all threads are joined. Add
+  `XlReaderOptions.readSheetMetadata` so row-only readers can skip the initial
+  metadata pass; the parallel helpers enable it automatically. Builds without
+  `--threads:on` use a sequential fallback. Integration tests compare parallel
+  and sequential rows with 1, 3 and 16 workers and check error propagation;
+  `bench/RESULTS.md` records the measured speedup.
 * Use an internal decimal parser in the streaming reader. It combines Clinger's
   short-decimal fast path with the Eisel-Lemire algorithm from `fast_float`
   (Apache-2.0) and falls back to the standard parser for non-decimal forms and

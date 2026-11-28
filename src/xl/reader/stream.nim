@@ -42,6 +42,9 @@ type
     tempDir*: string = ""
       ## Directory for the mmap mode's temporary file; empty means the system
       ## temporary directory.
+    readSheetMetadata*: bool = true
+      ## Collect dimension, column and merge metadata in an initial bounded pass.
+      ## Set to false when only rows are consumed.
 
   XlStreamCellType* = enum
     ## Typed value of a streamed cell.
@@ -1057,8 +1060,9 @@ proc openReader*(path: string, options = defaultReaderOptions()): XlReader =
     result.date1904 = date1904
     result.loadStyles(workbookPart)
     result.loadSharedStrings(workbookPart)
-    for sheet in result.sheets:
-      result.loadSheetMetadata(sheet)
+    if result.options.readSheetMetadata:
+      for sheet in result.sheets:
+        result.loadSheetMetadata(sheet)
   except CatchableError:
     result.cleanupSharedStrings()
     result.pkg.close()

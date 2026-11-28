@@ -9,6 +9,10 @@ name = "generate"
 path = "src/bin/generate.rs"
 
 [[bin]]
+name = "generate_multisheet"
+path = "src/bin/generate_multisheet.rs"
+
+[[bin]]
 name = "read_calamine"
 path = "src/bin/read_calamine.rs"
 

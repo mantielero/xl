@@ -132,7 +132,7 @@ Each task states its deliverable and verification. Mark it with `[x]` in this fi
 - [x] **2.4 Formulas.** Read formula text, cached value, shared formulas (`t="shared"`, expanded with relative reference translation) and array formulas (`t="array"`).
 - [x] **2.5 Sheet metadata:** merged cells, hidden sheets, hidden rows/columns, defined names, dimension.
 - [x] **2.6 Fast number parsing.** Measure `parseFloat` against an Eisel-Lemire implementation; adopt the better one with an equivalence test against `strtod` over ≥1M random values.
-- [ ] **2.7 Parallel per-sheet reading** (`--threads:on`, no shared mutable state).
+- [x] **2.7 Parallel per-sheet reading** (`--threads:on`, no shared mutable state).
 - [ ] **2.8 Differentials.** All fixtures match calamine/openpyxl.
 
 **Exit:** reading 1M × 10 with bounded RAM (goal: peak independent of the number of rows, except for the in-memory sharedStrings mode) and time in the same order as calamine. If not reached, document the gap and the reason in `bench/RESULTS.md`.
