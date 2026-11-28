@@ -1,5 +1,12 @@
 Unreleased
 ----------
+* Fix the intermittent SIGSEGV in the parallel reader on Windows with Nim
+  2.0.16. Worker errors are now copied into fixed-size slots allocated by the
+  caller instead of being allocated in the worker and freed after
+  `joinThreads`; with `--mm:orc` on that compiler `allocShared` uses the calling
+  thread's heap, so the old pattern corrupted its free list. `ParallelJob` also
+  carries only scalar reader options, keeping every GC-managed value out of the
+  worker. `tests/integration/tparallel.nim` adds a long-message error case.
 * Add Phase 4.1 typed sheet mapping in `xl/typemap.nim`. `toSheet` converts
   object/tuple sequences into an `XlSheetData` value and `writeSheet` streams it
   through the constant-memory writer; `fromSheet` rebuilds `seq[T]` from a

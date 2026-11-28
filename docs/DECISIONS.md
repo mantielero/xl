@@ -771,3 +771,22 @@ the code.
   arguments, so tuple headers must be renamed by declaring an explicit
   `xlColumnName(T: typedesc[TupleType], field: string)` overload; the
   `xlColumnName` lookup is intentionally unbound so caller overloads resolve.
+
+## 2026-11-28 — Parallel reader error slots
+
+- **Decision:** `readSheetsParallel` allocates one fixed-size `ErrorSlot`
+  (1024 bytes) per worker before spawning threads. Workers copy their error
+  text into their own slot with `copyMem`; the caller builds `string` values
+  from the slots after `joinThreads` and frees the array it allocated. The job
+  carries only scalar reader options (`sharedStrings`) and C strings, and each
+  worker builds its own `XlReaderOptions`.
+- **Discarded alternative:** keep `allocShared` in `storeFailure` and free the
+  message in the caller. Another option was to store the message in a
+  `Thread`-local variable, but that would require changing the callback API to
+  return values through shared memory.
+- **Reason:** with Nim 2.0.16, `--threads:on` and `--mm:orc`, `allocSharedImpl`
+  and `deallocSharedImpl` fall through to `allocImpl`/`deallocImpl`, i.e. the
+  calling thread's heap. A pointer allocated in a worker and freed in the
+  caller therefore corrupted the caller's free list (`addToSharedFreeList`
+  SIGSEGV) and made the Windows CI job fail intermittently. Caller-owned slots
+  remove the cross-thread free entirely and add only 1 KiB per worker.
