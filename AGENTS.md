@@ -141,7 +141,7 @@ Each task states its deliverable and verification. Mark it with `[x]` in this fi
 
 - [x] **3.1 Format registry** with deduplication (font, fill, border, alignment, protection, numFmt) and `styles.xml` flushed on close.
 - [x] **3.2 Streaming writer.** Ascending rows written directly to the ZIP entry. Strings via `inlineStr` (constant mode) or sharedStrings in a temporary file (normal mode).
-- [ ] **3.3 Schema element order.** Elements before `sheetData` (sheetViews, cols, sheetFormatPr) are fixed before the first row. Elements after it (mergeCells, autoFilter, conditionalFormatting, dataValidations, hyperlinks, pageSetup, drawing, tableParts) are buffered and emitted on close. Respect the ECMA-376 schema order.
+- [x] **3.3 Schema element order.** Elements before `sheetData` (sheetViews, cols, sheetFormatPr) are fixed before the first row. Elements after it (mergeCells, autoFilter, conditionalFormatting, dataValidations, hyperlinks, pageSetup, drawing, tableParts) are buffered and emitted on close. Respect the ECMA-376 schema order.
 - [ ] **3.4 Excel limit validation:** 1,048,576 rows × 16,384 columns, 32,767 characters per cell, sheet names ≤31 characters without `[]:*?/\`, no duplicates (case-insensitive).
 - [ ] **3.5 Numbers.** *Shortest round-trip* float formatting and fast integers; integers >2^53 with an option to write them as strings.
 - [ ] **3.6 Parity.** For every feature written, an XML parity test against a reference file created in Excel (harness 0.3).

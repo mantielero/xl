@@ -1,5 +1,13 @@
 Unreleased
 ----------
+* Add ECMA-376 ordering for worksheet-level elements in the streaming writer.
+  `XlSheetElementKind` lists all `CT_Worksheet` children in schema sequence and
+  `writeSheetElement` buffers them by kind, emitting them before or after
+  `sheetData` as appropriate regardless of the order in which callers add them.
+  `setDimension` is a convenience helper. Buffered elements are bounded to
+  16 MiB; repeated `conditionalFormatting` elements are allowed, other single
+  elements are rejected on duplication, and malformed fragments are validated.
+  Add ordering, parity, prefixed-name, empty-sheet and validation tests.
 * Add a constant-memory streaming writer. `openStreamingWriter` writes ascending
   rows directly into a streamed ZIP entry using data descriptors and an
   incremental CRC32, so neither the worksheet nor the archive is buffered in

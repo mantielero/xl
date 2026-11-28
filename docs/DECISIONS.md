@@ -4,6 +4,29 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-28 — Worksheet element order comes from one enum
+
+- **Decision:** `XlSheetElementKind` in `src/xl/writer/stream.nim` declares every
+  `CT_Worksheet` child in ECMA-376 sequence. `writeSheetElement` stores each
+  supplied XML fragment in an array indexed by that enum; `beginRow` flushes the
+  pre-`sheetData` entries in ordinal order and `close` flushes the post-`sheetData`
+  entries in the same order. Only `conditionalFormatting` may repeat. The
+  buffered bytes are capped at 16 MiB, fragments must start with the expected
+  local name (namespace prefixes are stripped) and declarations, the root
+  element or a wrong name are rejected.
+- **Discarded alternative:** let callers append raw XML fragments directly to
+  the output stream in call order. That would emit invalid files whenever a
+  feature is added out of schema order, and would make pre-`sheetData` elements
+  impossible after the first row. A second discarded alternative was a set of
+  unrelated typed setters, one per feature; that would duplicate ordering rules
+  across Phase 5 modules instead of centralising them.
+- **Reason:** one enum is both documentation and the serializer's ordering
+  source, so adding a new feature cannot silently break the schema. Keeping the
+  fragments raw lets Phase 5 implement validation, tables, drawings and charts
+  without waiting for a new writer API, while validation keeps the stream from
+  being corrupted. `sameXml` parity tests compare the result against a canonical
+  document built with the schema order.
+
 ## 2026-11-28 — Streaming worksheet entries are stored, not deflated
 
 - **Decision:** write the worksheet through a new `XlZipStreamEntry` API in

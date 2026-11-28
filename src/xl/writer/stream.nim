@@ -12,11 +12,14 @@
 ## inline strings by default. The shared-strings mode appends each `<si>` to a
 ## temporary file and copies it into `xl/sharedStrings.xml` on close, so both
 ## modes keep memory bounded by one row plus a small output buffer.
+## `writeSheetElement` places worksheet-level elements in ECMA-376 sequence
+## order: elements before `sheetData` must be supplied before the first row,
+## and elements after it are buffered and flushed on close.
 ##
 ## The writer creates a new workbook. Modifying an existing workbook stays in
 ## the legacy save path, which preserves parts that are not understood.
 
-import std/[os, syncio, times]
+import std/[os, strutils, syncio, times]
 import ../zipwriter
 import ./styles
 
@@ -24,6 +27,9 @@ runnableExamples:
   import std/os
   let path = getTempDir() / "xl-streaming-example.xlsx"
   var writer = openStreamingWriter(path)
+  writer.setDimension("A1:B1")
+  writer.writeSheetElement(sekMergeCells,
+    "<mergeCells count=\"1\"><mergeCell ref=\"A1:B1\"/></mergeCells>")
   writer.writeRow(1, @[textCell("hello"), numberCell(42)])
   writer.close()
   doAssert fileExists(path)
@@ -66,6 +72,50 @@ const
   MaxColumns = 16_384
 
 type
+  XlSheetElementKind* = enum
+    ## Worksheet child elements in the order required by ECMA-376.
+    ## The enum declaration itself is the single source of truth for the
+    ## serializer: elements are emitted by ascending ordinal value.
+    sekSheetPr
+    sekDimension
+    sekSheetViews
+    sekSheetFormatPr
+    sekCols
+    sekSheetData
+    sekSheetCalcPr
+    sekSheetProtection
+    sekProtectedRanges
+    sekScenarios
+    sekAutoFilter
+    sekSortState
+    sekDataConsolidate
+    sekCustomSheetViews
+    sekMergeCells
+    sekPhoneticPr
+    sekConditionalFormatting
+    sekDataValidations
+    sekHyperlinks
+    sekPrintOptions
+    sekPageMargins
+    sekPageSetup
+    sekHeaderFooter
+    sekRowBreaks
+    sekColBreaks
+    sekCustomProperties
+    sekCellWatches
+    sekIgnoredErrors
+    sekSmartTags
+    sekDrawing
+    sekLegacyDrawing
+    sekLegacyDrawingHF
+    sekDrawingHF
+    sekPicture
+    sekOleObjects
+    sekControls
+    sekWebPublishItems
+    sekTableParts
+    sekExtLst
+
   XlWriteStringMode* = enum
     ## How text cells are stored in the generated workbook.
     wsmInline
@@ -119,7 +169,25 @@ type
     stringCount: int
     stringFile: File
     stringPath: string
+    sheetDataStarted: bool
+    sheetElements: array[XlSheetElementKind, seq[string]]
+    elementBytes: int
+      ## Bounded size of the buffered worksheet elements around `sheetData`.
     closed: bool
+
+const
+  SheetElementNames: array[XlSheetElementKind, string] = [
+    "sheetPr", "dimension", "sheetViews", "sheetFormatPr", "cols",
+    "sheetData", "sheetCalcPr", "sheetProtection", "protectedRanges",
+    "scenarios", "autoFilter", "sortState", "dataConsolidate",
+    "customSheetViews", "mergeCells", "phoneticPr", "conditionalFormatting",
+    "dataValidations", "hyperlinks", "printOptions", "pageMargins",
+    "pageSetup", "headerFooter", "rowBreaks", "colBreaks",
+    "customProperties", "cellWatches", "ignoredErrors", "smartTags",
+    "drawing", "legacyDrawing", "legacyDrawingHF", "drawingHF", "picture",
+    "oleObjects", "controls", "webPublishItems", "tableParts", "extLst"]
+  MaxSheetElementBytes = 16 * 1024 * 1024
+    ## Upper bound of the elements buffered around `sheetData`.
 
 proc defaultWriteOptions*(): XlWriteOptions {.inline.} =
   ## Inline strings and a 64 KiB chunk buffer.
@@ -197,6 +265,66 @@ proc uniqueTempPath(prefix: string): string =
       return candidate
   failWrite("cannot allocate a temporary file for shared strings")
 
+proc elementLocalName(xml: string): string =
+  ## Return the local name of the first element in a trusted XML fragment.
+  ## Declarations, closing tags and comments are rejected; a namespace prefix
+  ## is stripped so callers may use either `x:mergeCells` or `mergeCells`.
+  if xml.len < 3 or xml[0] != '<' or xml[1] in {'!', '?', '/'}:
+    return ""
+  var pos = 1
+  while pos < xml.len and xml[pos] notIn {' ', '\t', '\r', '\n', '/', '>'}:
+    inc pos
+  let raw = xml[1 ..< pos]
+  let colon = raw.find(':')
+  if colon >= 0:
+    result = raw[colon + 1 .. ^1]
+  else:
+    result = raw
+
+proc writeSheetElement*(writer: XlStreamingWriter, kind: XlSheetElementKind,
+                        xml: string) =
+  ## Add a worksheet child element in the correct ECMA-376 position.
+  ##
+  ## Elements before `sheetData` must be supplied before the first row; they
+  ## are kept in the output buffer until `<sheetData>` is opened. Elements
+  ## after `sheetData` are buffered and emitted in schema order on `close`.
+  ## `xml` must be one complete element whose local name matches `kind`; it is
+  ## inserted verbatim, so callers are responsible for escaping attribute and
+  ## text values. `sheetData` itself is managed by the writer.
+  if writer.closed:
+    failWrite("writer is closed")
+  if kind == sekSheetData:
+    failWrite("sheetData is managed by the writer")
+  let expected = SheetElementNames[kind]
+  if elementLocalName(xml) != expected:
+    failWrite("expected a <" & expected & "> fragment, got: " & xml[0 ..< min(xml.len, 64)])
+  if xml.find("</worksheet") >= 0 or xml.find("<worksheet") >= 0 or
+     xml.find("<!") >= 0 or xml.find("<?") >= 0:
+    failWrite("worksheet fragments cannot contain declarations or the root element")
+
+  if ord(kind) < ord(sekSheetData) and writer.sheetDataStarted:
+    failWrite("<" & expected & "> must be written before the first row")
+  if kind != sekConditionalFormatting and writer.sheetElements[kind].len > 0:
+    failWrite("worksheet element <" & expected & "> can only be written once")
+  if writer.elementBytes + xml.len > MaxSheetElementBytes:
+    failWrite("buffered worksheet elements exceed the configured limit")
+  writer.sheetElements[kind].add(xml)
+  inc writer.elementBytes, xml.len
+
+proc appendPreSheetElements(writer: XlStreamingWriter) =
+  ## Append the buffered elements that precede `sheetData`, in schema order.
+  for kind in low(XlSheetElementKind) ..< sekSheetData:
+    for fragment in writer.sheetElements[kind]:
+      writer.buffer.add(fragment)
+
+proc setDimension*(writer: XlStreamingWriter, reference: string) =
+  ## Set the worksheet `<dimension>` to an A1 range such as `A1:J100`.
+  var fragment = newStringOfCap(reference.len + 32)
+  fragment.add("<dimension ref=\"")
+  addEscapedAttr(fragment, reference)
+  fragment.add("\"/>")
+  writer.writeSheetElement(sekDimension, fragment)
+
 proc flushBuffer(writer: XlStreamingWriter) =
   if writer.buffer.len > 0:
     writer.sheet.writeChunk(writer.buffer)
@@ -222,8 +350,7 @@ proc openStreamingWriter*(path: string, sheetName = "Sheet1",
     registry: newFormatRegistry(),
     buffer: newStringOfCap(max(options.chunkSize, 4096)))
   result.sheet = result.zip.beginEntry("xl/worksheets/sheet1.xml")
-  result.sheet.writeChunk(XmlHeader & "<worksheet xmlns=\"" & MainNamespace &
-                          "\"><sheetData>")
+  result.buffer.add(XmlHeader & "<worksheet xmlns=\"" & MainNamespace & "\">")
   if options.stringMode == wsmSharedTemp:
     result.stringPath = uniqueTempPath("xl-shared")
     try:
@@ -241,6 +368,11 @@ proc beginRow*(writer: XlStreamingWriter, row: int) =
     failWrite("row number out of range: " & $row)
   if row <= writer.lastRow:
     failWrite("rows must be written in ascending order")
+  if not writer.sheetDataStarted:
+    writer.appendPreSheetElements()
+    writer.buffer.add("<sheetData>")
+    writer.sheetDataStarted = true
+    writer.flushBuffer()
   writer.appendBuffer("<row r=\"" & $row & "\">")
   writer.activeRow = row
   writer.lastColumn = 0
@@ -468,8 +600,18 @@ proc close*(writer: XlStreamingWriter) =
   try:
     if writer.activeRow != 0:
       writer.endRow()
-    writer.flushBuffer()
-    writer.sheet.writeChunk("</sheetData></worksheet>")
+    if writer.sheetDataStarted:
+      writer.flushBuffer()
+      writer.sheet.writeChunk("</sheetData>")
+    else:
+      writer.appendPreSheetElements()
+      writer.flushBuffer()
+      writer.sheet.writeChunk("<sheetData></sheetData>")
+      writer.sheetDataStarted = true
+    for kind in succ(sekSheetData) .. high(XlSheetElementKind):
+      for fragment in writer.sheetElements[kind]:
+        writer.sheet.writeChunk(fragment)
+    writer.sheet.writeChunk("</worksheet>")
     writer.sheet.finishEntry()
     writer.registry.flush(writer.zip)
     if writer.options.stringMode == wsmSharedTemp:
