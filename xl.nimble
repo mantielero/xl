@@ -35,6 +35,7 @@ task test, "Run unit and integration tests":
   exec "nim c -r --mm:orc tests/unit/texcellimits.nim"
   exec "nim c -r --mm:orc tests/unit/ttypemap.nim"
   exec "nim c -r --mm:orc tests/unit/tautofit.nim"
+  exec "nim c -r --mm:orc tests/integration/tcli.nim"
   exec "nim c -r --mm:orc tests/integration/tdifferential.nim"
   exec "nim c -r --mm:orc tests/integration/tdifferential_stream.nim"
   exec "nim c -r --mm:orc tests/integration/troundtrip.nim"
