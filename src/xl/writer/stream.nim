@@ -154,6 +154,8 @@ type
     wckText
     wckBoolean
     wckError
+    wckEmpty
+      ## Cell with no value, used for absent `Option` fields.
 
   XlWriteCell* = object
     ## One typed cell value, with an optional `cellXfs` style id and formula.
@@ -247,6 +249,11 @@ proc boolCell*(value: bool, style = 0): XlWriteCell =
 proc errorCell*(value: string, style = 0): XlWriteCell =
   ## Construct an error cell, for example `#DIV/0!`.
   result = XlWriteCell(kind: wckError, text: value, style: style)
+
+proc emptyCell*(style = 0): XlWriteCell =
+  ## Construct a cell with no value. It is written as `<c r="..."/>`, optionally
+  ## carrying a style, and is the representation used for absent `Option` fields.
+  result = XlWriteCell(kind: wckEmpty, style: style)
 
 proc columnName(column: int): string =
   ## Convert a one-based column index to its A1 letters.
@@ -481,6 +488,8 @@ proc writeCell*(writer: XlStreamingWriter, column: int, cell: XlWriteCell) =
     failWrite("columns must be written in ascending order")
   if cell.style < 0:
     failWrite("style id cannot be negative")
+  if cell.kind == wckEmpty and cell.formula.len > 0:
+    failWrite("empty cells cannot have formulas")
   if cell.kind in {wckText, wckError}:
     validateCellText(cell.text, cellLocation(writer, column))
   let storeAsText = isLargeInteger(cell) and writer.options.largeIntegersAsText
@@ -519,6 +528,13 @@ proc writeCell*(writer: XlStreamingWriter, column: int, cell: XlWriteCell) =
       xml.add(" t=\"inlineStr\"")
     else:
       xml.add(" t=\"s\"")
+  of wckEmpty:
+    discard
+  if cell.kind == wckEmpty:
+    xml.add("/>")
+    writer.appendBuffer(xml)
+    writer.lastColumn = column
+    return
   xml.add('>')
   if hasFormula:
     xml.add("<f>")
@@ -574,6 +590,8 @@ proc writeCell*(writer: XlStreamingWriter, column: int, cell: XlWriteCell) =
       xml.add("<v>")
       xml.add($writer.appendSharedString(cell.text))
       xml.add("</v>")
+  of wckEmpty:
+    discard
   xml.add("</c>")
   writer.appendBuffer(xml)
   writer.lastColumn = column

@@ -17,6 +17,8 @@ import xl/reader
 export reader
 import xl/writer
 export writer
+import xl/typemap
+export typemap
 
 runnableExamples:
   import std/os

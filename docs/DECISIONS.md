@@ -763,8 +763,11 @@ the code.
   `<c r="..."/>`.
 - **Nim limitation:** Nim 2.0.16 and 2.2.14 reject user pragmas with arguments
   (`invalid pragma: xlColumn: "Full Name"`; `user pragma cannot have
-  arguments`). The `xlType:` macro therefore rewrites
-  `{.xlColumn: "Name".}` to the supported no-argument marker and emits an
-  `xlColumnName` overload before semantic analysis. The requested pragma syntax
-  is preserved inside `xlType:` blocks, and plain types without the pragma need
-  no wrapper.
+  arguments`). The `xlType:` macro therefore removes `{.xlColumn: "Name".}`
+  from the field before semantic analysis and emits an `xlColumnName` overload
+  returning the requested label. The requested pragma syntax is preserved
+  inside `xlType:` blocks, and plain types without the pragma need no wrapper.
+  Nim also rejects pragmas on tuple fields at the parser level, even without
+  arguments, so tuple headers must be renamed by declaring an explicit
+  `xlColumnName(T: typedesc[TupleType], field: string)` overload; the
+  `xlColumnName` lookup is intentionally unbound so caller overloads resolve.

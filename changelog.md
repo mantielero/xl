@@ -1,5 +1,15 @@
 Unreleased
 ----------
+* Add Phase 4.1 typed sheet mapping in `xl/typemap.nim`. `toSheet` converts
+  object/tuple sequences into an `XlSheetData` value and `writeSheet` streams it
+  through the constant-memory writer; `fromSheet` rebuilds `seq[T]` from a
+  streaming worksheet. Headers default to field names, match case-insensitively
+  and can be renamed with `{.xlColumn: "Name".}` inside an `xlType:` block or
+  an explicit `xlColumnName` overload. `Option[T]` maps to a new self-closing
+  empty cell (`wckEmpty`/`emptyCell`) and back to `none`/`some`. `DateTime` and
+  `Time` use UTC Excel serials with a date number format; reading also accepts
+  ISO and serial text. Add `tests/unit/ttypemap.nim` and document the Nim
+  pragma/tuple limitations in `docs/DECISIONS.md`.
 * Keep caller-owned GC-managed strings out of parallel reader workers in
   `xl/reader/parallel.nim`. `ParallelJob` now carries the worksheet path and
   `tempDir` as shared C strings and each worker rebuilds its own `string`
