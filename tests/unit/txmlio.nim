@@ -103,6 +103,48 @@ proc testLargeChunkBoundaries() =
   let attrBoundary = "<r " & repeat('a', 65532) & "=\"1\"/>"
   doAssert tokenize(attrBoundary, 64 * 1024) == @["xtStart:r", "xtEnd:r"]
 
+proc testAbsoluteOffsets() =
+  # Span indexes must survive BOM stripping, every chunk boundary and buffer
+  # compaction. Regression: skipping the BOM again after `pos` returned to zero
+  # used to consume the first three bytes of the next tag.
+  let data = "\xEF\xBB\xBF<root>" & repeat("<item>value</item>", 20_000) &
+    "</root>"
+  for chunkSize in [1, 7, 4096, 65_536]:
+    var tokenizer = newXmlTokenizer()
+    var
+      starts: seq[int] = @[]
+      texts: seq[int] = @[]
+      pos = 0
+    while pos < data.len:
+      let count = min(chunkSize, data.len - pos)
+      tokenizer.addChunk(data.toOpenArrayByte(pos, pos + count - 1),
+                         final = pos + count == data.len)
+      pos += count
+      while true:
+        let token = tokenizer.next()
+        case token.kind
+        of xtNeedMore, xtEof:
+          break
+        of xtStart:
+          if token.localName.sliceString == "item":
+            starts.add tokenizer.tagStartOffset(token.name)
+        of xtText:
+          if token.text.sliceString == "value":
+            texts.add tokenizer.sliceAbsoluteOffset(token.text)
+        else:
+          discard
+
+    doAssert starts.len == 20_000, "chunk size " & $chunkSize
+    doAssert texts.len == 20_000, "chunk size " & $chunkSize
+    var search = 0
+    for i, start in starts:
+      let expected = data.find("<item>", search)
+      doAssert start == expected, "chunk " & $chunkSize & ", item " & $i &
+        ": expected " & $expected & ", got " & $start
+      doAssert texts[i] == start + 6, "chunk " & $chunkSize & ", text " & $i &
+        " has a wrong absolute offset"
+      search = expected + 1
+
 proc testRejectsDtdAndLimits() =
   var tokenizer = newXmlTokenizer()
   tokenizer.addChunk("<!DOCTYPE r [<!ENTITY x \"y\">]><r/>", final = true)
@@ -187,6 +229,7 @@ testNamespacesAndStrict()
 testBomAndEncoding()
 testSkipNodes()
 testLargeChunkBoundaries()
+testAbsoluteOffsets()
 testRejectsDtdAndLimits()
 fuzzTokenizer()
 testSpandomRawPreservation()

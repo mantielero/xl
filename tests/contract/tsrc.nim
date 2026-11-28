@@ -33,5 +33,10 @@ proc main() =
   doAssert streamedRows[0].cell("A1").value == "ok"
   doAssert streamedRows[0].cell("B1").numberValue == 42.0
 
+  let lazy = openReader(path, XlReaderOptions(sharedStrings: ssmLazy))
+  defer: lazy.close()
+  for row in lazy.sheet(0).rows:
+    doAssert row.cell("A1").value == "ok"
+
 main()
 echo "tsrc: src entry point exports the public API"

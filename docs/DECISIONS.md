@@ -376,3 +376,20 @@ the code.
   meaning of existing calls. Streaming `sheetData` through the tokenizer avoids
   building a worksheet DOM, and gap cells with generated A1 references make
   `row.cell(...)` usable without a separate dimension scan.
+
+## 2026-11-28 — SharedStrings storage modes
+
+- **Decision:** `openReader(path, XlReaderOptions(sharedStrings: ...))` selects
+  `ssmMemory` (default), `ssmLazy` or `ssmMmap`. All modes index `<si>` spans
+  with absolute offsets from the streaming tokenizer and decode `<t>` text on
+  demand, skipping phonetic `rPh` runs. `ssmMmap` inflates the part in 64 KiB
+  chunks to a temporary file created with `createTempFile`, maps it with
+  `std/memfiles`, and removes it in `close`. `XlReaderOptions.tempDir` makes the
+  location testable. No new dependency was needed.
+- **Discarded alternative:** keep only one in-memory table, or memory-map the
+  original compressed ZIP entry and inflate spans on each access.
+- **Reason:** the default preserves the 2.1 behaviour and the frozen contract;
+  lazy and mmap modes bound memory for large shared string tables. Inflating
+  once to a temporary file avoids repeated DEFLATE work and gives stable byte
+  ranges for spans. The tokenizer now strips the UTF-8 BOM once and tracks
+  `baseOffset`, so spans stay correct across chunk compaction.

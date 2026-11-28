@@ -1,10 +1,14 @@
-## Integration tests for Phase 2, task 2.1: the streaming row iterator.
+## Integration tests for Phase 2, tasks 2.1 and 2.2: the streaming row
+## iterator and the three sharedStrings storage modes.
 ##
 ## The new reader is additive and must work on the whole fixture corpus, on
 ## values with every XML cell type and on gaps in rows and row numbers. The
-## corpus smoke test also checks that Strict OOXML sheets are discovered.
+## corpus smoke test also checks that Strict OOXML sheets are discovered. The
+## sharedStrings test checks that memory, lazy and mmap modes decode rich text,
+## entities, OOXML escapes and phonetic runs identically, and that the mmap
+## temporary file is removed on close.
 
-import std/[json, os]
+import std/[json, os, tempfiles]
 import ../../src/xl/opc
 import ../../src/xl/reader
 
@@ -16,6 +20,12 @@ const
 <x:row r="3"><x:c r="B3" t="inlineStr"><x:is><x:r><x:t>inline </x:t></x:r><x:r><x:t>rich</x:t></x:r></x:is></x:c><x:c><x:v>7</x:v></x:c></x:row>
 </x:sheetData>
 </x:worksheet>"""
+
+const
+  CraftedSharedStringsXml = """<?xml version="1.0" encoding="UTF-8"?>
+<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="5" uniqueCount="5"><si><t>plain &amp; simple</t></si><si><r><t>rich </t></r><r><t>run</t></r></si><si><t>visible</t><rPh sb="0" eb="3"><t>PHONETIC</t></rPh></si><si><t>x_x0041_y</t></si><si><r><t>last</t></r></si></sst>"""
+  CraftedSharedSheetXml = """<?xml version="1.0" encoding="UTF-8"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row><row r="2"><c r="A2" t="s"><v>1</v></c></row><row r="3"><c r="A3" t="s"><v>2</v></c></row><row r="4"><c r="A4" t="s"><v>3</v></c></row><row r="5"><c r="A5" t="s"><v>4</v></c></row></sheetData></worksheet>"""
 
 proc repoRoot(): string =
   result = currentSourcePath().splitPath.head / ".." / ".."
@@ -231,12 +241,53 @@ proc assertCraftedTypes(root: string) =
     removeFile(target)
   echo "tstream: prefixed elements, formula strings and generated references work"
 
+proc assertSharedStringModes(root: string) =
+  doAssert defaultReaderOptions().sharedStrings == ssmMemory
+  let (dirFile, tempDir) = createTempFile("xl-stream-modes-", ".dir", getTempDir())
+  close dirFile
+  removeFile(tempDir)
+  createDir(tempDir)
+  let
+    source = root / "tests" / "fixtures" / "calamine" /
+      "rich_text_shared_strings.xlsx"
+    target = tempDir / "shared.xlsx"
+  copyFile(source, target)
+
+  let pkg = openPackage(target)
+  try:
+    pkg.markDirty("xl/sharedStrings.xml", CraftedSharedStringsXml)
+    pkg.markDirty("xl/worksheets/sheet1.xml", CraftedSharedSheetXml)
+    pkg.save(target)
+  finally:
+    pkg.close()
+
+  let expected = @["plain & simple", "rich run", "visible", "xAy", "last"]
+  for mode in [ssmMemory, ssmLazy, ssmMmap]:
+    let reader = openReader(target, XlReaderOptions(
+      sharedStrings: mode, tempDir: tempDir))
+    try:
+      var values: seq[string] = @[]
+      for row in reader.sheet(0).rows:
+        for cell in row.cells:
+          values.add cell.value
+      doAssert values == expected, $mode & ": expected " & $expected &
+        ", got " & $values
+    finally:
+      reader.close()
+
+  for path in walkFiles(tempDir / "xl-sharedstrings-*"):
+    doAssert false, "mmap temporary file was not removed: " & path
+  removeFile(target)
+  removeDir(tempDir)
+  echo "tstream: memory, lazy and mmap sharedStrings modes agree"
+
 proc main() =
   let root = repoRoot()
   smokeAllFixtures(root)
   assertFixtureValues(root)
   assertStrictAndGaps(root)
   assertCraftedTypes(root)
+  assertSharedStringModes(root)
 
 when isMainModule:
   main()

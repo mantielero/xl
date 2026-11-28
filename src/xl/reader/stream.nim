@@ -9,11 +9,11 @@
 ##
 ## `openReader` opens a package without loading whole worksheets into a DOM.
 ## `rows` yields one row at a time with typed cells, including empty
-## placeholders for gaps inside and between rows. Shared strings are resolved
-## from an in-memory table in this first iteration; later tasks add lazy and
-## mmap-backed modes.
+## placeholders for gaps inside and between rows. Shared strings can be kept in
+## memory, decoded lazily from indexed spans, or indexed from a memory-mapped
+## temporary file with `XlReaderOptions`.
 
-import std/[strutils, tables]
+import std/[memfiles, os, strutils, tables, tempfiles]
 import ../opc
 import ../xmlio/tokenizer
 
@@ -23,6 +23,23 @@ const
   ChunkSize = 64 * 1024
 
 type
+  XlSharedStringMode* = enum
+    ## Storage strategy for `sharedStrings.xml`.
+    ssmMemory
+      ## Decode all shared strings eagerly into memory (default).
+    ssmLazy
+      ## Keep the part as bytes and decode each string on demand.
+    ssmMmap
+      ## Inflate the part to a temporary file and map it on demand.
+
+  XlReaderOptions* = object
+    ## Options for `openReader`.
+    sharedStrings*: XlSharedStringMode = ssmMemory
+      ## How shared strings are stored and decoded.
+    tempDir*: string = ""
+      ## Directory for the mmap mode's temporary file; empty means the system
+      ## temporary directory.
+
   XlStreamCellType* = enum
     ## Typed value of a streamed cell.
     sctEmpty
@@ -64,11 +81,30 @@ type
     part*: string
     reader: XlReader
 
+  SharedStringSpan = tuple[start, length: int]
+
+  SpanIndexState = object
+    start: int
+
+  SharedTextState = object
+    inText: bool
+    phoneticDepth: int
+
   XlReader* = ref object
     ## Open streaming reader. Call `close` when finished.
     pkg: XlOpcPackage
     sheets: seq[XlStreamSheet]
-    sharedStrings: seq[string]
+    options: XlReaderOptions
+    sharedValues: seq[string]
+    sharedData: string
+    sharedSpans: seq[SharedStringSpan]
+    sharedMemFile: MemFile
+    hasSharedMemFile: bool
+    sharedTempPath: string
+
+proc defaultReaderOptions*(): XlReaderOptions {.inline.} =
+  ## Default options: `ssmMemory` and the system temporary directory.
+  XlReaderOptions()
 
 proc failStream(message: string) {.noreturn.} =
   raise newException(XlXmlFormatError, message)
@@ -234,6 +270,135 @@ proc relationshipTarget(rels: seq[XlRelationship], rid, suffix: string): string 
       return rel.target
   failStream("relationship " & rid & " of type " & suffix & " not found")
 
+proc collectSpans(tokenizer: XlXmlTokenizer, state: var SpanIndexState,
+                  spans: var seq[SharedStringSpan]) =
+  while true:
+    let token = tokenizer.next()
+    case token.kind
+    of xtEof, xtNeedMore:
+      break
+    of xtStart:
+      if token.localIs("si"):
+        state.start = tokenizer.tagStartOffset(token.name)
+        if token.selfClosing:
+          spans.add (state.start, tokenizer.absolutePosition - state.start)
+          state.start = -1
+    of xtEnd:
+      if token.localIs("si") and state.start >= 0 and not token.syntheticEnd:
+        spans.add (state.start, tokenizer.absolutePosition - state.start)
+        state.start = -1
+    else:
+      discard
+
+proc collectSharedText(tokenizer: XlXmlTokenizer, state: var SharedTextState,
+                       output: var string) =
+  while true:
+    let token = tokenizer.next()
+    case token.kind
+    of xtEof, xtNeedMore:
+      break
+    of xtStart:
+      if token.localIs("rPh"):
+        inc state.phoneticDepth
+      elif state.phoneticDepth == 0 and token.localIs("t"):
+        state.inText = true
+    of xtEnd:
+      if token.localIs("rPh"):
+        dec state.phoneticDepth
+      elif token.localIs("t"):
+        state.inText = false
+    of xtText, xtCData:
+      if state.inText and state.phoneticDepth == 0:
+        output.add token.text.sliceString
+    else:
+      discard
+
+proc indexSharedStringsFromString(xml: string, spans: var seq[SharedStringSpan]) =
+  var
+    tokenizer = newXmlTokenizer()
+    state = SpanIndexState(start: -1)
+    pos = 0
+  while pos < xml.len:
+    let count = min(ChunkSize, xml.len - pos)
+    tokenizer.addChunk(xml.toOpenArrayByte(pos, pos + count - 1),
+                       final = pos + count == xml.len)
+    pos += count
+    tokenizer.collectSpans(state, spans)
+
+proc indexSharedStringsFromMemory(data: ptr UncheckedArray[byte], length: int,
+                                  spans: var seq[SharedStringSpan]) =
+  var
+    tokenizer = newXmlTokenizer()
+    state = SpanIndexState(start: -1)
+    pos = 0
+  while pos < length:
+    let count = min(ChunkSize, length - pos)
+    var buffer: array[ChunkSize, byte]
+    copyMem(buffer[0].addr, addr(data[pos]), count)
+    tokenizer.addChunk(buffer.toOpenArray(0, count - 1),
+                       final = pos + count == length)
+    pos += count
+    tokenizer.collectSpans(state, spans)
+
+proc decodeSharedString(xml: string, span: SharedStringSpan): string =
+  if span.length <= 0:
+    return ""
+  var
+    tokenizer = newXmlTokenizer()
+    state: SharedTextState
+  tokenizer.addChunk(xml.toOpenArrayByte(span.start, span.start + span.length - 1),
+                     final = true)
+  tokenizer.collectSharedText(state, result)
+
+proc decodeSharedString(data: ptr UncheckedArray[byte],
+                        span: SharedStringSpan): string =
+  if span.length <= 0:
+    return ""
+  var
+    tokenizer = newXmlTokenizer()
+    state: SharedTextState
+    pos = 0
+  while pos < span.length:
+    let count = min(ChunkSize, span.length - pos)
+    var buffer: array[ChunkSize, byte]
+    copyMem(buffer[0].addr, addr(data[span.start + pos]), count)
+    tokenizer.addChunk(buffer.toOpenArray(0, count - 1),
+                       final = pos + count == span.length)
+    pos += count
+    tokenizer.collectSharedText(state, result)
+
+proc cleanupSharedStrings(reader: XlReader) =
+  if reader.hasSharedMemFile:
+    reader.sharedMemFile.close()
+    reader.hasSharedMemFile = false
+  if reader.sharedTempPath.len > 0:
+    try:
+      removeFile(reader.sharedTempPath)
+    except OSError:
+      discard
+    reader.sharedTempPath = ""
+
+proc writeSharedStringsTemp(reader: XlReader, part: string) =
+  let (cfile, path) = createTempFile("xl-sharedstrings-", ".xml",
+                                     reader.options.tempDir)
+  reader.sharedTempPath = path
+  var
+    stream = reader.pkg.openPartStream(part)
+    buffer: array[ChunkSize, byte]
+  try:
+    while true:
+      let got = stream.read(buffer)
+      if got == 0:
+        break
+      if cfile.writeBuffer(buffer[0].addr, got) != got:
+        raise newException(IOError, "cannot write sharedStrings temp file: " & path)
+    close cfile
+  except CatchableError:
+    close cfile
+    removeFile(path)
+    reader.sharedTempPath = ""
+    raise
+
 proc loadSharedStrings(reader: XlReader, workbookPart: string) =
   let rels = reader.pkg.relationships(workbookPart)
   var part = ""
@@ -246,39 +411,47 @@ proc loadSharedStrings(reader: XlReader, workbookPart: string) =
   if part.len == 0 or not reader.pkg.hasPart(part):
     return
 
-  let xml = reader.pkg.readPart(part)
-  var
-    tokenizer = newXmlTokenizer()
-    inSi = false
-    inText = false
-    current = ""
-  tokenizer.addChunk(xml, final = true)
-  while true:
-    let token = tokenizer.next()
-    case token.kind
-    of xtEof: break
-    of xtNeedMore: failStream("incomplete sharedStrings.xml")
-    of xtStart:
-      if token.localIs("si"):
-        inSi = true
-        current = ""
-      elif inSi and token.localIs("t"):
-        inText = true
-    of xtEnd:
-      if token.localIs("t"):
-        inText = false
-      elif token.localIs("si"):
-        reader.sharedStrings.add current
-        inSi = false
-    of xtText, xtCData:
-      if inSi and inText:
-        current.add token.text.sliceString
-    else:
-      discard
+  case reader.options.sharedStrings
+  of ssmMemory:
+    let xml = reader.pkg.readPart(part)
+    var spans: seq[SharedStringSpan] = @[]
+    indexSharedStringsFromString(xml, spans)
+    for span in spans:
+      reader.sharedValues.add decodeSharedString(xml, span)
+  of ssmLazy:
+    reader.sharedData = reader.pkg.readPart(part)
+    indexSharedStringsFromString(reader.sharedData, reader.sharedSpans)
+  of ssmMmap:
+    try:
+      reader.writeSharedStringsTemp(part)
+      reader.sharedMemFile = memfiles.open(reader.sharedTempPath)
+      reader.hasSharedMemFile = true
+      let data = cast[ptr UncheckedArray[byte]](reader.sharedMemFile.mem)
+      indexSharedStringsFromMemory(data, reader.sharedMemFile.size,
+                                   reader.sharedSpans)
+    except CatchableError:
+      reader.cleanupSharedStrings()
+      raise
 
-proc openReader*(path: string): XlReader =
+proc sharedStringCount(reader: XlReader): int =
+  case reader.options.sharedStrings
+  of ssmMemory: reader.sharedValues.len
+  of ssmLazy, ssmMmap: reader.sharedSpans.len
+
+proc sharedStringAt(reader: XlReader, index: int): string =
+  case reader.options.sharedStrings
+  of ssmMemory:
+    reader.sharedValues[index]
+  of ssmLazy:
+    decodeSharedString(reader.sharedData, reader.sharedSpans[index])
+  of ssmMmap:
+    let data = cast[ptr UncheckedArray[byte]](reader.sharedMemFile.mem)
+    decodeSharedString(data, reader.sharedSpans[index])
+
+proc openReader*(path: string, options = defaultReaderOptions()): XlReader =
   ## Open `path` for streaming reads without loading whole worksheets.
-  result = XlReader()
+  ## `options` selects how `sharedStrings.xml` is stored and decoded.
+  result = XlReader(options: options)
   result.pkg = openPackage(path)
   try:
     var workbookPart = ""
@@ -303,11 +476,14 @@ proc openReader*(path: string): XlReader =
       )
     result.loadSharedStrings(workbookPart)
   except CatchableError:
+    result.cleanupSharedStrings()
     result.pkg.close()
     raise
 
 proc close*(reader: XlReader) =
-  ## Release the underlying package mapping. Calls after this one are undefined.
+  ## Release the underlying package mapping and mmap temporary file.
+  ## Calls after this one are undefined.
+  reader.cleanupSharedStrings()
   reader.pkg.close()
 
 proc count*(reader: XlReader): int {.inline.} =
@@ -370,9 +546,9 @@ proc storeCell(sheet: XlStreamSheet, cells: var Table[int, XlStreamCell],
       parseInt(value)
     except ValueError:
       failStream("invalid shared string index in " & refText & ": " & value)
-    if index < 0 or index >= sheet.reader.sharedStrings.len:
+    if index < 0 or index >= sheet.reader.sharedStringCount:
       failStream("shared string index out of range in " & refText & ": " & value)
-    finalValue = sheet.reader.sharedStrings[index]
+    finalValue = sheet.reader.sharedStringAt(index)
   cells[col] = XlStreamCell(
     col: col,
     reference: refText,

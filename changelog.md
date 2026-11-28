@@ -1,5 +1,18 @@
 Unreleased
 ----------
+* Add three `sharedStrings` modes to the streaming reader via
+  `XlReaderOptions(sharedStrings: ...)`: eager `ssmMemory` (default), lazy
+  decoding from an offset index (`ssmLazy`), and a memory-mapped temporary file
+  (`ssmMmap`). All modes decode rich-text runs, entities, OOXML `_xHHHH_`
+  escapes and skip phonetic `rPh` text; mmap files are removed on `close`.
+  Integration tests in `tests/integration/tstream.nim` check that the modes
+  agree and that no temporary file is left behind.
+* Fix XML tokenizer BOM handling: the BOM is now stripped once when encoding is
+  validated, instead of skipping three bytes whenever `pos` is zero. A buffer
+  compaction could reset `pos` to zero mid-document and make the tokenizer eat
+  the first three bytes of the next tag. Absolute span offsets now account for
+  the stripped BOM; `tests/unit/txmlio.nim` checks 1-, 7-, 4096- and 64 KiB
+  chunks over a compacted 360 KiB document.
 * Fix UTF-8 ZIP entry name validation: `validateUtf8` returns `-1` for valid
   input, so archives written with the UTF-8 flag were rejected. Add valid and
   invalid UTF-8 name regression tests in `tests/unit/tzipio.nim`.

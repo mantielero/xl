@@ -21,3 +21,10 @@ runnableExamples:
     for cell in row.cells:
       if not cell.isEmpty:
         discard cell.value
+
+  # Use `ssmLazy` or `ssmMmap` when sharedStrings should not be kept in memory.
+  let lazy = openReader("examples/files/data.xlsx",
+                        XlReaderOptions(sharedStrings: ssmLazy))
+  defer: lazy.close()
+  for row in lazy.sheet(0).rows:
+    discard row.number

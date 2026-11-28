@@ -88,8 +88,9 @@ type
   XlXmlTokenizer* = ref object
     buffer: string
     pos: int
+    baseOffset: int
+      ## Bytes removed from the front of `buffer` by BOM stripping or `compact`.
     validated: bool
-    bomSkipped: bool
     final: bool
     limits: XlXmlLimits
     decoded: string
@@ -122,6 +123,26 @@ proc sliceOffset*(t: XlXmlTokenizer, slice: XlSlice): int =
   if slice.len == 0 or t.buffer.len == 0:
     return 0
   int(cast[uint](slice.data) - cast[uint](t.buffer[0].addr))
+
+proc absolutePosition*(t: XlXmlTokenizer): int =
+  ## Offset just after the last consumed event in the complete input stream.
+  t.baseOffset + t.pos
+
+proc sliceAbsoluteOffset*(t: XlXmlTokenizer, slice: XlSlice): int =
+  ## Offset of `slice` in the complete input stream, across chunk compaction.
+  t.baseOffset + t.sliceOffset(slice)
+
+proc tagStartOffset*(t: XlXmlTokenizer, slice: XlSlice): int =
+  ## Absolute offset of the `<` that opens the tag whose name is `slice`.
+  ## `slice` must come from a token name, not from decoded text.
+  if slice.len == 0 or t.buffer.len == 0:
+    failXml("cannot locate an empty tag name")
+  var offset = t.sliceOffset(slice) - 1
+  while offset >= 0 and t.buffer[offset] != '<':
+    dec offset
+  if offset < 0:
+    failXml("tag name has no opening bracket")
+  t.baseOffset + offset
 
 proc sliceString*(slice: XlSlice): string =
   ## Copy a slice into a `string` for logging or value conversion.
@@ -283,6 +304,7 @@ proc decodeSlice(t: XlXmlTokenizer, slice: XlSlice): XlSlice =
 proc compact(t: XlXmlTokenizer) =
   if t.pos == 0 or t.pos < t.compactThreshold:
     return
+  inc t.baseOffset, t.pos
   t.buffer = t.buffer[t.pos .. ^1]
   t.pos = 0
 
@@ -308,7 +330,7 @@ proc addChunk*(t: XlXmlTokenizer, data: string, final = false) =
     t.addChunk(data.toOpenArrayByte(0, data.len - 1), final)
 
 proc validateEncoding(t: XlXmlTokenizer) =
-  if t.validated or t.buffer.len < 2:
+  if t.validated:
     return
   if t.buffer.len >= 4 and t.buffer[0] == '\x00' and t.buffer[1] == '\x00' and
      t.buffer[2] == '\xfe' and t.buffer[3] == '\xff':
@@ -316,14 +338,18 @@ proc validateEncoding(t: XlXmlTokenizer) =
   if t.buffer.len >= 4 and t.buffer[0] == '\xff' and t.buffer[1] == '\xfe' and
      t.buffer[2] == '\x00' and t.buffer[3] == '\x00':
     failXml("UTF-32LE XML is not supported; convert to UTF-8")
-  if t.buffer[0] == '\xfe' and t.buffer[1] == '\xff':
+  if t.buffer.len >= 2 and t.buffer[0] == '\xfe' and t.buffer[1] == '\xff':
     failXml("UTF-16BE XML is not supported; convert to UTF-8")
-  if t.buffer[0] == '\xff' and t.buffer[1] == '\xfe':
+  if t.buffer.len >= 2 and t.buffer[0] == '\xff' and t.buffer[1] == '\xfe':
     failXml("UTF-16LE XML is not supported; convert to UTF-8")
+  # Strip the UTF-8 BOM once instead of skipping three bytes on every `next`
+  # call: a compaction can reset `pos` to zero in the middle of the document.
   if t.buffer.len >= 3 and t.buffer[0] == '\xef' and t.buffer[1] == '\xbb' and
      t.buffer[2] == '\xbf':
-    t.bomSkipped = true
-  t.validated = true
+    t.buffer = t.buffer[3 .. ^1]
+    inc t.baseOffset, 3
+  if t.buffer.len >= 3 or t.final:
+    t.validated = true
 
 proc skipSpace(t: XlXmlTokenizer) =
   while t.pos < t.buffer.len and isSpace(t.byteAt(t.pos)):
@@ -451,8 +477,6 @@ proc next*(t: XlXmlTokenizer): XlXmlToken =
     return
 
   let eventStart = t.pos
-  if t.bomSkipped and t.pos == 0:
-    t.pos = 3
   if t.pos >= t.buffer.len:
     if t.final: return
     t.pos = eventStart
