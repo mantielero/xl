@@ -17,7 +17,10 @@ the code.
 - **Reason:** raw typed threads add no dependency, are warning-free on both CI
   compilers, and make the isolation boundary (one reader per worker) explicit.
   Worker arguments are explicitly allocated and destroyed after `joinThreads`,
-  because `Thread[T]` arguments containing GC references leak under ASan.
+  because `Thread[T]` arguments containing GC references leak under ASan. Worker
+  errors are returned through `allocShared` byte buffers instead of a shared
+  `ref seq`, because sharing GC references between workers and the caller raced
+  under ORC on macOS arm64 and corrupted the result sequence.
 
 ## 2026-11-28 — Skip worksheet metadata in parallel helpers
 

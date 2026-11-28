@@ -88,7 +88,17 @@ when compileOption("threads"):
       step: int
       sheetCount: int
       onRow: proc(sheetIndex: int, row: XlStreamRow) {.gcsafe.}
-      errors: ref seq[string]
+      errors: ptr UncheckedArray[ptr char]
+
+  proc storeFailure(slot: ptr ptr char, message: string) =
+    ## Copy a worker message into shared, caller-owned memory. GC references
+    ## must not cross the join boundary.
+    if message.len == 0 or slot[] != nil:
+      return
+    let buffer = cast[ptr UncheckedArray[char]](allocShared(message.len + 1))
+    copyMem(buffer, addr message[0], message.len)
+    buffer[message.len] = '\0'
+    slot[] = cast[ptr char](buffer)
 
   proc parallelWorker(jobPtr: ptr ParallelJob) {.thread.} =
     let job = jobPtr[]
@@ -104,7 +114,7 @@ when compileOption("threads"):
         inc sheetIndex, job.step
     except CatchableError as exc:
       failure = "sheet " & $sheetIndex & ": " & exc.msg
-    job.errors[job.workerIndex] = failure
+    storeFailure(addr job.errors[job.workerIndex], failure)
 
 proc readSheetsParallel*(path: string,
                          onRow: proc(sheetIndex: int, row: XlStreamRow) {.gcsafe.},
@@ -123,8 +133,8 @@ proc readSheetsParallel*(path: string,
     return
 
   when compileOption("threads"):
-    var errors = new seq[string]
-    errors[] = newSeq[string](workers)
+    let errorSlots = cast[ptr UncheckedArray[ptr char]](
+      allocShared0(workers * sizeof(ptr char)))
     var threads = newSeq[Thread[ptr ParallelJob]](workers)
     var jobs = newSeq[ptr ParallelJob](workers)
     for workerIndex in 0 ..< workers:
@@ -137,7 +147,7 @@ proc readSheetsParallel*(path: string,
         step: workers,
         sheetCount: sheetCount,
         onRow: onRow,
-        errors: errors
+        errors: errorSlots
       )
       jobs[workerIndex] = jobPtr
       createThread(threads[workerIndex], parallelWorker, jobPtr)
@@ -147,9 +157,12 @@ proc readSheetsParallel*(path: string,
       dealloc(jobPtr)
 
     var failures: seq[string]
-    for failure in errors[]:
-      if failure.len > 0:
-        failures.add failure
+    for index in 0 ..< workers:
+      let slot = errorSlots[index]
+      if slot != nil:
+        failures.add $cast[cstring](slot)
+        deallocShared(slot)
+    deallocShared(errorSlots)
     if failures.len > 0:
       raise newException(XlParallelError,
         "parallel sheet read failed: " & failures.join("; "))

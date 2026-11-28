@@ -8,7 +8,9 @@ Unreleased
   metadata pass; the parallel helpers enable it automatically. Builds without
   `--threads:on` use a sequential fallback. Integration tests compare parallel
   and sequential rows with 1, 3 and 16 workers and check error propagation;
-  `bench/RESULTS.md` records the measured speedup.
+  `bench/RESULTS.md` records the measured speedup. Worker errors travel back to
+  the caller through explicitly shared byte buffers to avoid races on GC-managed
+  references.
 * Use an internal decimal parser in the streaming reader. It combines Clinger's
   short-decimal fast path with the Eisel-Lemire algorithm from `fast_float`
   (Apache-2.0) and falls back to the standard parser for non-decimal forms and
