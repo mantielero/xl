@@ -1,7 +1,7 @@
 ## Unit tests for the OPC layer.
 
 import std/[os, strutils]
-import ../../xl/opc
+import ../../src/xl/opc
 import zippy/crc
 import zippy/ziparchives
 

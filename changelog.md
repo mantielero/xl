@@ -1,6 +1,10 @@
 Unreleased
 ----------
-* Add a DOM-free XML tokenizer and a span-based DOM in `xl/xmlio/`, with entity,
+* Move the implementation under `src/`: `src/xl/legacy.nim` keeps the baseline
+  API, `src/xl.nim` re-exports it as the package entry point, and a root
+  `xl.nim` shim preserves direct checkout compilation. Add
+  `tests/contract/tsrc.nim`; the existing golden contract test still passes.
+* Add a DOM-free XML tokenizer and a span-based DOM in `src/xl/xmlio/`, with entity,
   namespace, Strict OOXML, BOM, chunk-boundary, fuzz and raw-preservation tests
   in `tests/unit/txmlio.nim`. Fix chunk boundaries where a `<`, `</` or
   attribute name ends exactly at the end of an input chunk. Add a reproducible
@@ -12,10 +16,10 @@ Unreleased
 * Add dirty tracking to the OPC layer with `markDirty`/`save`; unchanged ZIP
   entries are copied as compressed bytes without recompression, with unit tests
   in `tests/unit/tdirty.nim`.
-* Add an OPC layer in `xl/opc.nim` with content-type resolution, relationship
+* Add an OPC layer in `src/xl/opc.nim` with content-type resolution, relationship
   parsing, relative target resolution and raw-byte access to unknown parts,
   with unit tests in `tests/unit/topc.nim`.
-* Add a streaming ZIP layer in `xl/zipio.nim` with mmap central-directory
+* Add a streaming ZIP layer in `src/xl/zipio.nim` with mmap central-directory
   parsing, ZIP64, stored/deflate entries, data descriptors, incremental CRC32,
   security limits and unit tests in `tests/unit/tzipio.nim`.
 * Add executable golden tests for the frozen public API in `tests/contract/tgolden.nim`.

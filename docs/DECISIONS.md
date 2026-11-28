@@ -322,3 +322,22 @@ the code.
   chunk and a split attribute name); both are fixed and covered by regression
   tests. If `smelly` becomes available, rerun the gate before changing this
   decision.
+
+## 2026-11-28 — Move the implementation under `src/`
+
+- **Decision:** the baseline implementation is now `src/xl/legacy.nim`, the
+  public package entry point is `src/xl.nim` (which imports and exports
+  `xl/legacy`), and the Phase 1 core modules live under `src/xl/`. A small
+  repository-root `xl.nim` re-exports the same implementation so that direct
+  compilation from a checkout keeps working. Internal tests and benchmarks now
+  point at `../../src/xl/...`; `tests/contract/tsrc.nim` verifies that the
+  `src/` entry point exports the frozen API.
+- **Discarded alternative:** leave the implementation at the repository root and
+  add only a re-export under `src/`, or delete the root shim entirely.
+- **Reason:** Nimble uses `src/` as the package source directory, so examples
+  and installed users resolve `import xl` to `src/xl.nim`. Moving the real code
+  there makes the new layout effective without changing any public symbol:
+  `tests/contract/tgolden.nim` still passes unchanged through the root shim,
+  `tsrc.nim` passes through `src/xl.nim`, and all examples build. Keeping the
+  root shim avoids breaking contributors who compile tests with `--path:.`
+  instead of Nimble.
