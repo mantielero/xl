@@ -341,3 +341,20 @@ the code.
   `tsrc.nim` passes through `src/xl.nim`, and all examples build. Keeping the
   root shim avoids breaking contributors who compile tests with `--path:.`
   instead of Nimble.
+
+## 2026-11-28 — Compare round-trips at the ZIP-entry level
+
+- **Decision:** `tests/integration/troundtrip.nim` verifies lossless saves by
+  comparing entry names, kinds, compression methods, CRCs and both raw
+  compressed and inflated bytes for every clean entry. The dirty workbook part
+  is selected from the fixture list, and the cell-edit case discovers the first
+  worksheet through the workbook relationships instead of assuming
+  `xl/worksheets/sheet1.xml`. It also covers an in-place save.
+- **Discarded alternative:** compare the whole `.xlsx` file byte for byte, or
+  only compare values read back through the public API.
+- **Reason:** the writer intentionally rebuilds local headers and the central
+  directory, so whole-file equality would fail even when every part is intact.
+  Comparing raw compressed entry bytes proves that clean parts are copied
+  without inflation/recompression, while inflated bytes prove the package is
+  still readable. Relationship lookup also works for fixtures whose first
+  worksheet is not named `sheet1.xml`.

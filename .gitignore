@@ -16,6 +16,7 @@ nimcache/
 /tests/unit/topc
 /tests/unit/tdirty
 /tests/integration/tdifferential
+/tests/integration/troundtrip
 /tests/contract/tgolden
 /tests/contract/tsrc
 /tools/xmlcmp

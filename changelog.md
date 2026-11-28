@@ -1,5 +1,9 @@
 Unreleased
 ----------
+* Add lossless round-trip integration tests in `tests/integration/troundtrip.nim`:
+  every fixture is saved unchanged and after one dirty metadata part, with all
+  clean ZIP entries compared by raw compressed bytes; a real cell-value edit
+  changes only its worksheet.
 * Move the implementation under `src/`: `src/xl/legacy.nim` keeps the baseline
   API, `src/xl.nim` re-exports it as the package entry point, and a root
   `xl.nim` shim preserves direct checkout compilation. Add

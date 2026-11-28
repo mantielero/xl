@@ -120,7 +120,7 @@ Each task states its deliverable and verification. Mark it with `[x]` in this fi
 - [x] **1.3 Dirty tracking.** Only modified parts are re-serialised; the rest is copied as is (without recompressing, if possible).
 - [x] **1.4 Tokenizer and spandom.** As per section 5, with exhaustive unit tests for entities, namespaces, Strict, BOM and chunk boundaries (the tokenizer must give the same result when the input is split into 1-byte, 7-byte, 4 KB… chunks). Includes the benchmark decision gate.
 - [x] **1.5 Migrate the code from `upstream/xl/` to `src/`** on top of the new core without changing the public API; the golden tests from 0.7 must pass.
-- [ ] **1.6 Round-trip.** Test: open → save without changes for every fixture → unmodified parts are byte-identical; open → modify one cell → only the affected parts change.
+- [x] **1.6 Round-trip.** Test: open → save without changes for every fixture → unmodified parts are byte-identical; open → modify one cell → only the affected parts change.
 
 **Exit:** lossless round-trip of the whole corpus; basic fuzzing of the tokenizer with no crashes.
 
