@@ -12,3 +12,5 @@ import src/xl/legacy
 export legacy
 import src/xl/reader
 export reader
+import src/xl/writer
+export writer

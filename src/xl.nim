@@ -15,6 +15,8 @@ import xl/legacy
 export legacy
 import xl/reader
 export reader
+import xl/writer
+export writer
 
 runnableExamples:
   import std/os

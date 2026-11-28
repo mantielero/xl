@@ -1,5 +1,13 @@
 Unreleased
 ----------
+* Add `XlFormatRegistry` for the constant-memory writer. It deduplicates number
+  formats, fonts, fills, borders and complete cell formats, assigns stable
+  `cellXfs` ids and serializes a complete `xl/styles.xml`; `flush` writes that
+  part to a ZIP archive. Alignment and protection are inline children of the
+  deduplicated format. The registry reuses the existing public `XlStyle` types
+  and is re-exported from `xl/writer`. Add unit tests for deduplication,
+  built-in and custom number formats, all style components, XML escaping, ZIP
+  flush and parity with the legacy default styles.
 * Add streaming differential tests against the curated calamine/openpyxl
   reference: all 25 fixtures, 42 worksheets and 2980 cells match with no
   curated differences, including Strict OOXML sheets. The XML tokenizer now

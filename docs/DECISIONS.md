@@ -4,6 +4,29 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-28 — Writer style registry reuses `XlStyle`
+
+- **Decision:** implement the Phase 3 format registry in
+  `src/xl/writer/styles.nim` using the existing public `XlStyle` value types
+  from `xl/legacy`. Deduplicate fonts, fills, borders, number formats and
+  complete cell formats with ordered tables, keep the implicit default records
+  (one font, two fills, one border, one `xf`) at ids 0, and emit alignment and
+  protection as inline children of each deduplicated `<xf>`. The built-in
+  format-code table is duplicated locally so the writer does not depend on
+  private legacy helpers; a unit test checks the generated document against
+  the legacy default `styles.xml`.
+- **Discarded alternative:** define a parallel set of writer-only style types.
+  It would force every caller to convert between two almost identical APIs and
+  duplicate the public style contract. Also discarded: parsing and rewriting
+  an existing `styles.xml` in this task, which would need spandom-level
+  preservation of unknown children (`dxfs`, `cellStyles`, `colors`).
+- **Reason:** deduplicating the complete `XlStyle` gives stable `cellXfs` ids in
+  constant memory and avoids duplicating the public API. Fresh-workbook
+  creation is the first streaming-writer use case; preserving unknown style
+  children on edit stays in the legacy path until the preservation tasks of
+  Phase 5. The legacy `createStyles` omits `borders@count` by mistake, so the
+  parity test normalizes that one attribute instead of copying the bug.
+
 ## 2026-11-28 — Streaming differentials and XML end-of-line normalization
 
 - **Decision:** compare the streaming reader against every cell in
