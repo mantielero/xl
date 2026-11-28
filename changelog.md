@@ -1,5 +1,15 @@
 Unreleased
 ----------
+* Fix UTF-8 ZIP entry name validation: `validateUtf8` returns `-1` for valid
+  input, so archives written with the UTF-8 flag were rejected. Add valid and
+  invalid UTF-8 name regression tests in `tests/unit/tzipio.nim`.
+* Add an additive streaming reader in `src/xl/reader.nim`, exposed from both
+  public entry points. `openReader(path)` discovers worksheets without loading
+  them into a DOM, and `for row in sheet.rows` yields typed cells with decoded
+  shared/inline strings, formulas, gaps, generated A1 references and empty rows.
+  Integration tests in `tests/integration/tstream.nim` stream the whole fixture
+  corpus and check numeric, boolean, error, shared-string, inline-string, date,
+  Strict OOXML and crafted `str` cells.
 * Add lossless round-trip integration tests in `tests/integration/troundtrip.nim`:
   every fixture is saved unchanged and after one dirty metadata part, with all
   clean ZIP entries compared by raw compressed bytes; a real cell-value edit

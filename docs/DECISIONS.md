@@ -358,3 +358,21 @@ the code.
   without inflation/recompression, while inflated bytes prove the package is
   still readable. Relationship lookup also works for fixtures whose first
   worksheet is not named `sheet1.xml`.
+
+## 2026-11-28 — Add an additive streaming reader API
+
+- **Decision:** `src/xl/reader.nim` exports `openReader`, `XlReader`,
+  `XlStreamSheet`, `iterator rows`, and typed `XlStreamCell`/`XlStreamRow`
+  objects. `XlOpcPackage.openPartStream` exposes the Phase 1 streaming ZIP
+  reader for worksheet parts. Shared strings are resolved from an in-memory
+  table in this first iteration; numeric/date values keep their XML text form
+  until tasks 2.3 and 2.4 add styles-based date conversion and shared-formula
+  expansion.
+- **Discarded alternative:** change `xl.load` and the existing `iterator cells`
+  to become lazy, or expose a single overloaded `rows` on `XlSheet`.
+- **Reason:** the frozen golden contract requires the original workbook model to
+  keep working exactly as before. A separate entry point can grow the three
+  sharedStrings modes and the remaining Phase 2 features without changing the
+  meaning of existing calls. Streaming `sheetData` through the tokenizer avoids
+  building a worksheet DOM, and gap cells with generated A1 references make
+  `row.cell(...)` usable without a separate dimension scan.

@@ -313,6 +313,12 @@ proc readPart*(pkg: XlOpcPackage, part: XlOpcPart): string =
   ## Return the raw bytes of `part`.
   pkg.zip.readEntry(part.name)
 
+proc openPartStream*(pkg: XlOpcPackage, name: string): XlZipReader =
+  ## Stream the raw bytes of `name` without inflating the whole part first.
+  if not pkg.zip.hasEntry(name):
+    failOpc("OPC part not found: " & name)
+  pkg.zip.openEntry(name)
+
 proc relationships*(pkg: XlOpcPackage, sourcePart = ""): seq[XlRelationship] =
   ## Relationships owned by `sourcePart`; the empty name means the package.
   pkg.rels.getOrDefault(asciiLower(sourcePart))

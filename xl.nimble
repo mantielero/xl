@@ -27,6 +27,7 @@ task test, "Run unit and integration tests":
   exec "nim c -r --mm:orc tests/unit/tdirty.nim"
   exec "nim c -r --mm:orc tests/integration/tdifferential.nim"
   exec "nim c -r --mm:orc tests/integration/troundtrip.nim"
+  exec "nim c -r --mm:orc tests/integration/tstream.nim"
   exec "nim c -r --mm:orc tests/contract/tgolden.nim"
   exec "nim c -r --mm:orc tests/contract/tsrc.nim"
   exec "nim c -r --mm:orc tests/dates/tdates.nim"

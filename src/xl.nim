@@ -7,12 +7,14 @@
 
 ## Public entry point for the `xl` package.
 ##
-## The implementation still lives in `xl/legacy.nim`; this module re-exports
-## its public API unchanged while the reader, writer and feature code is moved
-## under `src/xl/` in later tasks.
+## The original implementation lives in `xl/legacy.nim` and keeps its public
+## API unchanged. Streaming reads are available from `xl/reader`; more reader,
+## writer and feature modules will be re-exported here as they are added.
 
 import xl/legacy
 export legacy
+import xl/reader
+export reader
 
 runnableExamples:
   import std/os

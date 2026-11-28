@@ -12,6 +12,7 @@ type
     content: string
     compression: uint16
     descriptor: bool
+    utf8: bool
 
 proc put16(data: var string, value: uint16) =
   data.add char(value and 0xff'u16)
@@ -24,6 +25,11 @@ proc put32(data: var string, value: uint32) =
 proc put64(data: var string, value: uint64) =
   for shift in [0, 8, 16, 24, 32, 40, 48, 56]:
     data.add char((value shr shift) and 0xff'u64)
+
+proc entryFlags(entry: TestEntry): uint16 =
+  result = if entry.descriptor: 0x0008'u16 else: 0'u16
+  if entry.utf8:
+    result = result or 0x0800'u16
 
 proc writeZip(entries: openArray[TestEntry], zip64 = false,
               corruptCrc = false): string =
@@ -42,7 +48,7 @@ proc writeZip(entries: openArray[TestEntry], zip64 = false,
     let crc = crc32(entry.content)
     crcs.add crc
     compressed.add payload
-    let flags = if entry.descriptor: 0x0008'u16 else: 0'u16
+    let flags = entry.entryFlags
     let declaredCrc = if corruptCrc: crc xor 1 else: crc
 
     result.put32(0x04034b50'u32)
@@ -72,7 +78,7 @@ proc writeZip(entries: openArray[TestEntry], zip64 = false,
       if zip64: 0xffffffff'u32 else: uint32(compressed[i].len)
     let uncompSize =
       if zip64: 0xffffffff'u32 else: uint32(entry.content.len)
-    let flags = if entry.descriptor: 0x0008'u16 else: 0'u16
+    let flags = entry.entryFlags
 
     result.put32(0x02014b50'u32)
     result.put16(20) # version made by
@@ -189,6 +195,29 @@ proc testZip64() =
   archive.close()
   removeFile(path)
 
+proc testUtf8Names() =
+  let name = "café.txt"
+  let content = repeat("UTF-8 entry name\n", 20)
+  let data = writeZip([
+    TestEntry(name: name, content: content, compression: 0,
+              descriptor: false, utf8: true)
+  ])
+  let path = writeTemp("xl-zipio-utf8.zip", data)
+  let archive = openZip(path)
+  doAssert (archive.entry(name).flags and 0x0800'u16) != 0
+  assertReadsAs(archive, name, content)
+  archive.close()
+  removeFile(path)
+
+  let invalid = writeZip([
+    TestEntry(name: "bad\xff.txt", content: "payload", compression: 0,
+              descriptor: false, utf8: true)
+  ])
+  let invalidPath = writeTemp("xl-zipio-invalid-utf8.zip", invalid)
+  doAssertRaises(XlZipFormatError):
+    discard openZip(invalidPath)
+  removeFile(invalidPath)
+
 proc testBadEntries() =
   let good = "payload"
   let badCrc = writeZip([
@@ -236,6 +265,7 @@ proc testCorpus() =
 
 testStoredAndDeflate()
 testDataDescriptor()
+testUtf8Names()
 testZip64()
 testBadEntries()
 testCorpus()

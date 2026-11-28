@@ -235,7 +235,7 @@ proc normalizeName(raw: string, flags: uint16, limits: XlZipLimits): string =
       failFormat("ZIP entry name contains a control character")
 
   if (flags and flagUtf8) != 0:
-    if validateUtf8(raw) == -1:
+    if validateUtf8(raw) != -1:
       failFormat("ZIP entry name is not valid UTF-8")
   else:
     for c in raw:

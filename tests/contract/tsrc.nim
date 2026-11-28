@@ -22,5 +22,16 @@ proc main() =
   doAssert loadedSheet.cell("B1").number == 42.0
   doAssert loadedSheet.cell("B1").font.bold.get(false)
 
+  let streaming = openReader(path)
+  defer: streaming.close()
+  doAssert streaming.count == 1
+  doAssert streaming.sheet(0).name == "Src"
+  var streamedRows: seq[XlStreamRow] = @[]
+  for row in streaming.sheet(0).rows:
+    streamedRows.add row
+  doAssert streamedRows.len == 1
+  doAssert streamedRows[0].cell("A1").value == "ok"
+  doAssert streamedRows[0].cell("B1").numberValue == 42.0
+
 main()
 echo "tsrc: src entry point exports the public API"
