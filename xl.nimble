@@ -22,6 +22,7 @@ task test, "Run unit and integration tests":
   exec "nim check --mm:orc xl.nim"
   exec "nim c -r --mm:orc tests/unit/txmlcmp.nim"
   exec "nim c -r --mm:orc tests/unit/txmlio.nim"
+  exec "nim c -r --mm:orc tests/unit/tfastfloat.nim"
   exec "nim c -r --mm:orc tests/unit/tzipio.nim"
   exec "nim c -r --mm:orc tests/unit/topc.nim"
   exec "nim c -r --mm:orc tests/unit/tdirty.nim"

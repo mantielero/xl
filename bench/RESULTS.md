@@ -116,3 +116,34 @@ and RSS is MiB. `results.json` keeps raw exit codes and stderr.
 - Benchmarks are reproducible with `./bench/setup.sh`,
   `python3 bench/bench.py prepare`, `python3 bench/bench.py run` and
   `python3 bench/bench.py report`.
+
+## Number parsing (Phase 2, task 2.6)
+
+Measured with Nim 2.2.14, `nim c -d:release --mm:orc` on the same machine as
+the baseline table above. `bench/nim/bench_number_parse.nim` generates
+1,000,000 values per dataset, repeats each parse loop three times, keeps the
+best `cpuTime` sample and checks that both parsers produce the same bit-pattern
+checksum.
+
+Run it with:
+
+```text
+nim c -d:release --mm:orc -o:/tmp/opencode/bench_number_parse bench/nim/bench_number_parse.nim
+/tmp/opencode/bench_number_parse spreadsheet
+/tmp/opencode/bench_number_parse scientific
+```
+
+The `spreadsheet` dataset is `[+-]whole.cents`, i.e. the common XLSX numeric
+cell shape. The `scientific` dataset uses 1–19 significant digits with decimal
+exponents from -350 to 319; those inputs fall outside Clinger's fast path and
+exercise the Eisel-Lemire core.
+
+| Dataset | `strutils.parseFloat` (s) | `parseFloatFast` (s) | Speedup |
+| --- | ---: | ---: | ---: |
+| spreadsheet | 0.0194 | 0.0180 | 1.08x |
+| scientific | 0.2044 | 0.0495 | 4.13x |
+
+The adopted parser is therefore faster on both workloads: it wins narrowly on
+short cell numbers and by about 4x when the value needs the general conversion.
+`tests/unit/tfastfloat.nim` checks edge cases and one million random decimals
+against C `strtod` bit for bit.

@@ -1,5 +1,12 @@
 Unreleased
 ----------
+* Use an internal decimal parser in the streaming reader. It combines Clinger's
+  short-decimal fast path with the Eisel-Lemire algorithm from `fast_float`
+  (Apache-2.0) and falls back to the standard parser for non-decimal forms and
+  more than 19 significant digits. `tests/unit/tfastfloat.nim` compares one
+  million random decimals and the main edge cases bit for bit with `strtod`;
+  `bench/nim/bench_number_parse.nim` records the measurements in
+  `bench/RESULTS.md`.
 * Add worksheet metadata to the streaming reader: `XlStreamSheet` now exposes
   visibility, declared dimension, merged ranges, column definitions and defined
   names, while `XlStreamRow` carries `hidden` and `outlineLevel`. Add helpers

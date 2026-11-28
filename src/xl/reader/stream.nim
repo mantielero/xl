@@ -17,6 +17,7 @@
 
 import std/[math, memfiles, os, strutils, tables, tempfiles, times]
 import ../opc
+import ../private/fastfloat
 import ../xmlio/tokenizer
 
 const
@@ -295,7 +296,7 @@ proc textValue*(cell: XlStreamCell): string {.inline.} =
 proc numberValue*(cell: XlStreamCell): float =
   ## Parse a numeric cell value.
   try:
-    parseFloat(cell.value)
+    parseFloatFast(cell.value)
   except ValueError:
     failStream("invalid number in cell " & cell.reference & ": " & cell.value)
 
@@ -630,7 +631,7 @@ proc dateTimeValue*(cell: XlStreamCell): DateTime =
   else:
     let serial =
       try:
-        parseFloat(cell.value)
+        parseFloatFast(cell.value)
       except ValueError:
         failStream("invalid date serial in cell " & cell.reference & ": " &
                    cell.value)
@@ -991,7 +992,7 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
           var width = -1.0
           if widthText.len > 0:
             try:
-              width = parseFloat(widthText)
+              width = parseFloatFast(widthText)
             except ValueError:
               failStream("invalid column width in " & sheet.part & ": " &
                          widthText)

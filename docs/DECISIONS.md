@@ -462,3 +462,30 @@ the code.
   parser. Normalized bounds make hidden-column and merge lookups cheap without
   repeating A1 parsing for each cell. Column ranges are kept in document order
   so later definitions override earlier ones, matching worksheet semantics.
+
+## 2026-11-28 — Adopt an internal Eisel-Lemire float parser for streaming
+
+- **Decision:** `src/xl/private/fastfloat.nim` parses numeric cells in the
+  streaming reader with a Clinger fast path for short decimals and the
+  Eisel-Lemire core adapted from `fast_float` (Apache-2.0,
+  https://github.com/fastfloat/fast_float). The 128-bit power table is kept in
+  `fastfloat_table.nim` and generated from the upstream table. Non-decimal
+  forms (`inf`, `nan`), inputs with more than 19 significant digits and rare
+  ambiguous conversions fall back to `strutils.parseFloat`, which uses the
+  platform `strtod`. The public API is unchanged: only `numberValue`, date
+  serial conversion and column-width parsing inside the reader call
+  `parseFloatFast`.
+- **Discarded alternative:** keep `strutils.parseFloat` everywhere, or replace
+  it unconditionally with a hand-written Eisel-Lemire parser without a
+  correctness fallback.
+- **Reason:** `bench/nim/bench_number_parse.nim` measured 1,000,000 values per
+  dataset (best of three repeats): 0.0194 s vs 0.0180 s for common
+  `[+-]whole.cents` numbers (1.08x) and 0.2044 s vs 0.0495 s for scientific
+  notation (4.13x). The new parser is never slower and is much faster outside
+  the short-decimal case. `tests/unit/tfastfloat.nim` matches C `strtod` bit
+  for bit on one million random decimals plus subnormal, overflow, signed-zero
+  and long-mantissa edge cases, so the fallback keeps correctness where the
+  fast algorithm alone would need a big-integer tie break. The adaptation uses
+  the Apache-2.0 `fast_float` algorithm and table; attribution and the license
+  text are in `NOTICE` and `licenses/fast_float-LICENSE-APACHE`.
+

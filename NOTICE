@@ -1,0 +1,18 @@
+Third-party notices
+===================
+
+fast_float
+----------
+
+`src/xl/private/fastfloat.nim` and `src/xl/private/fastfloat_table.nim` contain
+an adaptation of the decimal-to-float conversion algorithm and power table from
+the `fast_float` project:
+
+  https://github.com/fastfloat/fast_float
+
+Authors: Daniel Lemire, João Paulo Magalhaes.
+
+This adaptation uses the Apache License, Version 2.0. A copy of that license is
+included in `licenses/fast_float-LICENSE-APACHE`. The upstream project also
+offers MIT and Boost Software License options; the Apache-2.0 option was chosen
+for this adaptation.
