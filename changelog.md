@@ -1,5 +1,12 @@
 Unreleased
 ----------
+* Add formula reading to the streaming reader. `XlStreamCell` now exposes
+  `formulaType`, `formulaRef`, `sharedIndex`, `hasFormula` and `cachedValue`.
+  Normal, shared and array formulas are distinguished; shared masters are
+  cached per sheet and dependents are expanded by translating relative A1
+  references while preserving absolute `$` markers, string literals, quoted
+  sheet names, function names, defined names and structured references.
+  Integration tests cover calamine/POI/Strict fixtures and crafted edge cases.
 * Add date support to the streaming reader. Numeric cells whose style uses a
   built-in date/time `numFmtId` (14–22, 45–47) or a custom date format code are
   returned as `sctDate`; `dateTimeValue` converts serials to UTC using the

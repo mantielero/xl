@@ -1,5 +1,5 @@
-## Integration tests for Phase 2, tasks 2.1 and 2.2: the streaming row
-## iterator and the three sharedStrings storage modes.
+## Integration tests for Phase 2, tasks 2.1, 2.2 and 2.4: the streaming row
+## iterator, the three sharedStrings storage modes and formula reading.
 ##
 ## The new reader is additive and must work on the whole fixture corpus, on
 ## values with every XML cell type and on gaps in rows and row numbers. The
@@ -30,6 +30,26 @@ const
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="165" formatCode="yyyy-mm-dd"/></numFmts><cellXfs count="5"><xf numFmtId="0"/><xf numFmtId="14"/><xf numFmtId="165"/><xf numFmtId="0"/><xf numFmtId="46"/></cellXfs></styleSheet>"""
   CraftedDateSheetXml = """<?xml version="1.0" encoding="UTF-8"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" s="1"><v>0</v></c></row><row r="2"><c r="A2" s="2"><v>1</v></c></row><row r="3"><c r="A3" t="d"><v>2021-01-01T02:00:00+02:00</v></c></row><row r="4"><c r="A4" s="3"><v>1</v></c></row><row r="5"><c r="A5" s="4"><v>0.5</v></c></row></sheetData></worksheet>"""
+  CraftedFormulaSheetXml = """<?xml version="1.0" encoding="UTF-8"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>
+<row r="1">
+<c r="A1"><f t="shared" ref="A1:A3" si="0">SUM($A$1:A1)+LOG10(A1)+IF(A1="A1",'Sheet 2'!B1,Table1[[#This Row],[A1]])</f><v>1</v></c>
+<c r="B1"><f t="array" ref="B1:B2">B1*2</f><v>2</v></c>
+</row>
+<row r="2">
+<c r="A2"><f t="shared" si="0"/><v>2</v></c>
+<c r="C2"><f>1+1</f><v>2</v></c>
+</row>
+<row r="3"><c r="A3" t="str"><f t="shared" si="0"/><v>ok</v></c></row>
+<row r="5">
+<c r="D5"><f t="shared" ref="D5:E6" si="1">d5+$D$5+D$5+$D5</f><v>4</v></c>
+<c r="E5"><f t="shared" si="1"/><v>5</v></c>
+</row>
+<row r="6">
+<c r="D6"><f t="shared" si="1"/><v>6</v></c>
+<c r="E6"><f t="shared" si="1"/><v>7</v></c>
+</row>
+</sheetData></worksheet>"""
 
 proc repoRoot(): string =
   result = currentSourcePath().splitPath.head / ".." / ".."
@@ -302,6 +322,167 @@ proc assertDateSystems(root: string) =
   removeDir(tempDir)
   echo "tstream: built-in/custom date styles, 1904 serials and ISO offsets work"
 
+proc cellByReference(rows: seq[XlStreamRow], reference: string): XlStreamCell =
+  for row in rows:
+    for cell in row.cells:
+      if cell.reference == reference:
+        return cell
+  doAssert false, "cell not found: " & reference
+
+proc assertFormulas(root: string) =
+  const
+    SharedA1 = """SUM($A$1:A1)+LOG10(A1)+IF(A1="A1",'Sheet 2'!B1,Table1[[#This Row],[A1]])"""
+    SharedA2 = """SUM($A$1:A2)+LOG10(A2)+IF(A2="A1",'Sheet 2'!B2,Table1[[#This Row],[A1]])"""
+    SharedA3 = """SUM($A$1:A3)+LOG10(A3)+IF(A3="A1",'Sheet 2'!B3,Table1[[#This Row],[A1]])"""
+
+  let sharedReader = openReader(root / "tests" / "fixtures" / "calamine" /
+                                "shared_formula_simple.xlsx")
+  try:
+    var rows: seq[XlStreamRow] = @[]
+    for row in sharedReader.sheet(0).rows:
+      rows.add row
+    doAssert rows.len == 3
+    for i in 0 .. 2:
+      let cell = rows[i].cell(1)
+      doAssert cell.hasFormula
+      doAssert cell.formulaType == sftShared
+      doAssert cell.formula == "A" & $(i + 1) & "*2"
+      doAssert cell.formulaRef == "B1:B3"
+      doAssert cell.sharedIndex == 0
+      doAssert cell.cachedValue == $(2 * (i + 1))
+  finally:
+    sharedReader.close()
+
+  let arrayReader = openReader(root / "tests" / "fixtures" / "rust_xlsxwriter" /
+                               "array_formula01.xlsx")
+  try:
+    var rows: seq[XlStreamRow] = @[]
+    for row in arrayReader.sheet(0).rows:
+      rows.add row
+    let cell = rows[0].cells[0]
+    doAssert cell.hasFormula
+    doAssert cell.formulaType == sftArray
+    doAssert cell.formula == "SUM(B1:C1*B2:C2)"
+    doAssert cell.formulaRef == "A1:A3"
+    doAssert cell.sharedIndex == -1
+    doAssert cell.cachedValue == "0"
+    doAssert not rows[1].cells[0].hasFormula
+  finally:
+    arrayReader.close()
+
+  let errorsReader = openReader(root / "tests" / "fixtures" / "calamine" /
+                                "errors.xlsx")
+  try:
+    let
+      formulas = @["5/0", "A0", "AVERAGE(\"a\",\"b\")", "A1:B1 D1:D9",
+                   "[1]Feuil8!A1", "SQRT(-4)", "VLOOKUP(B1,B1,B1,3)"]
+      cached = @["#DIV/0!", "#NAME?", "#VALUE!", "#NULL!", "#REF!", "#NUM!",
+                 "#N/A"]
+    var index = 0
+    for row in errorsReader.sheet(0).rows:
+      if index >= formulas.len:
+        break
+      let cell = row.cells[0]
+      doAssert cell.formulaType == sftNormal
+      doAssert cell.formula == formulas[index]
+      doAssert cell.cachedValue == cached[index]
+      doAssert cell.kind == sctError
+      inc index
+    doAssert index == formulas.len
+  finally:
+    errorsReader.close()
+
+  let strictReader = openReader(root / "tests" / "fixtures" / "apache_poi" /
+                                "SimpleStrict.xlsx")
+  try:
+    var rows: seq[XlStreamRow] = @[]
+    for row in strictReader.sheet(1).rows:
+      rows.add row
+    doAssert rows[6].cells[0].formula == "SUM(A3:D3)"
+    doAssert rows[6].cells[2].formula == "C3"
+    doAssert rows[6].cells[0].cachedValue == "10"
+  finally:
+    strictReader.close()
+
+  let poiReader = openReader(root / "tests" / "fixtures" / "apache_poi" /
+                             "shared_formulas.xlsx")
+  try:
+    var rows: seq[XlStreamRow] = @[]
+    for row in poiReader.sheet(0).rows:
+      if rows.len == 4:
+        break
+      rows.add row
+    doAssert rows[1].cells[0].formula == "B2"
+    doAssert rows[2].cells[0].formula == "B3"
+    doAssert rows[2].cells[0].cachedValue == "RequiredAcceptanceDate"
+    doAssert rows[2].cells[0].kind == sctStr
+  finally:
+    poiReader.close()
+
+  let source = root / "tests" / "fixtures" / "calamine" / "date.xlsx"
+  let (dirFile, tempDir) = createTempFile("xl-formulas-", ".dir", getTempDir())
+  close dirFile
+  removeFile(tempDir)
+  createDir(tempDir)
+  let target = tempDir / "formulas.xlsx"
+  copyFile(source, target)
+
+  let pkg = openPackage(target)
+  try:
+    pkg.markDirty("xl/worksheets/sheet1.xml", CraftedFormulaSheetXml)
+    pkg.save(target)
+  finally:
+    pkg.close()
+
+  let craftedReader = openReader(target)
+  try:
+    var rows: seq[XlStreamRow] = @[]
+    for row in craftedReader.sheet(0).rows:
+      rows.add row
+
+    let a1 = rows.cellByReference("A1")
+    doAssert a1.formulaType == sftShared
+    doAssert a1.formula == SharedA1
+    doAssert a1.formulaRef == "A1:A3"
+    doAssert a1.sharedIndex == 0
+    doAssert a1.cachedValue == "1"
+
+    let a2 = rows.cellByReference("A2")
+    doAssert a2.formulaType == sftShared
+    doAssert a2.formula == SharedA2
+    doAssert a2.formulaRef == "A1:A3"
+    doAssert a2.sharedIndex == 0
+    doAssert a2.cachedValue == "2"
+
+    let a3 = rows.cellByReference("A3")
+    doAssert a3.formula == SharedA3
+    doAssert a3.kind == sctStr
+    doAssert a3.cachedValue == "ok"
+
+    let b1 = rows.cellByReference("B1")
+    doAssert b1.formulaType == sftArray
+    doAssert b1.formula == "B1*2"
+    doAssert b1.formulaRef == "B1:B2"
+    doAssert b1.sharedIndex == -1
+
+    let c2 = rows.cellByReference("C2")
+    doAssert c2.formulaType == sftNormal
+    doAssert c2.formula == "1+1"
+    doAssert c2.sharedIndex == -1
+
+    doAssert not rows.cellByReference("B2").hasFormula
+    doAssert rows.cellByReference("B2").formulaType == sftNone
+    doAssert rows.cellByReference("B2").sharedIndex == -1
+
+    doAssert rows.cellByReference("E5").formula == "e5+$D$5+E$5+$D5"
+    doAssert rows.cellByReference("D6").formula == "d6+$D$5+D$5+$D6"
+    doAssert rows.cellByReference("E6").formula == "e6+$D$5+E$5+$D6"
+  finally:
+    craftedReader.close()
+    removeFile(target)
+    removeDir(tempDir)
+  echo "tstream: normal, shared and array formulas read and expanded correctly"
+
 proc assertSharedStringModes(root: string) =
   doAssert defaultReaderOptions().sharedStrings == ssmMemory
   let (dirFile, tempDir) = createTempFile("xl-stream-modes-", ".dir", getTempDir())
@@ -349,6 +530,7 @@ proc main() =
   assertStrictAndGaps(root)
   assertCraftedTypes(root)
   assertDateSystems(root)
+  assertFormulas(root)
   assertSharedStringModes(root)
 
 when isMainModule:

@@ -129,7 +129,7 @@ Each task states its deliverable and verification. Mark it with `[x]` in this fi
 - [x] **2.1 Row iterator** (`for row in sheet.rows`) with typed cells: `s`, `str`, `inlineStr`, `b`, `e`, `d`, `n`; empty cells and gaps.
 - [x] **2.2 SharedStrings in three modes:** in memory, lazy offset index, and mmap. Selected by option.
 - [x] **2.3 Dates.** Detect date cells by `numFmtId` (built-in 14–22 and 45–47) and analysis of custom formats; 1900 and 1904 support; conversion to Nim `DateTime`/`Time` without time-zone ambiguity.
-- [ ] **2.4 Formulas.** Read formula text, cached value, shared formulas (`t="shared"`, expanded with relative reference translation) and array formulas (`t="array"`).
+- [x] **2.4 Formulas.** Read formula text, cached value, shared formulas (`t="shared"`, expanded with relative reference translation) and array formulas (`t="array"`).
 - [ ] **2.5 Sheet metadata:** merged cells, hidden sheets, hidden rows/columns, defined names, dimension.
 - [ ] **2.6 Fast number parsing.** Measure `parseFloat` against an Eisel-Lemire implementation; adopt the better one with an equivalence test against `strtod` over ≥1M random values.
 - [ ] **2.7 Parallel per-sheet reading** (`--threads:on`, no shared mutable state).

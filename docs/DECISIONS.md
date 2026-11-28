@@ -418,3 +418,26 @@ the code.
   numbers. The heuristic ignores quoted literals and bracket sections so that
   codes such as `"days"` or `[Red]` are not treated as dates; elapsed-time
   formats are intentionally included because Excel stores them as serials.
+
+## 2026-11-28 — Streaming formula metadata and shared-formula expansion
+
+- **Decision:** `XlStreamCell` gained `formulaType` (`sftNone`, `sftNormal`,
+  `sftShared`, `sftArray`), `formulaRef`, `sharedIndex`, `hasFormula` and
+  `cachedValue`. The reader caches shared masters per sheet in a table keyed by
+  `si` and expands each dependent by translating relative A1 references from
+  the top-left cell of the master's `ref` range. Translation preserves `$`
+  markers and the original letter case, and leaves quoted strings, quoted sheet
+  names, function names, defined names and bracketed structured references
+  unchanged. Array formulas keep their `ref` on the master cell; dependent
+  cells in the array range remain ordinary value cells.
+- **Discarded alternative:** expose the raw `<f>` text and let callers expand
+  shared formulas, or build a workbook-wide map of formula cells before
+  streaming.
+- **Reason:** the baseline API only stores raw formula text and cannot represent
+  shared/array metadata; the golden contract requires that model to stay
+  unchanged. Masters always precede dependents in ECMA-376 sheet order, so a
+  per-sheet table is enough and keeps memory bounded by the number of shared
+  groups rather than by the number of rows. Expanding in the reader gives each
+  streamed cell the same usable formula text that Excel would show in the
+  formula bar. `cachedValue` is an explicit alias for the cell value so callers
+  do not have to rely on the cell type to find the stored result.

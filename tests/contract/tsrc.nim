@@ -56,5 +56,19 @@ proc main() =
       inc rejected
   doAssert rejected == 3
 
+  let formulaCell = XlStreamCell(col: 0, reference: "A2", value: "7",
+                                 formula: "A1+1", formulaType: sftShared,
+                                 formulaRef: "A1:A2", sharedIndex: 0)
+  doAssert formulaCell.hasFormula
+  doAssert formulaCell.cachedValue == "7"
+  doAssert $formulaCell.formulaType == "shared"
+  doAssert $sftArray == "array"
+  let plainCell = XlStreamCell(col: 0, reference: "A1", kind: sctNumber,
+                               value: "1", sharedIndex: -1)
+  doAssert not plainCell.hasFormula
+  doAssert $plainCell.formulaType == ""
+  doAssert plainCell.formulaRef == ""
+  doAssert plainCell.sharedIndex == -1
+
 main()
 echo "tsrc: src entry point exports the public API"

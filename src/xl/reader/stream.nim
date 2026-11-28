@@ -51,6 +51,13 @@ type
     sctDate
     sctNumber
 
+  XlStreamFormulaType* = enum
+    ## Kind of formula attached to a streamed cell.
+    sftNone
+    sftNormal
+    sftShared
+    sftArray
+
   XlStreamCell* = object
     ## One cell yielded by a streaming row.
     col*: int
@@ -60,9 +67,15 @@ type
     kind*: XlStreamCellType
       ## Cell value type.
     value*: string
-      ## Decoded value; numeric and date values keep their XML text form.
+      ## Decoded value, including the cached result of a formula cell.
     formula*: string
-      ## Formula text, if the cell has `<f>`.
+      ## Formula text. Shared formulas are expanded for the owning cell.
+    formulaType*: XlStreamFormulaType
+      ## Whether the cell has no formula, a normal, shared or array formula.
+    formulaRef*: string
+      ## `ref` range of an array formula or of the owning shared formula.
+    sharedIndex*: int
+      ## `si` of a shared formula, or -1 when the cell has none.
     style*: int
       ## Style index, or -1 when not set.
     date1904*: bool
@@ -157,9 +170,25 @@ proc `$`*(kind: XlStreamCellType): string =
   of sctDate: "d"
   of sctNumber: "n"
 
+proc `$`*(kind: XlStreamFormulaType): string =
+  ## XML formula type code: empty, `normal`, `shared` or `array`.
+  case kind
+  of sftNone: ""
+  of sftNormal: "normal"
+  of sftShared: "shared"
+  of sftArray: "array"
+
 proc isEmpty*(cell: XlStreamCell): bool {.inline.} =
   ## Whether `cell` is an empty placeholder.
   cell.kind == sctEmpty
+
+proc hasFormula*(cell: XlStreamCell): bool {.inline.} =
+  ## Whether the cell contains a formula, even when its source text is empty.
+  cell.formulaType != sftNone
+
+proc cachedValue*(cell: XlStreamCell): string {.inline.} =
+  ## Cached result text of a formula cell; empty when no `<v>` was present.
+  cell.value
 
 proc textValue*(cell: XlStreamCell): string {.inline.} =
   ## The decoded cell text.
@@ -218,15 +247,136 @@ proc colLetters(col: int): string =
 proc cellRef(row, col: int): string =
   colLetters(col) & $(row + 1)
 
+proc isFormulaLetter(c: char): bool {.inline.} =
+  (c >= 'A' and c <= 'Z') or (c >= 'a' and c <= 'z')
+
+proc isFormulaDigit(c: char): bool {.inline.} =
+  c >= '0' and c <= '9'
+
+proc isFormulaNameChar(c: char): bool {.inline.} =
+  isFormulaLetter(c) or isFormulaDigit(c) or c == '_' or c == '.'
+
+proc translateRefToken(token: string, rowDelta, colDelta: int): string =
+  ## Shift one A1 reference token, preserving absolute `$` markers and the
+  ## letter case used by the original formula.
+  var i = 0
+  let absoluteCol = i < token.len and token[i] == '$'
+  if absoluteCol: inc i
+  let colStart = i
+  while i < token.len and isFormulaLetter(token[i]): inc i
+  let colEnd = i
+  if colEnd == colStart: return token
+  let absoluteRow = i < token.len and token[i] == '$'
+  if absoluteRow: inc i
+  let rowStart = i
+  while i < token.len and isFormulaDigit(token[i]): inc i
+  if rowStart == i or i != token.len or i - rowStart > 7: return token
+
+  var
+    col = 0
+    lower = true
+  for c in token[colStart ..< colEnd]:
+    let digit =
+      if c >= 'A' and c <= 'Z':
+        lower = false
+        ord(c) - ord('A') + 1
+      else: ord(c) - ord('a') + 1
+    col = col * 26 + digit
+  let row = parseInt(token[rowStart .. ^1])
+  if col < 1 or col > MaxCols or row < 1 or row > MaxRows:
+    return token
+
+  var newCol = col
+  var newRow = row
+  if not absoluteCol: inc(newCol, colDelta)
+  if not absoluteRow: inc(newRow, rowDelta)
+  if newCol < 1 or newCol > MaxCols or newRow < 1 or newRow > MaxRows:
+    failStream("shared formula reference outside Excel limits: " & token)
+  var letters = colLetters(newCol - 1)
+  if lower:
+    for c in letters.mitems:
+      c = char(ord(c) + ord('a') - ord('A'))
+  result = (if absoluteCol: "$" else: "") & letters &
+           (if absoluteRow: "$" else: "") & $newRow
+
+proc formulaOriginRef(rangeRef: string): string =
+  ## Top-left cell of a formula `ref` range; a plain reference is returned as is.
+  let colon = rangeRef.find(':')
+  result = if colon < 0: rangeRef else: rangeRef[0 ..< colon]
+  discard parseCellRef(result)
+
+proc translateSharedFormula(formula, masterRef, targetRef: string): string =
+  ## Expand a shared formula by translating relative references from the
+  ## master cell to `targetRef`. Strings, quoted sheet names, function names,
+  ## defined names and bracketed structured references are left verbatim.
+  let master = parseCellRef(formulaOriginRef(masterRef))
+  let target = parseCellRef(targetRef)
+  let rowDelta = target.row - master.row
+  let colDelta = target.col - master.col
+  if rowDelta == 0 and colDelta == 0:
+    return formula
+
+  var i = 0
+  while i < formula.len:
+    let c = formula[i]
+    if c == '"' or c == '\'':
+      result.add c
+      inc i
+      while i < formula.len:
+        result.add formula[i]
+        if formula[i] == c:
+          inc i
+          if i < formula.len and formula[i] == c:
+            result.add formula[i]
+            inc i
+            continue
+          break
+        inc i
+      continue
+    if c == '[':
+      var depth = 0
+      while i < formula.len:
+        let bracket = formula[i]
+        result.add bracket
+        inc i
+        if bracket == '[':
+          inc depth
+        elif bracket == ']':
+          dec depth
+          if depth == 0: break
+      continue
+
+    if isFormulaLetter(c) or c == '$':
+      let start = i
+      var j = i
+      if j < formula.len and formula[j] == '$': inc j
+      let colStart = j
+      while j < formula.len and isFormulaLetter(formula[j]): inc j
+      if j > colStart:
+        if j < formula.len and formula[j] == '$': inc j
+        let rowStart = j
+        while j < formula.len and isFormulaDigit(formula[j]): inc j
+        if j > rowStart:
+          let token = formula[start ..< j]
+          let prevOk = start == 0 or not isFormulaNameChar(formula[start - 1])
+          let nextOk = j == formula.len or not isFormulaNameChar(formula[j])
+          let skip = j < formula.len and formula[j] in {'!', '[', '('}
+          if prevOk and nextOk and not skip:
+            result.add translateRefToken(token, rowDelta, colDelta)
+            i = j
+            continue
+    result.add c
+    inc i
+
 proc cell*(row: XlStreamRow, col: int): XlStreamCell =
   ## Return `col` from the row or an empty placeholder when it is a gap.
   if col >= 0 and col < row.cells.len:
     row.cells[col]
   elif col >= 0 and col < MaxCols:
     XlStreamCell(col: col, reference: cellRef(row.index, col),
-                 kind: sctEmpty, style: -1)
+                 kind: sctEmpty, style: -1, sharedIndex: -1)
   else:
-    XlStreamCell(col: col, style: -1)
+    XlStreamCell(col: col, style: -1, sharedIndex: -1)
 
 proc cell*(row: XlStreamRow, reference: string): XlStreamCell =
   ## Return the cell named by an A1 reference.
@@ -234,7 +384,8 @@ proc cell*(row: XlStreamRow, reference: string): XlStreamCell =
   if rc.row == row.index:
     row.cell(rc.col)
   else:
-    XlStreamCell(col: rc.col, reference: reference, kind: sctEmpty, style: -1)
+    XlStreamCell(col: rc.col, reference: reference, kind: sctEmpty,
+                 style: -1, sharedIndex: -1)
 
 proc parseCellKind(value: string): XlStreamCellType =
   case value
@@ -714,17 +865,19 @@ proc buildRow(index: int, cells: Table[int, XlStreamCell]): XlStreamRow =
           col: col,
           reference: cellRef(index, col),
           kind: sctEmpty,
-          style: -1
+          style: -1,
+          sharedIndex: -1
         )
 
 proc storeCell(sheet: XlStreamSheet, cells: var Table[int, XlStreamCell],
                col: int, refText: string, kind: XlStreamCellType,
-               value, formula: string, style: int) =
+               value, formula: string, formulaType: XlStreamFormulaType,
+               formulaRef: string, sharedIndex, style: int) =
   var finalKind = kind
   var finalValue = value
-  if value.len == 0 and formula.len == 0:
+  if value.len == 0 and formulaType == sftNone:
     finalKind = sctEmpty
-  elif finalKind == sctSharedString:
+  elif finalKind == sctSharedString and value.len > 0:
     let index = try:
       parseInt(value)
     except ValueError:
@@ -741,6 +894,9 @@ proc storeCell(sheet: XlStreamSheet, cells: var Table[int, XlStreamCell],
     kind: finalKind,
     value: finalValue,
     formula: formula,
+    formulaType: formulaType,
+    formulaRef: formulaRef,
+    sharedIndex: sharedIndex,
     style: style,
     date1904: sheet.reader.date1904
   )
@@ -769,9 +925,13 @@ iterator rows*(sheet: XlStreamSheet): XlStreamRow =
     kind = sctNumber
     value = ""
     formula = ""
+    formulaType = sftNone
+    formulaRef = ""
+    sharedIndex = -1
     inlineText = ""
     style = -1
     cells = initTable[int, XlStreamCell]()
+    sharedMasters = initTable[int, tuple[formula, reference: string]]()
     running = true
 
   while running:
@@ -810,6 +970,9 @@ iterator rows*(sheet: XlStreamSheet): XlStreamRow =
           refText = token.attrString("r")
           value = ""
           formula = ""
+          formulaType = sftNone
+          formulaRef = ""
+          sharedIndex = -1
           inlineText = ""
           style = token.attrInt("s", -1)
           kind = parseCellKind(token.attrString("t"))
@@ -826,6 +989,16 @@ iterator rows*(sheet: XlStreamSheet): XlStreamRow =
         elif inCell and token.localIs("f"):
           inFormula = true
           formula = ""
+          let typeText = token.attrString("t").toLowerAscii
+          formulaType =
+            case typeText
+            of "", "normal": sftNormal
+            of "shared": sftShared
+            of "array": sftArray
+            else: failStream("unsupported formula type in cell " & refText &
+                             ": " & typeText)
+          formulaRef = token.attrString("ref")
+          sharedIndex = token.attrInt("si", -1)
         elif inCell and token.localIs("is"):
           inInline = true
           inlineText = ""
@@ -840,10 +1013,31 @@ iterator rows*(sheet: XlStreamSheet): XlStreamRow =
           inValue = false
         elif token.localIs("f") and inFormula:
           inFormula = false
+          let effectiveRef = if refText.len > 0: refText else: cellRef(rowIndex, col)
+          if formulaType == sftShared:
+            if sharedIndex < 0:
+              failStream("shared formula without si in " & effectiveRef)
+            if formulaRef.len > 0 or formula.len > 0:
+              # The first cell of a shared group carries the master formula.
+              if formulaRef.len == 0:
+                formulaRef = effectiveRef
+              sharedMasters[sharedIndex] = (
+                formula: formula,
+                reference: formulaRef
+              )
+            elif sharedMasters.hasKey(sharedIndex):
+              let master = sharedMasters[sharedIndex]
+              formula = translateSharedFormula(master.formula, master.reference,
+                                               effectiveRef)
+              formulaRef = master.reference
+            else:
+              failStream("shared formula master not found for si=" &
+                         $sharedIndex & " in " & effectiveRef)
         elif token.localIs("c") and inCell:
           let effectiveRef = if refText.len > 0: refText else: cellRef(rowIndex, col)
           sheet.storeCell(cells, col, effectiveRef, kind,
-            (if kind == sctInlineStr: inlineText else: value), formula, style)
+            (if kind == sctInlineStr: inlineText else: value), formula,
+            formulaType, formulaRef, sharedIndex, style)
           inCell = false
         elif token.localIs("row") and inRow:
           yield buildRow(rowIndex, cells)
