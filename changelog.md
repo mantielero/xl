@@ -1,5 +1,11 @@
 Unreleased
 ----------
+* Add streaming differential tests against the curated calamine/openpyxl
+  reference: all 25 fixtures, 42 worksheets and 2980 cells match with no
+  curated differences, including Strict OOXML sheets. The XML tokenizer now
+  normalizes literal CRLF and CR to LF in text, attributes and CDATA as XML 1.0
+  requires; numeric character references keep their CR. Add unit tests for
+  end-of-line normalization across chunk boundaries.
 * Add parallel per-sheet streaming reads. `readSheetsParallel` distributes whole
   worksheets among explicit workers, each with its own `XlReader`, and
   `summarizeSheetsParallel` returns bounded per-sheet statistics in workbook

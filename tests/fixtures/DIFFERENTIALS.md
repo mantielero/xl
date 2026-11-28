@@ -39,7 +39,19 @@ nimble test
 The generator verifies the committed fixture checksums from `manifest.tsv` and
 writes deterministic JSON (sorted keys, no timestamps).
 
-## Known baseline gaps pinned by the test
+## Phase 2 streaming differential (task 2.8)
+
+`tests/integration/tdifferential_stream.nim` compares the streaming reader
+(`openReader`) against all canonical cells, with no curated differences. It
+checks 25 fixtures, 42 worksheets and 2980 cells, including the Strict OOXML
+sheets skipped by the legacy test, and also rejects non-empty streamed cells
+that the reference does not contain. Literal CRLF and CR are normalized to LF
+by the tokenizer, as required by XML 1.0; `&#13;` remains a carriage return.
+
+## Known baseline gaps pinned by the 0.4 test
+
+These gaps belong to the legacy `xl.load` API and are kept to preserve the
+Phase 0 contract. The Phase 2 streaming reader has none of them.
 
 | Area | Fixtures | Observed gap | Target phase |
 | --- | --- | --- | --- |

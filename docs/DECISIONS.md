@@ -4,6 +4,22 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-28 — Streaming differentials and XML end-of-line normalization
+
+- **Decision:** compare the streaming reader against every cell in
+  `tests/fixtures/reference.json` with zero curated differences. The tokenizer
+  now applies the XML 1.0 end-of-line rule to literal CR and CRLF in text,
+  attributes and CDATA; numeric character references such as `&#13;` keep their
+  CR. `tests/integration/tdifferential_stream.nim` also rejects non-empty
+  streamed cells that are absent from the reference.
+- **Discarded alternative:** normalize line endings in the differential test
+  only, leaving the tokenizer raw.
+- **Reason:** calamine and openpyxl follow the XML specification, so the reader
+  must too; the CRLF in `calamine/richtext-namespaced.xlsx:A1` was a real value
+  bug, not a test artefact. Normalizing only decoded slices preserves the raw
+  buffer and absolute offsets used by spandom for lossless editing. The 0.4 test
+  continues to pin the legacy `xl.load` gaps separately.
+
 ## 2026-11-28 — Parallel reads use explicit typed threads
 
 - **Decision:** implement `readSheetsParallel` on `std/typedthreads` with one

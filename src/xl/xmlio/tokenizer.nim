@@ -238,21 +238,39 @@ proc ooxmlEscape(slice: XlSlice, at: int): tuple[ok: bool, value: uint32, next: 
     value = (value shl 4) or uint32(digit)
   result = (true, value, at + 7)
 
+proc decodedSlice(t: XlXmlTokenizer): XlSlice =
+  if t.decoded.len == 0:
+    return XlSlice(len: 0)
+  XlSlice(data: cast[ptr UncheckedArray[byte]](t.decoded[0].addr),
+          len: t.decoded.len)
+
 proc decodeSlice(t: XlXmlTokenizer, slice: XlSlice): XlSlice =
-  ## Decode entities and `_xHHHH_` escapes only when they are present.
+  ## Decode entities and `_xHHHH_` escapes only when they are present, and
+  ## apply the XML 1.0 end-of-line rule to literal CR and CRLF. Character
+  ## references such as `&#13;` are not end-of-line normalized.
   var hasEscape = false
+  var hasEol = false
   for i in 0 ..< slice.len:
-    if slice.data[i] == byte('&') or ooxmlEscape(slice, i).ok:
+    let b = slice.data[i]
+    if b == byte('\r'):
+      hasEol = true
+    if b == byte('&') or ooxmlEscape(slice, i).ok:
       hasEscape = true
+    if hasEscape and hasEol:
       break
-  if not hasEscape:
+  if not hasEscape and not hasEol:
     return slice
 
   t.decoded.setLen(0)
   var i = 0
   while i < slice.len:
     let b = slice.data[i]
-    if b == byte('&'):
+    if b == byte('\r'):
+      addDecoded t, byte('\n')
+      if i + 1 < slice.len and slice.data[i + 1] == byte('\n'):
+        inc i
+      inc i
+    elif b == byte('&'):
       inc t.entityCount
       if t.entityCount > t.limits.maxEntities:
         failLimit("too many XML entities")
@@ -297,9 +315,26 @@ proc decodeSlice(t: XlXmlTokenizer, slice: XlSlice): XlSlice =
       else:
         addDecoded t, b
         inc i
-  if t.decoded.len == 0:
-    return XlSlice(data: cast[ptr UncheckedArray[byte]](t.decoded[0].addr), len: 0)
-  result = XlSlice(data: cast[ptr UncheckedArray[byte]](t.decoded[0].addr), len: t.decoded.len)
+  result = t.decodedSlice()
+
+proc normalizeEol(t: XlXmlTokenizer, slice: XlSlice): XlSlice =
+  ## Apply the XML 1.0 end-of-line rule to raw slices used by CDATA nodes.
+  for i in 0 ..< slice.len:
+    if slice.data[i] != byte('\r'):
+      continue
+    t.decoded.setLen(0)
+    var pos = 0
+    while pos < slice.len:
+      let b = slice.data[pos]
+      if b == byte('\r'):
+        addDecoded t, byte('\n')
+        if pos + 1 < slice.len and slice.data[pos + 1] == byte('\n'):
+          inc pos
+      else:
+        addDecoded t, b
+      inc pos
+    return t.decodedSlice()
+  slice
 
 proc compact(t: XlXmlTokenizer) =
   if t.pos == 0 or t.pos < t.compactThreshold:
@@ -513,7 +548,7 @@ proc next*(t: XlXmlTokenizer): XlXmlToken =
       result.kind = xtNeedMore
       return
     result = XlXmlToken(kind: xtCData,
-      text: sliceAt(t.buffer, t.pos + 9, endPos - t.pos - 9))
+      text: t.normalizeEol(sliceAt(t.buffer, t.pos + 9, endPos - t.pos - 9)))
     t.pos = endPos + 3
     return
 

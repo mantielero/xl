@@ -39,6 +39,23 @@ proc testEntities() =
   ], events.join("|")
   assertSameAcrossChunks(data, events.join("|"))
 
+proc testLineEndingNormalization() =
+  # XML 1.0 turns literal CRLF and lone CR into LF; numeric character
+  # references are not normalized. CDATA follows the same end-of-line rule.
+  let data = "<r a=\"x\r\ny\">a\r\nb\rc&#13;d<![CDATA[e\r\nf]]></r>"
+  let events = tokenize(data, 3)
+  doAssert events == @[
+    "xtStart:r",
+    "xtText:a\nb\nc\rd",
+    "xtCData:e\nf",
+    "xtEnd:r"
+  ], events.join("|")
+  assertSameAcrossChunks(data, events.join("|"))
+
+  var tokenizer = newXmlTokenizer()
+  tokenizer.addChunk("<r a=\"x\r\ny\"/>", final = true)
+  doAssert tokenizer.next().attrs[0].value.sliceString == "x\ny"
+
 proc testSurrogatePair() =
   let data = "<r>_xD83D__xDE00_</r>"
   let events = tokenize(data, 2)
@@ -224,6 +241,7 @@ proc testSpandomTextAndChildren() =
   doAssert doc.serialize() == "<r><a>1 &amp; 2</a><b>two</b><c/></r>"
 
 testEntities()
+testLineEndingNormalization()
 testSurrogatePair()
 testNamespacesAndStrict()
 testBomAndEncoding()
