@@ -9,11 +9,16 @@
 ##
 ## `addRaw` copies already-compressed bytes from a source archive without
 ## inflating or recompressing them. `addEntry` compresses new content with
-## zippy. Local headers always carry the final CRC and sizes, so data
-## descriptors are never emitted; the decompressed part bytes are unchanged.
+## zippy. Streamed entries use bit 3 of the general-purpose flags and append a
+## data descriptor; they can be stored or compressed in independent DEFLATE
+## blocks with bounded memory.
 
 import std/[syncio, tables]
+when compileOption("threads"):
+  import std/osproc
 import zippy
+import ./zipdeflate
+export zipdeflate
 import ./zipio
 export zipio
 
@@ -52,17 +57,45 @@ type
     closed: bool
 
   XlZipStreamEntry* = object
-    ## An open ZIP entry whose content is written in bounded chunks.
+    ## An open stored ZIP entry whose content is written in bounded chunks.
     ##
     ## The local header uses bit 3 of the general-purpose flags, so sizes and
-    ## CRC are written in a data descriptor when `finishEntry` is called. Only
-    ## stored entries are streamable: the installed `zippy` package exposes no
-    ## incremental deflate API.
+    ## CRC are written in a data descriptor when `finishEntry` is called.
     writer: XlZipWriter
     name: string
     offset: uint32
     crc: XlCrc32
     size: int
+    finished: bool
+
+  XlZipDeflateSlot = object
+    input: ptr uint8
+    inputLen, capacity, outputLen: int
+    output: ptr UncheckedArray[uint8]
+    error: ptr char
+
+  XlZipDeflateJob = object
+    slot: ptr XlZipDeflateSlot
+    level: int
+    final: bool
+
+  XlZipDeflateEntry* = object
+    ## An open deflated ZIP entry written in bounded, independently compressed
+    ## blocks. Blocks are compressed by a small worker pool and emitted in
+    ## input order, so peak memory is O(workers × block size).
+    writer: XlZipWriter
+    name: string
+    offset: uint32
+    crc: XlCrc32
+    size, compressedSize: int
+    level, blockSize, workerCount: int
+    blocks: seq[string]
+    lengths: seq[int]
+    capacities: seq[int]
+    outputs: seq[ptr UncheckedArray[uint8]]
+    slots: seq[XlZipDeflateSlot]
+    jobs: seq[ptr XlZipDeflateJob]
+    active: int
     finished: bool
 
 proc put16(value: uint16): string =
@@ -171,6 +204,187 @@ proc beginEntry*(writer: XlZipWriter, name: string): XlZipStreamEntry =
                           flagDataDescriptor)
   result = XlZipStreamEntry(writer: writer, name: name, offset: offset,
                             crc: initXlCrc32())
+
+proc runDeflateJob(job: ptr XlZipDeflateJob) =
+  let slot = job.slot
+  try:
+    let payload =
+      if job.final:
+        finalBlock(slot.input, slot.inputLen, job.level)
+      else:
+        nonFinalBlock(slot.input, slot.inputLen, job.level)
+    if payload.len > slot.capacity:
+      raise newException(XlZipLimitError,
+        "DEFLATE block exceeds its shared output buffer")
+    copyMem(slot.output[0].addr, payload[0].addr, payload.len)
+    slot.outputLen = payload.len
+  except CatchableError as exc:
+    let message = exc.msg & '\0'
+    slot.error = cast[ptr char](allocShared0(message.len))
+    copyMem(slot.error, message[0].addr, message.len)
+
+when compileOption("threads"):
+  proc deflateWorker(job: ptr XlZipDeflateJob) {.thread.} =
+    runDeflateJob(job)
+    # Nim's ORC cycle collector keeps a per-thread root array. It is not
+    # released when a thread exits, so flush it here to keep the worker
+    # leak-free under memory checkers.
+    when defined(gcOrc):
+      GC_fullCollect()
+
+proc beginDeflatedEntry*(writer: XlZipWriter, name: string,
+                         level = DefaultDeflateLevel,
+                         blockSize = DefaultDeflateBlockSize,
+                         threadCount = 0): XlZipDeflateEntry =
+  ## Start a deflated ZIP entry whose bytes are supplied by `writeChunk`.
+  ##
+  ## Independent blocks of `blockSize` bytes are compressed by up to
+  ## `threadCount` workers and emitted in input order. A non-positive
+  ## `threadCount` selects up to eight workers in threaded builds and one in
+  ## builds without thread support.
+  if writer.closed:
+    raise newException(XlZipFormatError, "ZIP writer is closed")
+  if name.len == 0:
+    raise newException(XlZipFormatError, "ZIP entry has an empty name")
+  if name in writer.offsets:
+    raise newException(XlZipFormatError, "duplicate ZIP entry: " & name)
+  if blockSize <= 0 or blockSize > high(int) div 4:
+    raise newException(XlZipLimitError, "invalid DEFLATE block size")
+  if level < -2 or level > 9:
+    raise newException(XlZipFormatError, "invalid DEFLATE compression level")
+  let workers =
+    if threadCount > 0: threadCount
+    else:
+      when compileOption("threads"): min(countProcessors(), 8)
+      else: 1
+  if workers <= 0:
+    raise newException(XlZipLimitError, "invalid DEFLATE worker count")
+
+  let offset = uint32(writer.file.getFilePos())
+  writer.writeLocalHeader(name, 8'u16, 0'u32, 0'u32, 0'u32,
+                          flagDataDescriptor)
+  result = XlZipDeflateEntry(
+    writer: writer, name: name, offset: offset, crc: initXlCrc32(),
+    level: level, blockSize: blockSize, workerCount: workers,
+    active: 0)
+  result.slots = newSeq[XlZipDeflateSlot](workers)
+  for i in 0 ..< workers:
+    let capacity = blockSize * 2 + 1024
+    result.blocks.add newString(blockSize)
+    result.lengths.add 0
+    result.capacities.add capacity
+    result.outputs.add cast[ptr UncheckedArray[uint8]](allocShared0(capacity))
+    result.slots[i] = XlZipDeflateSlot(capacity: capacity,
+      output: result.outputs[^1])
+    let job = cast[ptr XlZipDeflateJob](allocShared0(sizeof(XlZipDeflateJob)))
+    job[] = XlZipDeflateJob(slot: addr result.slots[i], level: level)
+    result.jobs.add job
+
+proc submitDeflateBatch(entry: var XlZipDeflateEntry, finalBatch: bool) =
+  let count = entry.active
+  if count == 0:
+    if finalBatch:
+      let empty = EmptyFinalBlock
+      discard entry.writer.file.writeBuffer(
+        cast[pointer](empty[0].addr), empty.len)
+      inc entry.compressedSize, empty.len
+    return
+
+  for i in 0 ..< count:
+    entry.slots[i].input = cast[ptr uint8](entry.blocks[i][0].addr)
+    entry.slots[i].inputLen = entry.lengths[i]
+    entry.slots[i].outputLen = 0
+    entry.slots[i].error = nil
+    entry.jobs[i].final = finalBatch and i == count - 1
+
+  when compileOption("threads"):
+    if count == 1:
+      runDeflateJob(entry.jobs[0])
+    else:
+      var threads = newSeq[Thread[ptr XlZipDeflateJob]](count)
+      for i in 0 ..< count:
+        createThread(threads[i], deflateWorker, entry.jobs[i])
+      joinThreads(threads)
+  else:
+    for i in 0 ..< count:
+      runDeflateJob(entry.jobs[i])
+
+  var failure = ""
+  for i in 0 ..< count:
+    if entry.slots[i].error != nil:
+      if failure.len == 0:
+        failure = $cast[cstring](entry.slots[i].error)
+      deallocShared(entry.slots[i].error)
+      entry.slots[i].error = nil
+  if failure.len > 0:
+    raise newException(XlZipFormatError,
+      "parallel DEFLATE failed: " & failure)
+
+  for i in 0 ..< count:
+    let length = entry.slots[i].outputLen
+    if length > 0:
+      discard entry.writer.file.writeBuffer(
+        cast[pointer](entry.slots[i].output[0].addr), length)
+    inc entry.compressedSize, length
+    entry.lengths[i] = 0
+  entry.active = 0
+
+proc writeChunk*(entry: var XlZipDeflateEntry, chunk: string) =
+  ## Append one bounded chunk to an open deflated entry.
+  if entry.finished or entry.writer.closed:
+    raise newException(XlZipFormatError, "streamed ZIP entry is closed")
+  var pos = 0
+  while pos < chunk.len:
+    if entry.active == 0:
+      entry.active = 1
+    let index = entry.active - 1
+    let offset = entry.lengths[index]
+    let take = min(entry.blockSize - offset, chunk.len - pos)
+    copyMem(entry.blocks[index][offset].addr, chunk[pos].addr, take)
+    entry.crc.update(chunk[pos ..< pos + take])
+    inc entry.size, take
+    inc entry.lengths[index], take
+    inc pos, take
+    if entry.lengths[index] == entry.blockSize:
+      if entry.active == entry.workerCount:
+        submitDeflateBatch(entry, false)
+      else:
+        inc entry.active
+
+proc releaseDeflatedEntry(entry: var XlZipDeflateEntry) =
+  for output in entry.outputs:
+    deallocShared(output)
+  for job in entry.jobs:
+    deallocShared(job)
+  entry.outputs.setLen(0)
+  entry.jobs.setLen(0)
+
+proc abort*(entry: var XlZipDeflateEntry) =
+  ## Release the worker buffers without writing a data descriptor.
+  if not entry.finished:
+    releaseDeflatedEntry(entry)
+    entry.finished = true
+
+proc finishEntry*(entry: var XlZipDeflateEntry) =
+  ## Flush the DEFLATE stream, write the data descriptor and register the part.
+  if entry.finished or entry.writer.closed:
+    raise newException(XlZipFormatError, "streamed ZIP entry is closed")
+  submitDeflateBatch(entry, true)
+  let
+    crc = entry.crc.value()
+    size = checked32(entry.size, "streamed ZIP entry size")
+    compressedSize = checked32(entry.compressedSize,
+                               "streamed DEFLATE entry size")
+  var descriptor = ""
+  descriptor.add put32(0x08074b50'u32)
+  descriptor.add put32(crc)
+  descriptor.add put32(compressedSize)
+  descriptor.add put32(size)
+  entry.writer.file.write(descriptor)
+  entry.writer.register(entry.name, 8'u16, crc, entry.compressedSize,
+                        entry.size, entry.offset, flagDataDescriptor)
+  releaseDeflatedEntry(entry)
+  entry.finished = true
 
 proc writeChunk*(entry: var XlZipStreamEntry, chunk: string) =
   ## Append one bounded chunk to an open streamed entry.

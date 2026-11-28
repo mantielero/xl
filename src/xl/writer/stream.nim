@@ -16,7 +16,10 @@
 ## order: elements before `sheetData` must be supplied before the first row,
 ## and elements after it are buffered and flushed on close. Numeric cells use
 ## shortest round-trip float formatting and an exact integer path; integers
-## above 2^53 can be stored as strings when the option is enabled.
+## above 2^53 can be stored as strings when the option is enabled. Streamed
+## parts are deflated in independent blocks compressed by a worker pool, which
+## keeps output small without buffering a whole worksheet; stored output is
+## available by setting `compression` to false.
 ##
 ## The writer creates a new workbook. Modifying an existing workbook stays in
 ## the legacy save path, which preserves parts that are not understood.
@@ -136,6 +139,14 @@ type
     largeIntegersAsText*: bool = false
       ## Store integers whose magnitude exceeds 2^53 as strings, preserving
       ## digits that binary64 cannot represent.
+    compression*: bool = true
+      ## Deflate streamed parts in independent parallel blocks.
+    compressionLevel*: int = DefaultDeflateLevel
+      ## zippy compression level used for the streamed blocks.
+    compressionBlockSize*: int = DefaultDeflateBlockSize
+      ## Size of each independently compressed block.
+    compressionThreads*: int = 0
+      ## Worker count; non-positive values select up to eight processors.
 
   XlWriteCellKind* = enum
     ## Value type of a cell passed to the streaming writer.
@@ -168,6 +179,7 @@ type
     ## Writer for a new workbook with one worksheet.
     zip: XlZipWriter
     sheet: XlZipStreamEntry
+    deflatedSheet: XlZipDeflateEntry
     options: XlWriteOptions
     sheetName: string
     registry*: XlFormatRegistry
@@ -347,9 +359,21 @@ proc setDimension*(writer: XlStreamingWriter, reference: string) =
   fragment.add("\"/>")
   writer.writeSheetElement(sekDimension, fragment)
 
+proc writeSheetChunk(writer: XlStreamingWriter, chunk: string) =
+  if writer.options.compression:
+    writer.deflatedSheet.writeChunk(chunk)
+  else:
+    writer.sheet.writeChunk(chunk)
+
+proc finishSheetEntry(writer: XlStreamingWriter) =
+  if writer.options.compression:
+    writer.deflatedSheet.finishEntry()
+  else:
+    writer.sheet.finishEntry()
+
 proc flushBuffer(writer: XlStreamingWriter) =
   if writer.buffer.len > 0:
-    writer.sheet.writeChunk(writer.buffer)
+    writer.writeSheetChunk(writer.buffer)
     writer.buffer.setLen(0)
 
 proc appendBuffer(writer: XlStreamingWriter, chunk: string) =
@@ -372,7 +396,12 @@ proc openStreamingWriter*(path: string, sheetName = "Sheet1",
     sheetName: sheetName,
     registry: newFormatRegistry(),
     buffer: newStringOfCap(max(options.chunkSize, 4096)))
-  result.sheet = result.zip.beginEntry("xl/worksheets/sheet1.xml")
+  if options.compression:
+    result.deflatedSheet = result.zip.beginDeflatedEntry(
+      "xl/worksheets/sheet1.xml", options.compressionLevel,
+      options.compressionBlockSize, options.compressionThreads)
+  else:
+    result.sheet = result.zip.beginEntry("xl/worksheets/sheet1.xml")
   result.buffer.add(XmlHeader & "<worksheet xmlns=\"" & MainNamespace & "\">")
   if options.stringMode == wsmSharedTemp:
     result.stringPath = uniqueTempPath("xl-shared")
@@ -558,20 +587,42 @@ proc writeRow*(writer: XlStreamingWriter, row: int,
   writer.endRow()
 
 proc writeSharedStringsPart(writer: XlStreamingWriter) =
-  var entry = writer.zip.beginEntry("xl/sharedStrings.xml")
-  entry.writeChunk(XmlHeader & "<sst xmlns=\"" & MainNamespace & "\" count=\"" &
-                   $writer.stringCount & "\" uniqueCount=\"" &
-                   $writer.stringCount & "\">")
-  var file = syncio.open(writer.stringPath, fmRead)
-  var buffer = newString(max(writer.options.chunkSize, 4096))
-  while not endOfFile(file):
-    let read = file.readBuffer(cast[pointer](buffer[0].addr), buffer.len)
-    if read <= 0:
-      break
-    entry.writeChunk(buffer[0 ..< read])
-  file.close()
-  entry.writeChunk("</sst>")
-  entry.finishEntry()
+  if writer.options.compression:
+    var entry = writer.zip.beginDeflatedEntry(
+      "xl/sharedStrings.xml", writer.options.compressionLevel,
+      writer.options.compressionBlockSize, writer.options.compressionThreads)
+    try:
+      entry.writeChunk(XmlHeader & "<sst xmlns=\"" & MainNamespace &
+        "\" count=\"" & $writer.stringCount & "\" uniqueCount=\"" &
+        $writer.stringCount & "\">")
+      var file = syncio.open(writer.stringPath, fmRead)
+      var buffer = newString(max(writer.options.chunkSize, 4096))
+      while not endOfFile(file):
+        let read = file.readBuffer(cast[pointer](buffer[0].addr), buffer.len)
+        if read <= 0:
+          break
+        entry.writeChunk(buffer[0 ..< read])
+      file.close()
+      entry.writeChunk("</sst>")
+      entry.finishEntry()
+    except CatchableError:
+      entry.abort()
+      raise
+  else:
+    var entry = writer.zip.beginEntry("xl/sharedStrings.xml")
+    entry.writeChunk(XmlHeader & "<sst xmlns=\"" & MainNamespace & "\" count=\"" &
+                     $writer.stringCount & "\" uniqueCount=\"" &
+                     $writer.stringCount & "\">")
+    var file = syncio.open(writer.stringPath, fmRead)
+    var buffer = newString(max(writer.options.chunkSize, 4096))
+    while not endOfFile(file):
+      let read = file.readBuffer(cast[pointer](buffer[0].addr), buffer.len)
+      if read <= 0:
+        break
+      entry.writeChunk(buffer[0 ..< read])
+    file.close()
+    entry.writeChunk("</sst>")
+    entry.finishEntry()
   removeFile(writer.stringPath)
   writer.stringPath = ""
 
@@ -674,17 +725,17 @@ proc close*(writer: XlStreamingWriter) =
       writer.endRow()
     if writer.sheetDataStarted:
       writer.flushBuffer()
-      writer.sheet.writeChunk("</sheetData>")
+      writer.writeSheetChunk("</sheetData>")
     else:
       writer.appendPreSheetElements()
       writer.flushBuffer()
-      writer.sheet.writeChunk("<sheetData></sheetData>")
+      writer.writeSheetChunk("<sheetData></sheetData>")
       writer.sheetDataStarted = true
     for kind in succ(sekSheetData) .. high(XlSheetElementKind):
       for fragment in writer.sheetElements[kind]:
-        writer.sheet.writeChunk(fragment)
-    writer.sheet.writeChunk("</worksheet>")
-    writer.sheet.finishEntry()
+        writer.writeSheetChunk(fragment)
+    writer.writeSheetChunk("</worksheet>")
+    writer.finishSheetEntry()
     writer.registry.flush(writer.zip)
     if writer.options.stringMode == wsmSharedTemp:
       if writer.stringPath.len > 0:
@@ -694,6 +745,8 @@ proc close*(writer: XlStreamingWriter) =
     writer.zip.close()
     writer.closed = true
   except CatchableError:
+    if writer.options.compression:
+      writer.deflatedSheet.abort()
     writer.zip.abort()
     if writer.stringPath.len > 0:
       try:

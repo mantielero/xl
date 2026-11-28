@@ -133,6 +133,45 @@ proc testFormulaAndStyle() =
   doAssert checked
   removeFile(path)
 
+proc testCompressionModes(compressed, shared: bool) =
+  let mode = if shared: wsmSharedTemp else: wsmInline
+  let name = (if compressed: "deflated" else: "stored") &
+    (if shared: "-shared" else: "-inline") & ".xlsx"
+  let path = getTempDir() / ("xl-streaming-writer-" & name)
+  var writer = openStreamingWriter(path, "Compression", XlWriteOptions(
+    stringMode: mode, compression: compressed,
+    compressionBlockSize: 4096, compressionThreads: 3))
+  for rowNumber in 1 .. 300:
+    writer.writeRow(rowNumber, @[
+      textCell("value-" & $rowNumber), numberCell(rowNumber)])
+  writer.close()
+
+  let archive = openZip(path)
+  let sheetEntry = archive.entry("xl/worksheets/sheet1.xml")
+  doAssert sheetEntry.compression ==
+    (if compressed: zmDeflate else: zmStored)
+  doAssert (sheetEntry.flags and 0x0008'u16) != 0
+  let sheet = archive.readEntry("xl/worksheets/sheet1.xml")
+  requireContains(sheet, "<row r=\"300\">")
+  if shared:
+    let stringsEntry = archive.entry("xl/sharedStrings.xml")
+    doAssert stringsEntry.compression ==
+      (if compressed: zmDeflate else: zmStored)
+    requireContains(archive.readEntry("xl/sharedStrings.xml"), "value-300")
+  archive.close()
+
+  var reader = openReader(path)
+  var rows, lastText: int
+  for row in reader.sheet(0).rows:
+    inc rows
+    if row.number == 300:
+      lastText = row.cells[0].value.len
+      requireContains(row.cells[0].value, "value-300")
+  reader.close()
+  doAssert rows == 300
+  doAssert lastText > 0
+  removeFile(path)
+
 proc testOrderErrors() =
   let path = getTempDir() / "xl-streaming-writer-errors.xlsx"
   var writer = openStreamingWriter(path)
@@ -152,5 +191,9 @@ testStreamedZipEntry()
 testParts(wsmInline)
 testParts(wsmSharedTemp)
 testFormulaAndStyle()
+testCompressionModes(true, false)
+testCompressionModes(false, false)
+testCompressionModes(true, true)
+testCompressionModes(false, true)
 testOrderErrors()
 echo "tstreamingwriter: all streaming writer tests passed"

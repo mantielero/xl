@@ -581,6 +581,8 @@ proc emitByte(reader: XlZipReader, output: var openArray[byte], written: var int
     inc written
   reader.crc.appendCrcByte(b)
 
+proc finishEntry(reader: XlZipReader) {.gcsafe.}
+
 proc startBlock(reader: XlZipReader) =
   if reader.produced > reader.entry.uncompressedSize:
     failFormat("DEFLATE stream produced too much data")
@@ -593,8 +595,11 @@ proc startBlock(reader: XlZipReader) =
       if int(reader.getBits(16)) != (len xor 0xffff):
         failFormat("invalid stored DEFLATE block length")
       reader.storedRemaining = len
-      if len > 0 or reader.finalBlock:
+      if len > 0:
         break
+      if reader.finalBlock:
+        reader.finishEntry()
+        return
       # An empty non-final stored block is legal; consume the next header.
     of 1:
       reader.readFixedTrees()
@@ -606,7 +611,7 @@ proc startBlock(reader: XlZipReader) =
       failFormat("reserved DEFLATE block type")
   reader.blockStarted = true
 
-proc finishEntry(reader: XlZipReader) =
+proc finishEntry(reader: XlZipReader) {.gcsafe.} =
   if reader.produced != reader.entry.uncompressedSize:
     failFormat("entry size does not match its central directory record")
   if reader.crc.finalCrc() != reader.entry.crc32:
@@ -666,6 +671,15 @@ proc zipCrc32*(data: string): uint32 =
   if data.len == 0: return 0
   var state = initCrc()
   state.updateCrc(cast[ptr UncheckedArray[byte]](data[0].addr), data.len)
+  state.finalCrc()
+
+proc zipCrc32Ptr*(source: pointer, length: int): uint32 =
+  ## CRC32 of `length` bytes at `source`, matching the ZIP entry field.
+  if length < 0:
+    raise newException(XlZipFormatError, "negative CRC32 length")
+  if length == 0: return 0
+  var state = initCrc()
+  state.updateCrc(cast[ptr UncheckedArray[byte]](source), length)
   state.finalCrc()
 
 proc openEntry*(archive: XlZipArchive, name: string): XlZipReader =
@@ -774,3 +788,31 @@ proc readEntry*(archive: XlZipArchive, name: string, chunkSize = 64 * 1024): str
     copyMem(result[pos].addr, buffer[0].addr, got)
     inc pos, got
   result.setLen(pos)
+
+proc validateDeflateStream*(data: ptr UncheckedArray[byte], compressedLen,
+                            expectedLen: int, expectedCrc: uint32): bool =
+  ## Inflate a standalone DEFLATE stream with a small output buffer and verify
+  ## both its uncompressed length and CRC32. Used to choose a realignment
+  ## marker when joining independently compressed blocks.
+  if compressedLen <= 0 or expectedLen < 0:
+    return false
+  var archive = new(XlZipArchive)
+  archive.data = data
+  archive.size = compressedLen
+  var reader = new(XlZipReader)
+  reader.archive = archive
+  reader.entry = XlZipEntry(
+    name: "", kind: zkFile, flags: 0, compression: zmDeflate,
+    crc32: expectedCrc, compressedSize: compressedLen,
+    uncompressedSize: expectedLen, localHeaderOffset: 0)
+  reader.dataEnd = compressedLen
+  reader.crc = initCrc()
+  try:
+    reader.startBlock()
+    var output: array[4096, byte]
+    while not reader.finished:
+      if reader.read(output, output.len) == 0:
+        break
+    result = reader.finished and reader.produced == expectedLen
+  except CatchableError:
+    result = false
