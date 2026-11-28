@@ -1,0 +1,115 @@
+{
+  "binary": "/tmp/opencode/bench_xmlio",
+  "sheet_rows": 1000000,
+  "sheet_count": 1000,
+  "measurements": [
+    {
+      "mode": "tokenizer",
+      "file": "/tmp/opencode/sheet_1m.xml",
+      "repeats": 3,
+      "best": {
+        "wall_seconds": 1.9934305349597707,
+        "max_rss_kb": 16340,
+        "stdout": "mode=tokenizer events=21000002 cpu_seconds=1.991"
+      },
+      "samples": [
+        {
+          "wall_seconds": 2.4781817959737964,
+          "max_rss_kb": 16440,
+          "stdout": "mode=tokenizer events=21000002 cpu_seconds=2.477"
+        },
+        {
+          "wall_seconds": 2.0166219400125556,
+          "max_rss_kb": 16656,
+          "stdout": "mode=tokenizer events=21000002 cpu_seconds=2.015"
+        },
+        {
+          "wall_seconds": 1.9934305349597707,
+          "max_rss_kb": 16340,
+          "stdout": "mode=tokenizer events=21000002 cpu_seconds=1.991"
+        }
+      ]
+    },
+    {
+      "mode": "stdxml",
+      "file": "/tmp/opencode/sheet_1m.xml",
+      "repeats": 3,
+      "best": {
+        "wall_seconds": 1.4267137550050393,
+        "max_rss_kb": 16424,
+        "stdout": "mode=stdxml events=21000002 cpu_seconds=1.425"
+      },
+      "samples": [
+        {
+          "wall_seconds": 1.4423944600275718,
+          "max_rss_kb": 16444,
+          "stdout": "mode=stdxml events=21000002 cpu_seconds=1.441"
+        },
+        {
+          "wall_seconds": 1.5378378789755516,
+          "max_rss_kb": 16372,
+          "stdout": "mode=stdxml events=21000002 cpu_seconds=1.533"
+        },
+        {
+          "wall_seconds": 1.4267137550050393,
+          "max_rss_kb": 16424,
+          "stdout": "mode=stdxml events=21000002 cpu_seconds=1.425"
+        }
+      ]
+    },
+    {
+      "mode": "spandom",
+      "file": "/tmp/opencode/sheets_1000.xml",
+      "repeats": 3,
+      "best": {
+        "wall_seconds": 0.0023296379949897528,
+        "max_rss_kb": 16524,
+        "stdout": "mode=spandom events=1000 cpu_seconds=0.001"
+      },
+      "samples": [
+        {
+          "wall_seconds": 0.0024616390001028776,
+          "max_rss_kb": 16480,
+          "stdout": "mode=spandom events=1000 cpu_seconds=0.001"
+        },
+        {
+          "wall_seconds": 0.0023296379949897528,
+          "max_rss_kb": 16524,
+          "stdout": "mode=spandom events=1000 cpu_seconds=0.001"
+        },
+        {
+          "wall_seconds": 0.002436006034258753,
+          "max_rss_kb": 16388,
+          "stdout": "mode=spandom events=1000 cpu_seconds=0.001"
+        }
+      ]
+    },
+    {
+      "mode": "xmldom",
+      "file": "/tmp/opencode/sheets_1000.xml",
+      "repeats": 3,
+      "best": {
+        "wall_seconds": 0.004408753011375666,
+        "max_rss_kb": 16268,
+        "stdout": "mode=xmldom events=1000 cpu_seconds=0.003"
+      },
+      "samples": [
+        {
+          "wall_seconds": 0.0049565910012461245,
+          "max_rss_kb": 16424,
+          "stdout": "mode=xmldom events=1000 cpu_seconds=0.003"
+        },
+        {
+          "wall_seconds": 0.004707536019850522,
+          "max_rss_kb": 16460,
+          "stdout": "mode=xmldom events=1000 cpu_seconds=0.003"
+        },
+        {
+          "wall_seconds": 0.004408753011375666,
+          "max_rss_kb": 16268,
+          "stdout": "mode=xmldom events=1000 cpu_seconds=0.003"
+        }
+      ]
+    }
+  ]
+}

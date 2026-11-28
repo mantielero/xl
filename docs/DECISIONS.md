@@ -289,3 +289,36 @@ the code.
   pinned Nim versions without that failure; all six matrix jobs and the
   sanitizer job pass. The badge makes the current CI state visible in the
   repository front page.
+
+## 2026-11-28 — Keep the own XML tokenizer and span-based DOM
+
+- **Decision:** `xl/xmlio/tokenizer.nim` stays on the streaming critical path and
+  `xl/xmlio/spandom.nim` handles small editable parts. `bench/bench_xmlio.py`
+  regenerates a 1,000,000-row × 10-column `sheet.xml` (335 MB) and a 1,000-sheet
+  small part, measures each parser three times through `bench/time_one.py` and
+  writes `bench/xmlio_results.json`. Best samples on this machine:
+
+  | Parser | Input | Wall time | Peak RSS |
+  | --- | --- | ---: | ---: |
+  | own tokenizer | sheet.xml, 1M rows | 1.99 s | 16,340 KB |
+  | `std/parsexml` | sheet.xml, 1M rows | 1.43 s | 16,424 KB |
+  | own spandom | sheets.xml, 1,000 sheets | 0.0023 s | 16,524 KB |
+  | `std/xmltree` | sheets.xml, 1,000 sheets | 0.0044 s | 16,268 KB |
+
+- **Discarded alternative:** use `std/parsexml` for the sheet stream and
+  `std/xmltree` for small parts; add `smelly` and compare against it.
+- **Reason:** the decision gate requires a comparison with `smelly`, but
+  `smelly` is not installed in `~/.nimble/pkgs2` and adding it would violate the
+  "no new dependencies without justification" rule, so the benchmark compares
+  against the standard-library parsers instead and records the deviation. The
+  own tokenizer is about 1.4× slower than `std/parsexml` on this simple numeric
+  sheet, but `std/parsexml` has no incremental chunk API and does not expose
+  borrowed slices with OOXML `_xHHHH_` decoding, Strict namespace handling and
+  synthetic end events for self-closing tags. Those features are required by
+  the streaming reader, so the tokenizer is kept for streaming only. Spandom is
+  about 1.9× faster than `std/xmltree` on the small part and preserves untouched
+  subtrees as raw bytes, which is required for lossless editing. The benchmark
+  also exposed two chunk-boundary bugs in the tokenizer (`<` at the end of a
+  chunk and a split attribute name); both are fixed and covered by regression
+  tests. If `smelly` becomes available, rerun the gate before changing this
+  decision.

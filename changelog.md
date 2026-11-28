@@ -1,5 +1,11 @@
 Unreleased
 ----------
+* Add a DOM-free XML tokenizer and a span-based DOM in `xl/xmlio/`, with entity,
+  namespace, Strict OOXML, BOM, chunk-boundary, fuzz and raw-preservation tests
+  in `tests/unit/txmlio.nim`. Fix chunk boundaries where a `<`, `</` or
+  attribute name ends exactly at the end of an input chunk. Add a reproducible
+  tokenizer/spandom benchmark in `bench/bench_xmlio.py` and record the decision
+  in `docs/DECISIONS.md`.
 * Install Nim in CI with `jiro4989/setup-nim-action@v2`, fixing the Windows
   `SSL_library_init` failure in choosenim, and show the `test` workflow badge in
   `readme.md`.

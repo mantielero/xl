@@ -1,0 +1,194 @@
+## Unit tests for the DOM-free XML tokenizer and span-based DOM.
+
+import std/[random, strutils]
+import ../../xl/xmlio/tokenizer
+import ../../xl/xmlio/spandom
+
+proc tokenize(data: string, chunkSize: int): seq[string] =
+  var tokenizer = newXmlTokenizer()
+  var pos = 0
+  while pos < data.len:
+    let count = min(chunkSize, data.len - pos)
+    tokenizer.addChunk(data.toOpenArrayByte(pos, pos + count - 1),
+                       final = pos + count == data.len)
+    pos += count
+  while true:
+    let token = tokenizer.next()
+    case token.kind
+    of xtEof:
+      break
+    of xtNeedMore:
+      raise newException(XlXmlFormatError, "tokenizer needs more data")
+    of xtText, xtCData, xtComment, xtPi:
+      result.add $token.kind & ":" & token.text.sliceString
+    else:
+      result.add $token.kind & ":" & token.localName.sliceString
+
+proc assertSameAcrossChunks(data, expected: string) =
+  for chunk in [1, 7, 13, 4096, max(1, data.len)]:
+    doAssert tokenize(data, chunk).join("|") == expected,
+      "chunk size " & $chunk & " produced different events"
+
+proc testEntities() =
+  let data = "<r>a&amp;b&lt;c&gt;d&quot;e&apos;&#65;&#x42;&#x1F600;_x0043_</r>"
+  let events = tokenize(data, 3)
+  doAssert events == @[
+    "xtStart:r",
+    "xtText:a&b<c>d\"e'AB\xF0\x9F\x98\x80C",
+    "xtEnd:r"
+  ], events.join("|")
+  assertSameAcrossChunks(data, events.join("|"))
+
+proc testSurrogatePair() =
+  let data = "<r>_xD83D__xDE00_</r>"
+  let events = tokenize(data, 2)
+  doAssert events == @["xtStart:r", "xtText:\xF0\x9F\x98\x80", "xtEnd:r"],
+    events.join("|")
+  assertSameAcrossChunks(data, events.join("|"))
+
+proc testNamespacesAndStrict() =
+  let transitional = "<x:row xmlns:x=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><c/></x:row>"
+  let strict = "<row xmlns=\"http://purl.oclc.org/ooxml/spreadsheetml/main\"><c/></row>"
+  for data in [transitional, strict]:
+    let events = tokenize(data, 5)
+    doAssert events == @["xtStart:row", "xtStart:c", "xtEnd:c", "xtEnd:row"],
+      events.join("|")
+    assertSameAcrossChunks(data, events.join("|"))
+
+  var tokenizer = newXmlTokenizer()
+  tokenizer.addChunk(strict, final = true)
+  discard tokenizer.next()
+  doAssert tokenizer.next().isStrict
+
+proc testBomAndEncoding() =
+  let data = "\xef\xbb\xbf<r/>"
+  doAssert tokenize(data, 2) == @["xtStart:r", "xtEnd:r"]
+  for bom in ["\xff\xfe", "\xfe\xff", "\xff\xfe\x00\x00", "\x00\x00\xfe\xff"]:
+    var tokenizer = newXmlTokenizer()
+    tokenizer.addChunk(bom & "<r/>", final = true)
+    doAssertRaises(XlXmlFormatError):
+      discard tokenizer.next()
+
+proc testSkipNodes() =
+  let data = "<?xml version=\"1.0\"?><!-- c --><![CDATA[<raw>]]><r a='1' b=\"2\"/>"
+  let events = tokenize(data, 4)
+  doAssert events == @[
+    "xtPi:xml version=\"1.0\"",
+    "xtComment: c ",
+    "xtCData:<raw>",
+    "xtStart:r",
+    "xtEnd:r"
+  ], events.join("|")
+  assertSameAcrossChunks(data, events.join("|"))
+
+proc testLargeChunkBoundaries() =
+  # Regression: a '<' or '</' at the very end of a 64 KiB chunk must ask for
+  # more input instead of being reported as an invalid XML name.
+  let startBoundary = "<r>" & repeat('a', 65532) & "<c/></r>"
+  doAssert tokenize(startBoundary, 64 * 1024) == @[
+    "xtStart:r",
+    "xtText:" & repeat('a', 65532),
+    "xtStart:c",
+    "xtEnd:c",
+    "xtEnd:r"
+  ]
+
+  let endBoundary = "<r>" & repeat('a', 65531) & "</r>"
+  doAssert tokenize(endBoundary, 64 * 1024) == @[
+    "xtStart:r",
+    "xtText:" & repeat('a', 65531),
+    "xtEnd:r"
+  ]
+
+  let attrBoundary = "<r " & repeat('a', 65532) & "=\"1\"/>"
+  doAssert tokenize(attrBoundary, 64 * 1024) == @["xtStart:r", "xtEnd:r"]
+
+proc testRejectsDtdAndLimits() =
+  var tokenizer = newXmlTokenizer()
+  tokenizer.addChunk("<!DOCTYPE r [<!ENTITY x \"y\">]><r/>", final = true)
+  doAssertRaises(XlXmlFormatError):
+    discard tokenizer.next()
+
+  tokenizer = newXmlTokenizer(XlXmlLimits(maxDepth: 2))
+  tokenizer.addChunk("<a><b><c/></b></a>", final = true)
+  doAssertRaises(XlXmlLimitError):
+    while tokenizer.next().kind != xtEof:
+      discard
+
+  tokenizer = newXmlTokenizer(XlXmlLimits(maxEntities: 1))
+  tokenizer.addChunk("<r>&amp;&amp;</r>", final = true)
+  doAssertRaises(XlXmlLimitError):
+    while tokenizer.next().kind != xtEof:
+      discard
+
+proc fuzzTokenizer() =
+  # Deterministic mutation fuzzing: malformed input may raise XlXmlError, but
+  # it must never crash, loop forever or exceed the configured buffer limit.
+  var rng = initRand(20261127)
+  let base = "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>1 &amp; 2</v></c></row>"
+  for _ in 0 ..< 2000:
+    var data = base
+    for _ in 0 .. rng.rand(3):
+      if data.len == 0:
+        break
+      let at = rng.rand(data.len - 1)
+      case rng.rand(2)
+      of 0:
+        data[at] = char(rng.rand(255))
+      of 1:
+        data.insert($char(rng.rand(255)), at)
+      else:
+        data = data[0 ..< at] & data[at + 1 .. ^1]
+    var tokenizer = newXmlTokenizer(XlXmlLimits(maxBuffer: 1_000_000))
+    var pos = 0
+    while pos < data.len:
+      let count = min(7, data.len - pos)
+      tokenizer.addChunk(data.toOpenArrayByte(pos, pos + count - 1),
+                         final = pos + count == data.len)
+      pos += count
+    var guard = 0
+    while true:
+      let kind =
+        try:
+          tokenizer.next().kind
+        except XlXmlError:
+          break
+      if kind == xtEof:
+        break
+      doAssert kind != xtNeedMore, "final input returned xtNeedMore"
+      inc guard
+      doAssert guard < 10000, "tokenizer did not terminate"
+
+proc testSpandomRawPreservation() =
+  let source = "<?xml version=\"1.0\"?>\n<workbook>\n  <sheets>\n    <sheet name=\"A\" sheetId=\"1\"/>\n  </sheets>\n</workbook>\n"
+  var doc = parseSpandom(source)
+  doAssert doc.serialize() == source
+  let sheet = doc.root.findChild("sheets").findChild("sheet")
+  doAssert sheet.attrValue("name") == "A"
+  doAssert sheet.attrValue("sheetId") == "1"
+  sheet.setAttr("name", "B")
+  let saved = doc.serialize()
+  doAssert saved.contains("<sheet name=\"B\" sheetId=\"1\"/>")
+  doAssert saved.contains("<?xml version=\"1.0\"?>\n<workbook>\n  <sheets>\n")
+  doAssert saved.contains("\n  </sheets>\n</workbook>\n")
+  doAssert saved.replace("<sheet name=\"B\" sheetId=\"1\"/>",
+                         "<sheet name=\"A\" sheetId=\"1\"/>") == source
+
+proc testSpandomTextAndChildren() =
+  var doc = parseSpandom("<r><a>one</a><b>two</b></r>")
+  doc.root.findChild("a").setText("1 & 2")
+  doAssert doc.serialize() == "<r><a>1 &amp; 2</a><b>two</b></r>"
+  doc.root.addChild(newSpandomElement("c"))
+  doAssert doc.serialize() == "<r><a>1 &amp; 2</a><b>two</b><c/></r>"
+
+testEntities()
+testSurrogatePair()
+testNamespacesAndStrict()
+testBomAndEncoding()
+testSkipNodes()
+testLargeChunkBoundaries()
+testRejectsDtdAndLimits()
+fuzzTokenizer()
+testSpandomRawPreservation()
+testSpandomTextAndChildren()
+echo "txmlio: all tokenizer and spandom tests passed"

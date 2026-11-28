@@ -11,6 +11,7 @@ nimcache/
 # Compiled test and tool binaries
 /tests/dates/tdates
 /tests/unit/txmlcmp
+/tests/unit/txmlio
 /tests/unit/tzipio
 /tests/unit/topc
 /tests/unit/tdirty

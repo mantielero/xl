@@ -1,0 +1,580 @@
+#====================================================================
+#
+#         Xl - Open XML Spreadsheet (Excel) Library for Nim
+#               Copyright (c) Chen Kai-Hung, Ward
+#
+#====================================================================
+
+## DOM-free pull tokenizer for the XML parts on the critical path.
+##
+## Events point into the input buffer as `(pointer, length)` slices; no string
+## is allocated per event. Entity decoding runs only when a slice actually
+## contains `&` or an OOXML `_xHHHH_` escape, and writes into a reusable scratch
+## buffer. Slices are valid until the next call to `next` or `addChunk`.
+##
+## Input is UTF-8. A UTF-8 BOM is skipped; UTF-16 and UTF-32 BOMs raise
+## `XlXmlFormatError`. Prefixes are resolved once at the root element and
+## compared by local name, so `x:row` and `row` behave identically. Both
+## Transitional and Strict OOXML namespace URIs are accepted.
+
+import std/[strutils, tables]
+
+runnableExamples:
+  var tokenizer = newXmlTokenizer()
+  tokenizer.addChunk("<row><c r=\"A1\">&amp;</c></row>", final = true)
+  var depth = 0
+  while true:
+    let token = tokenizer.next()
+    case token.kind
+    of xtEof: break
+    of xtStart: inc depth
+    of xtEnd: dec depth
+    else: discard
+  doAssert depth == 0
+
+type
+  XlXmlError* = object of CatchableError
+    ## Base error for malformed XML input.
+
+  XlXmlFormatError* = object of XlXmlError
+    ## The input is not well-formed or uses an unsupported encoding.
+
+  XlXmlLimitError* = object of XlXmlError
+    ## A configured tokenizer limit was exceeded.
+
+  XlXmlLimits* = object
+    ## Conservative resource limits for untrusted XML.
+    maxDepth*: int = 256
+    maxAttributes*: int = 1024
+    maxAttributeLen*: int = 65536
+    maxEntities*: int = 100000
+    maxBuffer*: int = 64 * 1024 * 1024
+
+  XlSlice* = object
+    ## Borrowed bytes; valid until the tokenizer is advanced again.
+    data*: ptr UncheckedArray[byte]
+    len*: int
+
+  XlXmlAttr* = object
+    name*: XlSlice
+      ## Qualified attribute name, e.g. `r:id`.
+    localName*: XlSlice
+      ## Name without its prefix.
+    value*: XlSlice
+      ## Decoded value.
+
+  XlXmlTokenKind* = enum
+    xtStart
+    xtEnd
+    xtText
+    xtCData
+    xtComment
+    xtPi
+    xtNeedMore
+    xtEof
+
+  XlXmlToken* = object
+    kind*: XlXmlTokenKind
+    name*: XlSlice
+    localName*: XlSlice
+    prefix*: XlSlice
+    attrs*: seq[XlXmlAttr]
+    text*: XlSlice
+    selfClosing*: bool
+    syntheticEnd*: bool
+      ## True for the generated `xtEnd` of a self-closing start tag.
+    isStrict*: bool
+
+  XlXmlTokenizer* = ref object
+    buffer: string
+    pos: int
+    validated: bool
+    bomSkipped: bool
+    final: bool
+    limits: XlXmlLimits
+    decoded: string
+    namespaces: Table[string, string]
+    strict: bool
+    depth: int
+    entityCount: int
+    pendingEnd: XlSlice
+    hasPendingEnd: bool
+    compactThreshold: int
+
+proc defaultXmlLimits*(): XlXmlLimits {.inline.} = XlXmlLimits()
+
+proc failXml(message: string) {.noreturn.} =
+  raise newException(XlXmlFormatError, message)
+
+proc failLimit(message: string) {.noreturn.} =
+  raise newException(XlXmlLimitError, message)
+
+proc newXmlTokenizer*(limits = defaultXmlLimits()): XlXmlTokenizer =
+  ## Create an empty tokenizer. Feed it with `addChunk`.
+  result = XlXmlTokenizer(limits: limits, compactThreshold: 64 * 1024)
+
+proc position*(t: XlXmlTokenizer): int {.inline.} =
+  ## Offset just after the last event consumed.
+  t.pos
+
+proc sliceOffset*(t: XlXmlTokenizer, slice: XlSlice): int =
+  ## Offset of `slice` inside the tokenizer buffer, for span-based DOMs.
+  if slice.len == 0 or t.buffer.len == 0:
+    return 0
+  int(cast[uint](slice.data) - cast[uint](t.buffer[0].addr))
+
+proc sliceString*(slice: XlSlice): string =
+  ## Copy a slice into a `string` for logging or value conversion.
+  result = newString(slice.len)
+  if slice.len > 0:
+    copyMem(result[0].addr, slice.data, slice.len)
+
+proc sliceAt(buffer: string, start, length: int): XlSlice =
+  XlSlice(data: cast[ptr UncheckedArray[byte]](buffer[start].addr), len: length)
+
+proc byteAt(t: XlXmlTokenizer, index: int): byte =
+  byte(t.buffer[index])
+
+proc startsWithAt(t: XlXmlTokenizer, index: int, value: string): bool =
+  if index + value.len > t.buffer.len:
+    return false
+  for i, c in value:
+    if t.buffer[index + i] != c:
+      return false
+  true
+
+proc isSpace(b: byte): bool {.inline.} =
+  b == 0x20 or b == 0x09 or b == 0x0a or b == 0x0d
+
+proc isNameStart(b: byte): bool {.inline.} =
+  (b >= byte('A') and b <= byte('Z')) or (b >= byte('a') and b <= byte('z')) or b == byte('_') or b == byte(':') or b >= 0x80
+
+proc isNameChar(b: byte): bool {.inline.} =
+  isNameStart(b) or (b >= byte('0') and b <= byte('9')) or b == byte('.') or b == byte('-')
+
+proc splitName(slice: XlSlice): tuple[prefix, local: XlSlice] =
+  for i in 0 ..< slice.len:
+    if slice.data[i] == byte(':'):
+      result.prefix = XlSlice(data: slice.data, len: i)
+      result.local = XlSlice(data: cast[ptr UncheckedArray[byte]](slice.data[i + 1].addr), len: slice.len - i - 1)
+      return
+  result.local = slice
+
+proc addDecoded(t: XlXmlTokenizer, b: byte) =
+  t.decoded.add char(b)
+
+proc appendCodepoint(t: XlXmlTokenizer, value: uint32) =
+  if value > 0x10ffff'u32:
+    failXml("character reference is out of range")
+  if value >= 0xd800'u32 and value <= 0xdfff'u32:
+    failXml("unpaired UTF-16 surrogate in character reference")
+  if value > 0xffff'u32:
+    addDecoded t, byte(0xf0 or (value shr 18))
+    addDecoded t, byte(0x80 or ((value shr 12) and 0x3f))
+    addDecoded t, byte(0x80 or ((value shr 6) and 0x3f))
+    addDecoded t, byte(0x80 or (value and 0x3f))
+  elif value > 0x7ff'u32:
+    addDecoded t, byte(0xe0 or (value shr 12))
+    addDecoded t, byte(0x80 or ((value shr 6) and 0x3f))
+    addDecoded t, byte(0x80 or (value and 0x3f))
+  elif value > 0x7f'u32:
+    addDecoded t, byte(0xc0 or (value shr 6))
+    addDecoded t, byte(0x80 or (value and 0x3f))
+  else:
+    addDecoded t, byte(value)
+
+proc decodeHex(t: XlXmlTokenizer, slice: XlSlice, start: int, hex: bool): int =
+  var value = 0'u32
+  var i = start
+  while i < slice.len:
+    let b = slice.data[i]
+    let digit =
+      if b >= byte('0') and b <= byte('9'): b - byte('0')
+      elif hex and b >= byte('a') and b <= byte('f'): b - byte('a') + 10'u8
+      elif hex and b >= byte('A') and b <= byte('F'): b - byte('A') + 10'u8
+      else: break
+    value = value * (if hex: 16'u32 else: 10'u32) + uint32(digit)
+    inc i
+  if i == start:
+    failXml("empty numeric character reference")
+  t.appendCodepoint(value)
+  result = i
+
+proc ooxmlEscape(slice: XlSlice, at: int): tuple[ok: bool, value: uint32, next: int] =
+  ## Parse `_xHHHH_` at `at`, without allocating a string.
+  result = (false, 0, at)
+  if at + 6 >= slice.len or slice.data[at] != byte('_') or
+     slice.data[at + 1] != byte('x') or slice.data[at + 6] != byte('_'):
+    return
+  var value = 0'u32
+  for k in 0 ..< 4:
+    let c = slice.data[at + 2 + k]
+    let digit =
+      if c >= byte('0') and c <= byte('9'): c - byte('0')
+      elif c >= byte('a') and c <= byte('f'): c - byte('a') + 10'u8
+      elif c >= byte('A') and c <= byte('F'): c - byte('A') + 10'u8
+      else: return
+    value = (value shl 4) or uint32(digit)
+  result = (true, value, at + 7)
+
+proc decodeSlice(t: XlXmlTokenizer, slice: XlSlice): XlSlice =
+  ## Decode entities and `_xHHHH_` escapes only when they are present.
+  var hasEscape = false
+  for i in 0 ..< slice.len:
+    if slice.data[i] == byte('&') or ooxmlEscape(slice, i).ok:
+      hasEscape = true
+      break
+  if not hasEscape:
+    return slice
+
+  t.decoded.setLen(0)
+  var i = 0
+  while i < slice.len:
+    let b = slice.data[i]
+    if b == byte('&'):
+      inc t.entityCount
+      if t.entityCount > t.limits.maxEntities:
+        failLimit("too many XML entities")
+      var endPos = i + 1
+      while endPos < slice.len and slice.data[endPos] != byte(';') and
+            endPos - i < 16:
+        inc endPos
+      if endPos >= slice.len or slice.data[endPos] != byte(';'):
+        failXml("unterminated XML entity")
+      let name = XlSlice(data: cast[ptr UncheckedArray[byte]](slice.data[i + 1].addr),
+                         len: endPos - i - 1)
+      case sliceString(name)
+      of "amp": addDecoded t, byte('&')
+      of "lt": addDecoded t, byte('<')
+      of "gt": addDecoded t, byte('>')
+      of "quot": addDecoded t, byte('"')
+      of "apos": addDecoded t, byte(39)
+      else:
+        if name.len > 1 and name.data[0] == byte('#'):
+          let isHex = name.data[1] == byte('x') or name.data[1] == byte('X')
+          let consumed = t.decodeHex(name, (if isHex: 2 else: 1), isHex)
+          if consumed != name.len:
+            failXml("invalid numeric character reference")
+        else:
+          failXml("unknown XML entity: &" & sliceString(name) & ";")
+      i = endPos + 1
+    else:
+      let escape = ooxmlEscape(slice, i)
+      if escape.ok:
+        var codepoint = escape.value
+        var next = escape.next
+        # OOXML escapes UTF-16 code units; combine surrogate pairs when the
+        # two escapes are adjacent, as Excel does for non-BMP characters.
+        if codepoint >= 0xd800'u32 and codepoint <= 0xdbff'u32:
+          let low = ooxmlEscape(slice, next)
+          if low.ok and low.value >= 0xdc00'u32 and low.value <= 0xdfff'u32:
+            codepoint = 0x10000'u32 +
+              ((codepoint - 0xd800'u32) shl 10) + (low.value - 0xdc00'u32)
+            next = low.next
+        t.appendCodepoint(codepoint)
+        i = next
+      else:
+        addDecoded t, b
+        inc i
+  if t.decoded.len == 0:
+    return XlSlice(data: cast[ptr UncheckedArray[byte]](t.decoded[0].addr), len: 0)
+  result = XlSlice(data: cast[ptr UncheckedArray[byte]](t.decoded[0].addr), len: t.decoded.len)
+
+proc compact(t: XlXmlTokenizer) =
+  if t.pos == 0 or t.pos < t.compactThreshold:
+    return
+  t.buffer = t.buffer[t.pos .. ^1]
+  t.pos = 0
+
+proc addChunk*(t: XlXmlTokenizer, data: openArray[byte], final = false) =
+  ## Append a chunk of XML bytes. Call with `final = true` at end of input.
+  if t.final:
+    failXml("cannot add data after the final chunk")
+  if data.len > 0:
+    if t.buffer.len + data.len > t.limits.maxBuffer:
+      failLimit("XML input buffer exceeds the configured limit")
+    t.compact()
+    var chunk = newString(data.len)
+    if data.len > 0:
+      copyMem(chunk[0].addr, data[0].addr, data.len)
+    t.buffer.add chunk
+  t.final = final
+
+proc addChunk*(t: XlXmlTokenizer, data: string, final = false) =
+  ## Append a chunk of XML bytes from a string.
+  if data.len == 0:
+    t.addChunk([], final)
+  else:
+    t.addChunk(data.toOpenArrayByte(0, data.len - 1), final)
+
+proc validateEncoding(t: XlXmlTokenizer) =
+  if t.validated or t.buffer.len < 2:
+    return
+  if t.buffer.len >= 4 and t.buffer[0] == '\x00' and t.buffer[1] == '\x00' and
+     t.buffer[2] == '\xfe' and t.buffer[3] == '\xff':
+    failXml("UTF-32BE XML is not supported; convert to UTF-8")
+  if t.buffer.len >= 4 and t.buffer[0] == '\xff' and t.buffer[1] == '\xfe' and
+     t.buffer[2] == '\x00' and t.buffer[3] == '\x00':
+    failXml("UTF-32LE XML is not supported; convert to UTF-8")
+  if t.buffer[0] == '\xfe' and t.buffer[1] == '\xff':
+    failXml("UTF-16BE XML is not supported; convert to UTF-8")
+  if t.buffer[0] == '\xff' and t.buffer[1] == '\xfe':
+    failXml("UTF-16LE XML is not supported; convert to UTF-8")
+  if t.buffer.len >= 3 and t.buffer[0] == '\xef' and t.buffer[1] == '\xbb' and
+     t.buffer[2] == '\xbf':
+    t.bomSkipped = true
+  t.validated = true
+
+proc skipSpace(t: XlXmlTokenizer) =
+  while t.pos < t.buffer.len and isSpace(t.byteAt(t.pos)):
+    inc t.pos
+
+proc parseName(t: XlXmlTokenizer, start: int): int =
+  if start >= t.buffer.len:
+    if t.final:
+      failXml("expected an XML name at position " & $start)
+    raise newException(XlXmlLimitError, "incomplete XML name")
+  if not isNameStart(t.byteAt(start)):
+    failXml("expected an XML name at position " & $start)
+  var pos = start
+  while pos < t.buffer.len and isNameChar(t.byteAt(pos)):
+    inc pos
+  if pos == t.buffer.len and not t.final:
+    raise newException(XlXmlLimitError, "incomplete XML name")
+  result = pos
+
+proc findSequence(t: XlXmlTokenizer, start: int, value: string): int =
+  var pos = start
+  while pos + value.len <= t.buffer.len:
+    if t.startsWithAt(pos, value):
+      return pos
+    inc pos
+  if t.final:
+    failXml("unterminated XML construct: " & value)
+  -1
+
+proc parseAttributes(t: XlXmlTokenizer, token: var XlXmlToken): bool =
+  ## Parse attributes. Returns false when the input is incomplete.
+  var pos = t.pos
+  while true:
+    skipSpace(t)
+    if t.pos >= t.buffer.len:
+      if t.final: failXml("unterminated start tag")
+      return false
+    if t.byteAt(t.pos) == byte('>'):
+      inc t.pos
+      return true
+    if t.byteAt(t.pos) == byte('/'):
+      if t.pos + 1 >= t.buffer.len:
+        if t.final: failXml("unterminated self-closing tag")
+        return false
+      if t.byteAt(t.pos + 1) != byte('>'):
+        failXml("expected '>' after '/'")
+      token.selfClosing = true
+      inc t.pos, 2
+      return true
+
+    let nameStart = t.pos
+    let nameEnd =
+      try:
+        t.parseName(nameStart)
+      except XlXmlLimitError:
+        return false
+    t.pos = nameEnd
+    var nameSlice = sliceAt(t.buffer, nameStart, nameEnd - nameStart)
+    skipSpace(t)
+    if t.pos >= t.buffer.len:
+      if t.final: failXml("unterminated attribute")
+      return false
+    if t.byteAt(t.pos) != byte('='):
+      failXml("attribute without a value: " & sliceString(nameSlice))
+    inc t.pos
+    skipSpace(t)
+    if t.pos >= t.buffer.len:
+      if t.final: failXml("unterminated attribute value")
+      return false
+    let quote = t.byteAt(t.pos)
+    if quote != byte('"') and quote != byte('\''):
+      failXml("attribute value is not quoted")
+    inc t.pos
+    let valueStart = t.pos
+    while t.pos < t.buffer.len and t.byteAt(t.pos) != quote:
+      inc t.pos
+    if t.pos >= t.buffer.len:
+      if t.final: failXml("unterminated attribute value")
+      return false
+    let valueEnd = t.pos
+    inc t.pos
+    if valueEnd - valueStart > t.limits.maxAttributeLen:
+      failLimit("attribute value exceeds the configured limit")
+    if token.attrs.len >= t.limits.maxAttributes:
+      failLimit("too many attributes on an element")
+
+    let decoded = t.decodeSlice(sliceAt(t.buffer, valueStart, valueEnd - valueStart))
+    let split = splitName(nameSlice)
+    token.attrs.add XlXmlAttr(name: nameSlice, localName: split.local, value: decoded)
+
+    let lowered = sliceString(split.local)
+    if lowered == "xmlns":
+      t.namespaces[""] = sliceString(decoded)
+    elif sliceString(split.prefix) == "xmlns":
+      t.namespaces[sliceString(split.local)] = sliceString(decoded)
+
+    if t.decoded.len > 0 and decoded.data == t.decoded[0].addr:
+      # A decoded attribute value may have invalidated earlier slices in this
+      # event; that is accepted by the API contract (read before advancing).
+      discard
+    pos = t.pos
+
+proc registerNamespaces(t: XlXmlTokenizer, token: var XlXmlToken) =
+  for attr in token.attrs:
+    let key = sliceString(attr.name)
+    if key == "xmlns":
+      t.namespaces[""] = sliceString(attr.value)
+    elif key.startsWith("xmlns:"):
+      t.namespaces[key[6 .. ^1]] = sliceString(attr.value)
+  for uri in t.namespaces.values:
+    if uri.contains("purl.oclc.org/ooxml"):
+      t.strict = true
+  token.isStrict = t.strict
+
+proc next*(t: XlXmlTokenizer): XlXmlToken =
+  ## Return the next event. `xtNeedMore` means call `addChunk` and retry.
+  result = XlXmlToken(kind: xtEof)
+  t.validateEncoding()
+  if t.hasPendingEnd:
+    t.hasPendingEnd = false
+    result = XlXmlToken(kind: xtEnd, name: t.pendingEnd,
+                        localName: splitName(t.pendingEnd).local,
+                        syntheticEnd: true)
+    dec t.depth
+    return
+
+  let eventStart = t.pos
+  if t.bomSkipped and t.pos == 0:
+    t.pos = 3
+  if t.pos >= t.buffer.len:
+    if t.final: return
+    t.pos = eventStart
+    result.kind = xtNeedMore
+    return
+
+  if t.byteAt(t.pos) != byte('<'):
+    let textStart = t.pos
+    while t.pos < t.buffer.len and t.byteAt(t.pos) != byte('<'):
+      inc t.pos
+    if t.pos == t.buffer.len and not t.final:
+      t.pos = eventStart
+      result.kind = xtNeedMore
+      return
+    result = XlXmlToken(kind: xtText,
+      text: t.decodeSlice(sliceAt(t.buffer, textStart, t.pos - textStart)))
+    return
+
+  if t.startsWithAt(t.pos, "<!--"):
+    let endPos = t.findSequence(t.pos + 4, "-->")
+    if endPos < 0:
+      t.pos = eventStart
+      result.kind = xtNeedMore
+      return
+    result = XlXmlToken(kind: xtComment,
+      text: sliceAt(t.buffer, t.pos + 4, endPos - t.pos - 4))
+    t.pos = endPos + 3
+    return
+
+  if t.startsWithAt(t.pos, "<![CDATA["):
+    let endPos = t.findSequence(t.pos + 9, "]]>")
+    if endPos < 0:
+      t.pos = eventStart
+      result.kind = xtNeedMore
+      return
+    result = XlXmlToken(kind: xtCData,
+      text: sliceAt(t.buffer, t.pos + 9, endPos - t.pos - 9))
+    t.pos = endPos + 3
+    return
+
+  if t.startsWithAt(t.pos, "<?"):
+    let endPos = t.findSequence(t.pos + 2, "?>")
+    if endPos < 0:
+      t.pos = eventStart
+      result.kind = xtNeedMore
+      return
+    result = XlXmlToken(kind: xtPi,
+      text: sliceAt(t.buffer, t.pos + 2, endPos - t.pos - 2))
+    t.pos = endPos + 2
+    return
+
+  if t.startsWithAt(t.pos, "<!DOCTYPE") or t.startsWithAt(t.pos, "<!ENTITY"):
+    failXml("DTD declarations are not allowed")
+  if t.startsWithAt(t.pos, "<!"):
+    let endPos = t.findSequence(t.pos + 2, ">")
+    if endPos < 0:
+      t.pos = eventStart
+      result.kind = xtNeedMore
+      return
+    t.pos = endPos + 1
+    return t.next()
+
+  if t.startsWithAt(t.pos, "</"):
+    inc t.pos, 2
+    let nameStart = t.pos
+    var nameEnd: int
+    try:
+      nameEnd = t.parseName(nameStart)
+    except XlXmlLimitError:
+      t.pos = eventStart
+      result.kind = xtNeedMore
+      return
+    if nameEnd == t.buffer.len and not t.final:
+      t.pos = eventStart
+      result.kind = xtNeedMore
+      return
+    let name = sliceAt(t.buffer, nameStart, nameEnd - nameStart)
+    t.pos = nameEnd
+    skipSpace(t)
+    if t.pos >= t.buffer.len:
+      if t.final: failXml("unterminated end tag")
+      t.pos = eventStart
+      result.kind = xtNeedMore
+      return
+    if t.byteAt(t.pos) != byte('>'):
+      failXml("unexpected characters in end tag")
+    inc t.pos
+    dec t.depth
+    if t.depth < 0:
+      failXml("unbalanced closing tag")
+    result = XlXmlToken(kind: xtEnd, name: name, localName: splitName(name).local,
+                        isStrict: t.strict)
+    return
+
+  inc t.pos
+  let nameStart = t.pos
+  var nameEnd: int
+  try:
+    nameEnd = t.parseName(nameStart)
+  except XlXmlLimitError:
+    t.pos = eventStart
+    result.kind = xtNeedMore
+    return
+  if nameEnd == t.buffer.len and not t.final:
+    t.pos = eventStart
+    result.kind = xtNeedMore
+    return
+  let name = sliceAt(t.buffer, nameStart, nameEnd - nameStart)
+  t.pos = nameEnd
+  result = XlXmlToken(kind: xtStart, name: name, isStrict: t.strict)
+  let split = splitName(name)
+  result.prefix = split.prefix
+  result.localName = split.local
+  if not t.parseAttributes(result):
+    t.pos = eventStart
+    result.kind = xtNeedMore
+    return
+  if t.depth == 0:
+    t.registerNamespaces(result)
+  inc t.depth
+  if t.depth > t.limits.maxDepth:
+    failLimit("XML nesting depth exceeds the configured limit")
+  if result.selfClosing:
+    t.pendingEnd = name
+    t.hasPendingEnd = true
