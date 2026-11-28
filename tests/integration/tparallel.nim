@@ -47,7 +47,8 @@ proc collectSequential(path: string): seq[Counters] =
       inc result[sheet.index].rows
       noteLine(result[sheet.index], rowLine(sheet.index, row))
 
-proc collectParallel(path: string, threads: int): seq[Counters] =
+proc collectParallel(path: string, threads: int,
+                     options = defaultReaderOptions()): seq[Counters] =
   let count = sheetCount(path)
   let slots = cast[ptr UncheckedArray[Counters]](
     allocShared0(count * sizeof(Counters)))
@@ -61,8 +62,7 @@ proc collectParallel(path: string, threads: int): seq[Counters] =
       inc items[sheetIndex].rows
       noteLine(items[sheetIndex], rowLine(sheetIndex, row))
 
-    readSheetsParallel(path, collect, cast[pointer](slots),
-                       defaultReaderOptions(), threads)
+    readSheetsParallel(path, collect, cast[pointer](slots), options, threads)
     result = newSeq[Counters](count)
     for index in 0 ..< count:
       result[index] = slots[index]
@@ -82,6 +82,19 @@ proc testRowsMatch(root: string, threads: int) =
     doAssert item.checksum == expected[index].checksum,
       "row checksum differs from sequential with " & $threads & " workers"
 
+proc testRowsWithMmapTempDir(root: string) =
+  let path = root / Fixture
+  var options = defaultReaderOptions()
+  options.sharedStrings = ssmMmap
+  options.tempDir = getTempDir()
+  let expected = collectSequential(path)
+  let actual = collectParallel(path, 3, options)
+  for index, item in actual:
+    doAssert item.rows == expected[index].rows,
+      "mmap temp directory changed the row count on sheet " & $index
+    doAssert item.checksum == expected[index].checksum,
+      "mmap temp directory changed the checksum on sheet " & $index
+
 proc testSummary(root: string) =
   let path = root / Fixture
   let expected = collectSequential(path)
@@ -96,26 +109,32 @@ proc testSummary(root: string) =
     doAssert item.checksum != 0'u64
 
 proc testWorkerError(root: string) =
-  var raised = false
-
   proc fail(sheetIndex: int, row: XlStreamRow,
             context: pointer) {.gcsafe, nimcall.} =
     if sheetIndex == 1:
       raise newException(ValueError, "callback failed on sheet " & $sheetIndex)
 
-  try:
-    readSheetsParallel(root / Fixture, fail, nil, defaultReaderOptions(), 3)
-  except XlParallelError as exc:
-    raised = true
-    doAssert "callback failed on sheet 1" in exc.msg
-    doAssert "sheet 1" in exc.msg
-  doAssert raised, "worker failures must reach the caller"
+  var options = defaultReaderOptions()
+  options.tempDir = getTempDir()
+  # Repeat the error path so a race in the shared error slot or in the
+  # caller-owned strings copied into workers is exercised reliably.
+  for iteration in 0 ..< 25:
+    var raised = false
+    try:
+      readSheetsParallel(root / Fixture, fail, nil, options, 3)
+    except XlParallelError as exc:
+      raised = true
+      doAssert "callback failed on sheet 1" in exc.msg
+      doAssert "sheet 1" in exc.msg
+    doAssert raised, "worker failures must reach the caller on iteration " &
+      $iteration
 
 when isMainModule:
   let root = repoRoot()
   testRowsMatch(root, 1)
   testRowsMatch(root, 3)
   testRowsMatch(root, 16)
+  testRowsWithMmapTempDir(root)
   testSummary(root)
   testWorkerError(root)
   echo "tests/integration/tparallel.nim: OK"

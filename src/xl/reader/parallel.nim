@@ -12,8 +12,10 @@
 ## shared between threads. The callback is a `nimcall` proc that receives an
 ## opaque `context` pointer; it must be `gcsafe` and must write only to distinct
 ## slots when several workers share a result buffer. No GC-managed reference is
-## passed to workers: accumulators use `allocShared` memory and are copied back
-## after `joinThreads`. `summarizeSheetsParallel` implements that pattern.
+## passed to workers: the path and reader options are copied into shared C
+## strings and rebuilt inside each worker, accumulators use `allocShared` memory
+## and are copied back after `joinThreads`. `summarizeSheetsParallel` implements
+## that pattern.
 ##
 ## Parallel callbacks receive rows only, so these helpers disable the initial
 ## worksheet metadata pass in their readers. Compile with `--threads:on` to use
@@ -92,7 +94,8 @@ proc summarySheetCount(path: string, options: XlReaderOptions): int =
 when compileOption("threads"):
   type
     ParallelJob = object
-      path: string
+      pathZ: cstring
+      tempDirZ: cstring
       options: XlReaderOptions
       workerIndex: int
       first: int
@@ -101,6 +104,14 @@ when compileOption("threads"):
       onRow: XlParallelRowProc
       context: pointer
       errors: ptr UncheckedArray[ptr char]
+
+  proc copySharedString(value: string): cstring =
+    ## Copy a caller-owned string into shared raw memory for workers.
+    let buffer = cast[ptr UncheckedArray[char]](allocShared(value.len + 1))
+    if value.len > 0:
+      copyMem(buffer, addr value[0], value.len)
+    buffer[value.len] = '\0'
+    result = cast[cstring](buffer)
 
   proc storeFailure(slot: ptr ptr char, message: string) =
     ## Copy a worker message into shared, caller-owned memory. GC references
@@ -113,11 +124,20 @@ when compileOption("threads"):
     slot[] = cast[ptr char](buffer)
 
   proc parallelWorker(jobPtr: ptr ParallelJob) {.thread.} =
-    let job = jobPtr[]
+    # Keep the job as a pointer: copying it would increment and later release
+    # GC references that belong to the caller's thread.
+    let job = jobPtr
     var failure = ""
     var sheetIndex = job.first
     try:
-      let reader = openReader(job.path, job.options)
+      if job.pathZ == nil:
+        raise newException(XlParallelError, "missing worksheet path")
+      let
+        path = $job.pathZ
+      var options = job.options
+      if job.tempDirZ != nil:
+        options.tempDir = $job.tempDirZ
+      let reader = openReader(path, options)
       defer: reader.close()
       while sheetIndex < job.sheetCount:
         let sheet = reader.sheet(sheetIndex)
@@ -127,6 +147,9 @@ when compileOption("threads"):
     except CatchableError as exc:
       failure = "sheet " & $sheetIndex & ": " & exc.msg
     storeFailure(addr job.errors[job.workerIndex], failure)
+    # Release the per-thread ORC root array before the worker exits.
+    when defined(gcOrc):
+      GC_fullCollect()
 
 proc readSheetsParallel*(path: string, onRow: XlParallelRowProc,
                          context: pointer = nil,
@@ -146,15 +169,24 @@ proc readSheetsParallel*(path: string, onRow: XlParallelRowProc,
     return
 
   when compileOption("threads"):
-    let errorSlots = cast[ptr UncheckedArray[ptr char]](
-      allocShared0(workers * sizeof(ptr char)))
+    let
+      errorSlots = cast[ptr UncheckedArray[ptr char]](
+        allocShared0(workers * sizeof(ptr char)))
+      pathZ = copySharedString(path)
+    var
+      tempDirZ: cstring = nil
+      workerOptions = rowOptions
+    if rowOptions.tempDir.len > 0:
+      tempDirZ = copySharedString(rowOptions.tempDir)
+      workerOptions.tempDir = ""
     var threads = newSeq[Thread[ptr ParallelJob]](workers)
     var jobs = newSeq[ptr ParallelJob](workers)
     for workerIndex in 0 ..< workers:
       let jobPtr = cast[ptr ParallelJob](alloc0(sizeof(ParallelJob)))
       jobPtr[] = ParallelJob(
-        path: path,
-        options: rowOptions,
+        pathZ: pathZ,
+        tempDirZ: tempDirZ,
+        options: workerOptions,
         workerIndex: workerIndex,
         first: workerIndex,
         step: workers,
@@ -177,6 +209,9 @@ proc readSheetsParallel*(path: string, onRow: XlParallelRowProc,
         failures.add $cast[cstring](slot)
         deallocShared(slot)
     deallocShared(errorSlots)
+    deallocShared(cast[pointer](pathZ))
+    if tempDirZ != nil:
+      deallocShared(cast[pointer](tempDirZ))
     if failures.len > 0:
       raise newException(XlParallelError,
         "parallel sheet read failed: " & failures.join("; "))
