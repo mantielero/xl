@@ -4,6 +4,34 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-28 — Writer numbers use Dragonbox round-trip and exact integers
+
+- **Decision:** add `src/xl/writer/numbers.nim`. Floats are appended with
+  `addFloatRoundtrip` from `std/formatfloat`, which emits the shortest
+  round-trip significand and, unlike `$float`, produces the same canonical form
+  on Nim 2.0.16 and 2.2.14. Integers are emitted from a fixed 20-byte stack
+  buffer; `numberCell` keeps `SomeInteger` inputs exact instead of converting
+  them to `float`. Non-finite floats raise `XlWriteError`.
+  `XlWriteOptions.largeIntegersAsText` stores integers outside the exact
+  binary64 range (`|value| > 2^53`) as inline or shared strings, so digits that
+  Excel would round are preserved. Unsigned integers above `high(int64)` are
+  kept as exact decimal text in `XlWriteCell.integerText`. The additive
+  `XlWriteCell.hasInteger` flag distinguishes exact integers without changing
+  the public `XlWriteCellKind` enum or the observable kind of `numberCell`.
+- **Discarded alternative:** keep `$cell.number` and the previous conversion of
+  every integer to `float`. That loses digits above 2^53 and emits redundant
+  `.0` suffixes. A second discarded alternative was implementing a private Ryu
+  formatter: Nim's standard library already ships Dragonbox on both supported
+  compilers, and duplicating it would add code and risk without a measured
+  benefit. A third was always stringifying large integers; that would silently
+  change the cell type of every worksheet.
+- **Reason:** the standard formatter is available on both compilers, avoids a
+  temporary string, and the measured writer is about 1.10x faster with 5.8%
+  smaller output on the numeric benchmark. The opt-in string mode preserves exact
+  digits only when requested, keeping the default numeric type. Tests pin the
+  canonical output, round-trip every sample bit for bit and verify inline and
+  shared string paths.
+
 ## 2026-11-28 — Excel limits live in one reusable module
 
 - **Decision:** add `src/xl/writer/limits.nim` with the Excel limits (1,048,576

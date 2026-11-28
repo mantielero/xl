@@ -72,7 +72,7 @@ proc testParts(mode: XlWriteStringMode) =
   requireContains(sheet, "<row r=\"1\">")
   requireContains(sheet, "<row r=\"2\">")
   requireContains(sheet, "<row r=\"5\">")
-  requireContains(sheet, "<f>2+4</f><v>6.0</v>")
+  requireContains(sheet, "<f>2+4</f><v>6</v>")
   requireContains(sheet, "t=\"e\"")
   requireContains(sheet, "#DIV/0!")
   discard sameXml(parseXmlString(sheet), parseXmlString(sheet))

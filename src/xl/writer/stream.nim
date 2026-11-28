@@ -14,7 +14,9 @@
 ## modes keep memory bounded by one row plus a small output buffer.
 ## `writeSheetElement` places worksheet-level elements in ECMA-376 sequence
 ## order: elements before `sheetData` must be supplied before the first row,
-## and elements after it are buffered and flushed on close.
+## and elements after it are buffered and flushed on close. Numeric cells use
+## shortest round-trip float formatting and an exact integer path; integers
+## above 2^53 can be stored as strings when the option is enabled.
 ##
 ## The writer creates a new workbook. Modifying an existing workbook stays in
 ## the legacy save path, which preserves parts that are not understood.
@@ -23,7 +25,9 @@ import std/[os, strutils, syncio, times]
 import ../zipwriter
 import ./styles
 import ./limits
+import ./numbers
 export limits
+export numbers
 
 runnableExamples:
   import std/os
@@ -129,6 +133,9 @@ type
       ## Storage strategy for text cells.
     chunkSize*: int = 64 * 1024
       ## Size of the buffer flushed into the ZIP entry after each group of rows.
+    largeIntegersAsText*: bool = false
+      ## Store integers whose magnitude exceeds 2^53 as strings, preserving
+      ## digits that binary64 cannot represent.
 
   XlWriteCellKind* = enum
     ## Value type of a cell passed to the streaming writer.
@@ -143,7 +150,13 @@ type
     text*: string = ""
       ## Value for text and error cells, or the cached result of a text formula.
     number*: float = 0
-      ## Value for number cells.
+      ## Value for float cells.
+    hasInteger*: bool = false
+      ## Whether this numeric cell carries an exact integer value.
+    integer*: int64 = 0
+      ## Exact value for integer cells created by `numberCell`.
+    integerText*: string = ""
+      ## Exact decimal value for unsigned integers above `high(int64)`.
     boolean*: bool = false
       ## Value for boolean cells.
     style*: int = 0
@@ -187,7 +200,7 @@ const
     ## Upper bound of the elements buffered around `sheetData`.
 
 proc defaultWriteOptions*(): XlWriteOptions {.inline.} =
-  ## Inline strings and a 64 KiB chunk buffer.
+  ## Inline strings, a 64 KiB chunk buffer and numeric large integers.
   XlWriteOptions()
 
 proc failWrite(message: string) {.noreturn.} =
@@ -195,8 +208,20 @@ proc failWrite(message: string) {.noreturn.} =
 
 proc numberCell*(value: SomeNumber, style = 0, formula = ""): XlWriteCell =
   ## Construct a numeric cell; integers and floats are both accepted.
-  result = XlWriteCell(kind: wckNumber, number: value.float, style: style,
-                       formula: formula)
+  ##
+  ## Integer inputs keep their exact decimal value instead of being converted
+  ## to binary64. Unsigned values above `high(int64)` are kept as decimal text.
+  when value is SomeInteger:
+    when value is SomeUnsignedInt:
+      let unsigned = uint64(value)
+      if unsigned > uint64(high(int64)):
+        return XlWriteCell(kind: wckNumber, hasInteger: true,
+                           integerText: $value, style: style, formula: formula)
+    result = XlWriteCell(kind: wckNumber, hasInteger: true,
+                         integer: int64(value), style: style, formula: formula)
+  else:
+    result = XlWriteCell(kind: wckNumber, number: value.float, style: style,
+                         formula: formula)
 
 proc textCell*(value: string, style = 0, formula = ""): XlWriteCell =
   ## Construct a text cell, stored according to the writer's string mode.
@@ -398,6 +423,23 @@ proc appendSharedString(writer: XlStreamingWriter, value: string): int =
   result = writer.stringCount
   inc writer.stringCount
 
+proc isLargeInteger(cell: XlWriteCell): bool {.inline.} =
+  if not cell.hasInteger:
+    return false
+  if cell.integerText.len > 0:
+    exceedsExactInteger(cell.integerText)
+  else:
+    exceedsExactInteger(cell.integer)
+
+proc integerDigits(cell: XlWriteCell): string {.inline.} =
+  if cell.integerText.len > 0:
+    cell.integerText
+  else:
+    formatInteger(cell.integer)
+
+proc cellLocation(writer: XlStreamingWriter, column: int): string =
+  "cell " & columnName(column) & $writer.activeRow
+
 proc writeCell*(writer: XlStreamingWriter, column: int, cell: XlWriteCell) =
   ## Write `cell` at `column` in the currently open row.
   ##
@@ -411,11 +453,15 @@ proc writeCell*(writer: XlStreamingWriter, column: int, cell: XlWriteCell) =
   if cell.style < 0:
     failWrite("style id cannot be negative")
   if cell.kind in {wckText, wckError}:
-    validateCellText(cell.text,
-      "cell " & columnName(column) & $writer.activeRow)
+    validateCellText(cell.text, cellLocation(writer, column))
+  let storeAsText = isLargeInteger(cell) and writer.options.largeIntegersAsText
+  var digits = ""
+  if storeAsText:
+    digits = cell.integerDigits()
+    validateCellText(digits, cellLocation(writer, column))
 
   let hasFormula = cell.formula.len > 0
-  var xml = newStringOfCap(cell.text.len + 128)
+  var xml = newStringOfCap(max(cell.text.len, digits.len) + 128)
   xml.add("<c r=\"")
   xml.add(columnName(column))
   xml.add($writer.activeRow)
@@ -426,7 +472,13 @@ proc writeCell*(writer: XlStreamingWriter, column: int, cell: XlWriteCell) =
     xml.add('"')
   case cell.kind
   of wckNumber:
-    discard
+    if storeAsText:
+      if hasFormula:
+        xml.add(" t=\"str\"")
+      elif writer.options.stringMode == wsmInline:
+        xml.add(" t=\"inlineStr\"")
+      else:
+        xml.add(" t=\"s\"")
   of wckBoolean:
     xml.add(" t=\"b\"")
   of wckError:
@@ -445,9 +497,30 @@ proc writeCell*(writer: XlStreamingWriter, column: int, cell: XlWriteCell) =
     xml.add("</f>")
   case cell.kind
   of wckNumber:
-    xml.add("<v>")
-    xml.add($cell.number)
-    xml.add("</v>")
+    if storeAsText:
+      if hasFormula:
+        xml.add("<v>")
+        addEscapedText(xml, digits)
+        xml.add("</v>")
+      elif writer.options.stringMode == wsmInline:
+        xml.add("<is><t>")
+        addEscapedText(xml, digits)
+        xml.add("</t></is>")
+      else:
+        xml.add("<v>")
+        xml.add($writer.appendSharedString(digits))
+        xml.add("</v>")
+    elif cell.hasInteger:
+      xml.add("<v>")
+      if cell.integerText.len > 0:
+        xml.add(cell.integerText)
+      else:
+        appendInteger(xml, cell.integer)
+      xml.add("</v>")
+    else:
+      xml.add("<v>")
+      appendNumber(xml, cell.number)
+      xml.add("</v>")
   of wckBoolean:
     xml.add("<v>")
     xml.add(if cell.boolean: '1' else: '0')

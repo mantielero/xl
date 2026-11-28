@@ -109,7 +109,7 @@ proc testParity() =
       <sheetData>
         <row r="1">
           <c r="A1" t="inlineStr"><is><t>hello</t></is></c>
-          <c r="B1"><v>42.0</v></c>
+          <c r="B1"><v>42</v></c>
         </row>
       </sheetData>
       <mergeCells count="1"><mergeCell ref="A1:B1"/></mergeCells>
@@ -163,7 +163,7 @@ proc testStreamReader() =
   var seen = false
   for row in reader.sheet(0).rows:
     doAssert row.number == 1
-    seen = row.cell(0).value == "hello" and row.cell(1).value == "42.0"
+    seen = row.cell(0).value == "hello" and row.cell(1).value == "42"
   reader.close()
   doAssert seen
   removeFile(path)

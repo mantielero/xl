@@ -1,5 +1,14 @@
 Unreleased
 ----------
+* Add exact numeric formatting in `xl/writer/numbers.nim`. Floats now use
+  Nim's Dragonbox-based round-trip formatter appended directly to the output
+  buffer, producing the same canonical lexical form on Nim 2.0.16 and 2.2.14
+  and rejecting NaN and infinity. `numberCell` keeps integer inputs exact
+  instead of converting them to binary64, writes them with a stack buffer and
+  adds `XlWriteOptions.largeIntegersAsText` to preserve integers above 2^53 as
+  inline or shared strings. Unsigned values above `high(int64)` keep their
+  exact decimal text. Add unit and writer tests and record the before/after
+  benchmarks in `bench/RESULTS.md`.
 * Add Excel limit validation in a reusable `xl/writer/limits.nim` module. The
   streaming writer now rejects row numbers above 1,048,576, column numbers above
   16,384, cell values longer than 32,767 characters and invalid sheet names

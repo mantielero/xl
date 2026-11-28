@@ -211,3 +211,51 @@ recompressing every part. The price is output size: the streamed worksheet is
 a stored ZIP entry because `zippy` has no incremental deflate API. Both string
 modes were converted to CSV by LibreOffice 7.x headless without repair
 warnings and with the expected cell values. LibreOffice version: 26.2.7.3.
+
+## Number formatting (Phase 3, task 3.5)
+
+Measured with Nim 2.2.14, `-d:release --mm:orc`, on the same Linux machine as
+the tables above. Each whole-writer result is the best wall-clock sample from
+three fresh processes; RSS is the child's `ru_maxrss`. The "before" binary was
+compiled from `main` at commit `453e525`, before the numeric changes.
+
+Rebuild and run with:
+
+```text
+nim c -d:release --mm:orc -o:/tmp/opencode/bench_write_stream_before bench/nim/bench_write_stream.nim
+nim c -d:release --mm:orc -o:/tmp/opencode/bench_write_stream_after bench/nim/bench_write_stream.nim
+/tmp/opencode/bench_write_stream_before numbers FILE.xlsx 100000
+/tmp/opencode/bench_write_stream_after numbers FILE.xlsx 100000
+nim c -d:release --mm:orc -o:/tmp/opencode/bench_number_format bench/nim/bench_number_format.nim
+/tmp/opencode/bench_number_format 1000000
+```
+
+| Rows | Dataset | Format | Best time (s) | Peak RSS (MiB) | Output (MiB) |
+| ---: | --- | --- | ---: | ---: | ---: |
+| 100k | numbers | before | 0.136 | 11.8 | 33.3 |
+| 100k | numbers | after | 0.124 | 11.9 | 31.3 |
+| 1m | numbers | before | 1.367 | 11.7 | 352.5 |
+| 1m | numbers | after | 1.239 | 11.9 | 333.5 |
+| 100k | dates | before | 0.137 | 11.9 | 32.8 |
+| 100k | dates | after | 0.135 | 12.1 | 32.8 |
+
+The integer benchmark cells are about 10% faster at both row counts; the output
+is 5.8% smaller because integers no longer carry a `.0` suffix. The dates
+dataset exercises floats only and changed by about 1%, within measurement
+noise; the isolated formatter benchmark below shows the float-level improvement
+more clearly. Peak RSS remains bounded at roughly 12 MiB in every run.
+
+`bench/nim/bench_number_format.nim` isolates the conversion cost with
+1,000,000 generated values and three loops; both formatters append into a
+reused buffer and the checksum prevents dead-code elimination.
+
+| Kind | Previous path (s) | New path (s) | Speedup | Checksums |
+| --- | ---: | ---: | ---: | --- |
+| float | `$value` 0.03933 | `appendNumber` 0.03409 | 1.15x | 64328592 both |
+| integer | `$float64(value)` 0.02866 | `appendInteger` 0.02824 | 1.01x | 63888882 vs 61888882 |
+
+The float checksums match because both paths emit the same canonical digits.
+The integer checksums differ intentionally: the old path formatted integers as
+floats with a `.0` suffix, while the new path writes the exact integer lexical
+form. The canonical float output was verified to be identical on Nim 2.0.16
+and 2.2.14.
