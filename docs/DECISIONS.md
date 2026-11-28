@@ -192,6 +192,8 @@ the code.
 
 ## 2026-11-27 — Install Nim in CI with the official choosenim script
 
+> Superseded by the 2026-11-28 decision below.
+
 - **Decision:** `.github/workflows/test.yml` installs pinned Nim versions with
   `https://nim-lang.org/choosenim/init.sh` and adds `~/.nimble/bin` to
   `GITHUB_PATH`.
@@ -273,3 +275,17 @@ the code.
   result, and their timestamps or random data make binary files unstable. A
   round-trip test with explicit value assertions pins observable behaviour
   while remaining deterministic and portable across the CI matrix.
+
+## 2026-11-28 — Install Nim in CI with setup-nim-action
+
+- **Decision:** `.github/workflows/test.yml` uses
+  `jiro4989/setup-nim-action@v2` with `nim-version` and `repo-token` in both the
+  OS matrix and the sanitizer job. The `test` workflow status badge with
+  `branch=main` is displayed in `readme.md`.
+- **Discarded alternative:** keep installing Nim with the official
+  `choosenim/init.sh` script.
+- **Reason:** on `windows-latest`, choosenim 0.8.16 fails before compilation with
+  `could not find symbol: SSL_library_init`. The setup action installs the same
+  pinned Nim versions without that failure; all six matrix jobs and the
+  sanitizer job pass. The badge makes the current CI state visible in the
+  repository front page.

@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Install Nim in CI with `jiro4989/setup-nim-action@v2`, fixing the Windows
+  `SSL_library_init` failure in choosenim, and show the `test` workflow badge in
+  `readme.md`.
 * Add dirty tracking to the OPC layer with `markDirty`/`save`; unchanged ZIP
   entries are copied as compressed bytes without recompression, with unit tests
   in `tests/unit/tdirty.nim`.
