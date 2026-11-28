@@ -259,3 +259,60 @@ The integer checksums differ intentionally: the old path formatted integers as
 floats with a `.0` suffix, while the new path writes the exact integer lexical
 form. The canonical float output was verified to be identical on Nim 2.0.16
 and 2.2.14.
+
+## Parallel block compression (Phase 3, task 3.7)
+
+Measured with Nim 2.2.14, `-d:release --mm:orc --threads:on`, on the same
+Linux machine. Every value is the best of three fresh processes; RSS is the
+child's `ru_maxrss`. The isolated benchmark does not write a ZIP entry and is
+an optimistic upper bound; the writer rows include block verification, CRC and
+file output.
+
+```text
+nim c -d:release --mm:orc --threads:on \
+  -o:/tmp/opencode/bench_compress_blocks bench/nim/bench_compress_blocks.nim
+/tmp/opencode/bench_compress_blocks prepare numbers FILE.xml 100000
+/tmp/opencode/bench_compress_blocks whole FILE.xml
+/tmp/opencode/bench_compress_blocks blocks FILE.xml 4 8
+
+nim c -d:release --mm:orc --threads:on \
+  -o:/tmp/opencode/bench_write_stream bench/nim/bench_write_stream.nim
+/tmp/opencode/bench_write_stream numbers FILE.xlsx 100000 inline stored
+/tmp/opencode/bench_write_stream numbers FILE.xlsx 100000 inline deflated 1 8
+```
+
+Isolated compression, 4 MiB blocks:
+
+| Rows | Mode | Best time (s) | Peak RSS (MiB) | Compressed bytes |
+| ---: | --- | ---: | ---: | ---: |
+| 100k | whole buffer | 0.416 | 104.1 | 2,964,696 |
+| 100k | serial blocks, 1 worker | 0.417 | 122.0 | 2,964,700 |
+| 100k | parallel blocks, 4 workers | 0.111 | 141.1 | 2,964,700 |
+| 100k | parallel blocks, 8 workers | 0.059 | 150.4 | 2,964,700 |
+| 1m | whole buffer | 2.896 | 1334.1 | 30,701,327 |
+| 1m | serial blocks, 1 worker | 2.876 | 1047.0 | 30,701,362 |
+| 1m | parallel blocks, 8 workers | 0.465 | 1091.1 | 30,701,362 |
+
+Integrated writer, 1 MiB blocks and default eight workers:
+
+| Rows | Worksheet entry | Best time (s) | Peak RSS (MiB) | Output (MiB) |
+| ---: | --- | ---: | ---: | ---: |
+| 100k | stored | 0.124 | 12.3 | 31.3 |
+| 100k | deflated, parallel | 0.259 | 43.3 | 2.8 |
+| 1m | stored | 1.225 | 12.2 | 333.5 |
+| 1m | deflated, parallel | 2.557 | 47.7 | 29.3 |
+
+Worker scaling for 100k rows, 1 MiB blocks:
+
+| Workers | Best time (s) | Peak RSS (MiB) |
+| ---: | ---: | ---: |
+| 1 | 0.646 | 12.3 |
+| 4 | 0.319 | 22.9 |
+| 8 | 0.259 | 43.3 |
+
+Compression makes the file 11.1x smaller at both row counts and is about 2.1x
+slower than stored output; eight workers are 2.5x faster than one. Peak RSS is
+flat between 100k and 1M rows in both modes, so memory remains bounded by the
+worker pool and block size. During tuning, 4 MiB blocks reached ~231 MiB RSS at
+100k rows versus ~44 MiB with 1 MiB blocks while improving size by only 0.3%,
+which is why the default block size is 1 MiB.

@@ -70,6 +70,9 @@ nim c -d:release --mm:orc --path:"$ROOT" \
   --out:"$ROOT/bench/build/write_xl" "$ROOT/bench/nim/bench_write_xl.nim" >/dev/null
 nim c -d:release --mm:orc --path:"$ROOT" \
   --out:"$ROOT/bench/build/write_stream_xl" "$ROOT/bench/nim/bench_write_stream.nim" >/dev/null
+nim c -d:release --mm:orc --threads:on --path:"$ROOT" \
+  --out:"$ROOT/bench/build/compress_blocks_xl" \
+  "$ROOT/bench/nim/bench_compress_blocks.nim" >/dev/null
 
 gcc -O2 -I"$SRC/libxlsxwriter-1.2.5/include" \
   "$ROOT/bench/c/write_libxlsxwriter.c" \
