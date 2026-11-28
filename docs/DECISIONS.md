@@ -659,6 +659,38 @@ the code.
   the Apache-2.0 `fast_float` algorithm and table; attribution and the license
   text are in `NOTICE` and `licenses/fast_float-LICENSE-APACHE`.
 
+## 2026-11-28 — Parallel block DEFLATE for streamed entries
+
+- **Decision:** `xl/zipdeflate.nim` compresses independent 1 MiB blocks with
+  `zippy.compress(..., dfDeflate)`, clears `BFINAL` in non-final blocks and
+  appends an empty stored block to realign the bit stream. The marker is chosen
+  by inflating the candidate with the small-buffer streaming decoder in
+  `xl/zipio.nim`, which also verifies length and CRC32. `XlZipDeflateEntry`
+  compresses up to eight blocks in parallel and writes them in input order.
+  `XlWriteOptions.compression` enables this by default; `compression: false`
+  restores stored entries. The default block size is 1 MiB and the default
+  worker count is `min(countProcessors(), 8)`.
+- **Discarded alternative:** keep the stored streamed entry. It is fastest but
+  produced a 31.3 MiB file for 100k numeric rows and 333.5 MiB for 1M rows.
+  A second rejected alternative was buffering the whole worksheet and calling
+  `zippy.compress` once: the isolated benchmark needed 1.3 GiB RSS for 1M rows
+  and 2.9–4.3 s, versus 0.465–0.490 s for eight parallel blocks. A C `zlib`
+  incremental binding would avoid joining blocks but adds a mandatory native
+  dependency, which the core design forbids. Forking zippy's private encoder to
+  expose its bit position would remove the verification pass but would copy
+  ~470 lines of another project into the core for a small gain.
+- **Reason:** the isolated upper-bound benchmark in
+  `bench/nim/bench_compress_blocks.nim` measured 100k rows at 0.414–0.424 s for
+  a whole buffer, 0.417–0.426 s for serial blocks, 0.111–0.114 s for four
+  workers and 0.059–0.063 s for eight; at 1M rows whole-buffer and serial
+  compression took 2.9–4.3 s versus 0.465–0.490 s with eight workers. The
+  integrated writer confirms the benefit after marker verification: 100k rows
+  took 0.646 s with one worker and 0.259 s with eight (2.5x), with output
+  reduced 11.1x versus stored. With 1 MiB blocks peak RSS is ~44 MiB at 100k
+  and ~48 MiB at 1M; 4 MiB blocks reached ~231 MiB at 100k for a 0.3% size
+  improvement, so 1 MiB is the default. Memory is bounded by workers × block
+  size, not by row count.
+
 
 ## 2026-11-28 — Writer XML parity by projection
 

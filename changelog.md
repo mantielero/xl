@@ -1,5 +1,16 @@
 Unreleased
 ----------
+* Add optional parallel block compression for streamed ZIP entries in
+  `xl/zipdeflate.nim` and `xl/zipwriter.nim`. `beginDeflatedEntry` compresses
+  independent 1 MiB blocks with up to eight workers and joins them into a valid
+  DEFLATE stream; `XlZipWriter` keeps the same bounded-memory API for stored
+  entries. The streaming writer enables compression by default and exposes
+  `compression`, `compressionLevel`, `compressionBlockSize` and
+  `compressionThreads` in `XlWriteOptions`. Add `zipCrc32Ptr` and
+  `validateDeflateStream` helpers in `xl/zipio.nim`, fix inflation of a final
+  empty stored block, and add unit tests in `tests/unit/tzipdeflate.nim` plus
+  compression-mode coverage in `tests/unit/tstreamingwriter.nim`. Benchmarks and
+  the decision are recorded in `bench/RESULTS.md` and `docs/DECISIONS.md`.
 * Add XML parity tests for the streaming writer against Excel-authored
   fixtures. `tests/integration/tparity.nim` covers boolean, error, formula,
   numeric and shared-string cells, styles, `tableParts`, `dataValidations`,
