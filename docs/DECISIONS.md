@@ -811,3 +811,21 @@ the code.
   cost of 190 bytes of constants. The writer stays constant-memory: column
   widths are emitted before `sheetData` and row heights are written with each
   row, so no extra pass over the file is needed.
+
+## 2026-11-28 — Phase 4.3 command-line utilities
+
+- **Decision:** `tools/xl_cli.nim` implements `info`, `dump`, `to-csv`, `diff`
+  and `validate` on top of the existing streaming reader and writer. Every
+  command is a pure function returning text (and, where applicable, an exit
+  code); `runCli` only dispatches and writes to stdout/stderr. Exit codes are
+  0 for success, 1 when `diff` finds differences and 2 for usage/read errors.
+  `--sheet` accepts a worksheet name or a one-based index. CSV fields are
+  quoted only when they contain a comma, quote or line break. `diff` keys are
+  `<zero-based sheet index>!<A1>` and compares cell kind, value and formula.
+- **Discarded alternative:** spawn external processes in the tests and parse
+  their stdout. That would make the suite platform-dependent and harder to
+  debug, especially on Windows. Another option was to add a CLI argument
+  parsing dependency; the five commands need only a hand-written scanner.
+- **Reason:** pure functions keep the tests fast and deterministic while the
+  executable remains a thin adapter. No new dependency is introduced, and the
+  CLI exercises the same public reader API that library users call.

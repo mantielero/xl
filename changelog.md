@@ -1,5 +1,12 @@
 Unreleased
 ----------
+* Add Phase 4.3 command-line utilities in `tools/xl_cli.nim`: `info`, `dump`,
+  `to-csv`, `diff` and `validate`. Commands are exposed as pure functions
+  (`infoText`, `dumpText`, `csvText`, `diffText`, `validateText`, `runCli`) so
+  they can be tested without subprocesses. `--sheet` accepts a name or a
+  one-based index; CSV fields are quoted when needed; `diff` keys are
+  `<sheetIndex>!<A1>` and returns exit code 1 when workbooks differ. Add
+  `tests/integration/tcli.nim`.
 * Add Phase 4.2 font-free autofit in `xl/util/autofit.nim`. Embedded glyph
   advances for Calibri 11 and Arial 11 drive the ECMA-376 column-width formula;
   CJK code points use double width and explicit line breaks set row heights.
