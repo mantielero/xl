@@ -129,6 +129,23 @@ proc testWorkerError(root: string) =
     doAssert raised, "worker failures must reach the caller on iteration " &
       $iteration
 
+proc testLongWorkerError(root: string) =
+  # Error messages longer than the fixed shared slot must be truncated without
+  # crossing the join boundary with worker-owned allocations.
+  proc fail(sheetIndex: int, row: XlStreamRow,
+            context: pointer) {.gcsafe, nimcall.} =
+    if sheetIndex == 1:
+      raise newException(ValueError, "callback failed: " & "x".repeat(4096))
+
+  var raised = false
+  try:
+    readSheetsParallel(root / Fixture, fail, nil, defaultReaderOptions(), 3)
+  except XlParallelError as exc:
+    raised = true
+    doAssert "callback failed:" in exc.msg
+    doAssert exc.msg.len > 1000, "long worker errors must be preserved"
+  doAssert raised, "long worker failures must reach the caller"
+
 when isMainModule:
   let root = repoRoot()
   testRowsMatch(root, 1)
@@ -137,4 +154,5 @@ when isMainModule:
   testRowsWithMmapTempDir(root)
   testSummary(root)
   testWorkerError(root)
+  testLongWorkerError(root)
   echo "tests/integration/tparallel.nim: OK"
