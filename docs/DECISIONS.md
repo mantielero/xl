@@ -732,3 +732,39 @@ the code.
   needed. This task found a genuine content-type mismatch for
   `docProps/app.xml`; the writer now uses the ECMA-376 value shared by Excel and
   the legacy writer.
+
+## 2026-11-28 — Phase 4.1 type mapping API
+
+- **Decision:** `toSheet[T](items: seq[T], includeHeader = true)` builds an
+  `XlSheetData` value: a header row plus typed `XlSheetCell` values.
+  `writeSheet(writer, data)` registers any pending style and streams it through
+  the existing constant-memory writer. `fromSheet[T](sheet: XlStreamSheet,
+  hasHeader = true)` consumes the first row as a header and returns `seq[T]`.
+  Headers default to field names, match case-insensitively and can be renamed
+  with `{.xlColumn: "Name".}`; with `hasHeader = false` declaration order is
+  used. Only direct object/tuple fields are mapped. `Option[T]` maps to an
+  explicit empty cell and back to `none`/`some`. `DateTime` and `Time` are
+  converted to UTC Excel serial numbers with a `yyyy-mm-dd hh:mm:ss` format;
+  reading also accepts ISO `t="d"` text and plain serial text. Dates before
+  1900-01-01 and serials outside the Excel range fail with `XlTypeMapError`.
+- **Discarded alternative:** have `toSheet` return `seq[seq[XlWriteCell]]`
+  directly and rely on style id `14`. The registry assigns ids dynamically, so
+  a fixed built-in id would either be absent from `styles.xml` or collide with
+  a registered custom format. Another rejected option was storing dates as ISO
+  strings: Excel would not sort or filter them as dates, and the writer has no
+  `t="d"` cell kind.
+- **Reason:** the type mapping layer sits above both the reader and the writer,
+  so it cannot know a writer's registry while `toSheet` runs. `XlSheetCell`
+  carries the computed `XlWriteCell` and an optional `XlStyle`; `writeSheet`
+  resolves the style through `registerFormat` just before writing each row.
+  This keeps `toSheet` pure, lets the writer deduplicate styles and avoids
+  changing the existing `writeRow` API. `none` needs a real empty cell, so
+  `XlWriteCellKind` gains an additive `wckEmpty` value and `emptyCell()` emits
+  `<c r="..."/>`.
+- **Nim limitation:** Nim 2.0.16 and 2.2.14 reject user pragmas with arguments
+  (`invalid pragma: xlColumn: "Full Name"`; `user pragma cannot have
+  arguments`). The `xlType:` macro therefore rewrites
+  `{.xlColumn: "Name".}` to the supported no-argument marker and emits an
+  `xlColumnName` overload before semantic analysis. The requested pragma syntax
+  is preserved inside `xlType:` blocks, and plain types without the pragma need
+  no wrapper.
