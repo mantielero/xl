@@ -1,5 +1,11 @@
 Unreleased
 ----------
+* Add Phase 4.2 font-free autofit in `xl/util/autofit.nim`. Embedded glyph
+  advances for Calibri 11 and Arial 11 drive the ECMA-376 column-width formula;
+  CJK code points use double width and explicit line breaks set row heights.
+  `setColumnWidths` and an optional `height` argument on `writeRow` expose the
+  primitives, and `writeSheet` applies both when passed
+  `XlAutoFitOptions(enabled: true)`. Add `tests/unit/tautofit.nim`.
 * Fix the intermittent SIGSEGV in the parallel reader on Windows with Nim
   2.0.16. Worker errors are now copied into fixed-size slots allocated by the
   caller instead of being allocated in the worker and freed after

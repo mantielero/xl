@@ -790,3 +790,24 @@ the code.
   caller therefore corrupted the caller's free list (`addToSharedFreeList`
   SIGSEGV) and made the Windows CI job fail intermittently. Caller-owned slots
   remove the cross-thread free entirely and add only 1 KiB per worker.
+
+## 2026-11-28 — Phase 4.2 font-free autofit
+
+- **Decision:** `xl/util/autofit.nim` embeds one-byte glyph advances for
+  printable ASCII in Calibri 11 and Arial 11. Other code points use the font's
+  default advance and CJK ranges use twice that advance. Column widths follow
+  the ECMA-376 formula `Truncate((pixels + padding) / maxDigitWidth * 256) /
+  256`, clamped to Excel's `8.43 .. 255` character range. Row heights are the
+  maximum number of explicit line breaks multiplied by 15 points, capped at
+  409.5. `writeSheet` applies both sizes when passed
+  `XlAutoFitOptions(enabled: true)`; direct writer users can call
+  `setColumnWidths` and pass a `height` to `writeRow`.
+- **Discarded alternative:** read installed font metrics through a system API
+  or add a font dependency. That would make generated files platform-dependent
+  and violate the "no mandatory C bindings, no new dependency" rules. Another
+  option was to count characters only, but proportional fonts make that wrong
+  for strings such as `iiii` versus `WWWW`.
+- **Reason:** the embedded tables make autofit deterministic and portable at a
+  cost of 190 bytes of constants. The writer stays constant-memory: column
+  widths are emitted before `sheetData` and row heights are written with each
+  row, so no extra pass over the file is needed.
