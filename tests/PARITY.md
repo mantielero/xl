@@ -1,0 +1,74 @@
+# Writer XML parity (Phase 3, task 3.6)
+
+`tests/integration/tparity.nim` compares parts written by the constant-memory
+writer with the corresponding parts of real `.xlsx` fixtures whose
+`docProps/app.xml` declares `Microsoft Excel` or `Microsoft Macintosh Excel`.
+The comparison uses the Phase 0 harness in `tools/xmlcmp.nim`, which ignores
+attribute order, namespace declarations, prefixes, comments and formatting
+whitespace. All fixtures are already tracked in `fixtures/manifest.tsv` and
+licensed in `fixtures/LICENSES.md`; no new binary is added by this task.
+
+## Projection rules
+
+Excel writes optional parts that the writer does not create yet (themes, calc
+chains, custom sheet views, page margins, revision metadata). Comparing whole
+documents would therefore fail for reasons unrelated to the writer. Each test
+projects both documents onto the elements and attributes the writer owns:
+
+- **Worksheet**: only the selected root children (`dimension`, `sheetData` and,
+  where relevant, `tableParts`, `mergeCells`, `dataValidations` or
+  `conditionalFormatting`) are kept.
+- **Rows**: only `r` is kept. Excel's `spans`, `hidden`, heights, outline levels
+  and revision attributes are outside the current writer surface.
+- **Cells**: `r`, `t` and, in the style test, `s` are kept. A `t="s"` cell is
+  resolved through the corresponding `sharedStrings.xml`, so different string
+  insertion orders do not matter. Empty cells that the reader skips are dropped
+  from the expected side as well.
+- **Numbers**: `<v>` text and numeric `val` attributes are canonicalised with
+  `formatNumber(parseFloat(...))`, the same round-trip formatter used by the
+  writer. This removes differences such as `78.459999999999994` vs `78.46`
+  without weakening the comparison of the numeric value.
+- **Formulas**: formula text is compared; `t` and `ref` attributes of `<f>` are
+  intentionally projected out (array/shared formula metadata belongs to
+  Phase 7.3).
+- **Styles**: the selected `<font>` children are filtered to the attributes the
+  writer supports, sorted by local name, and the selected `<xf>` is compared
+  without `fontId` because Excel keeps two unused fonts before the red one.
+- **Package**: content types are projected to the parts the writer emits;
+  relationship `Id` values are ignored; only `sheets` is kept from
+  `workbook.xml`; core properties are compared structurally because the author
+  string is intentionally `xl` in generated files.
+
+## Coverage matrix
+
+| Feature | Excel fixture | Compared part(s) | Projection |
+| --- | --- | --- | --- |
+| Boolean cells | `libxlsxwriter/types02.xlsx` | `sheet1.xml` | dimension, rows, `t="b"`, `<v>` |
+| Error cells and cached formulas | `calamine/errors.xlsx` | `sheet1.xml` | dimension, cells, `<f>` text, `<v>` |
+| Numeric formula cells | `rust_xlsxwriter/array_formula01.xlsx` | `sheet1.xml` | dimension, cells, `<f>` text |
+| Shared strings | `rust_xlsxwriter/table01.xlsx` | `sheet1.xml`, `sharedStrings.xml` | resolved `<si>` values and list order |
+| `tableParts` | `rust_xlsxwriter/table01.xlsx` | `sheet1.xml` | raw fragment and schema position |
+| Numbers and shared strings at scale | `calamine/strict_iso_paths.xlsx` | `sheet1.xml` | 76 rows × 18 columns, canonical numbers |
+| Styled string cell and `cellXfs` | `apache_poi/SampleSS.strict.xlsx` | `sheet1.xml`, `styles.xml` | red font, selected `xf`, `s` reference |
+| `dataValidations` | `libxlsxwriter/data_validation01.xlsx` | `sheet1.xml` | raw fragment and schema position |
+| `mergeCells` | `openpyxl/sample.xlsx` | `sheet1.xml` | all 17 merge ranges |
+| `conditionalFormatting` | `openpyxl/conditional_formatting.xlsx` | `sheet1.xml` | first color-scale rule |
+| Content types and relationships | `libxlsxwriter/types02.xlsx` | `[Content_Types].xml`, `.rels`, `workbook.xml`, `workbook.xml.rels`, `core.xml` | writer-owned entries only |
+
+Raw worksheet fragments (`mergeCells`, `dataValidations`,
+`conditionalFormatting`, `tableParts`) are written verbatim by
+`writeSheetElement`; the parity test asserts that the fixture's element is
+accepted, emitted unchanged and placed correctly relative to `sheetData`.
+
+## Result of the comparison
+
+The content-type test found a real mismatch: the writer used
+`application/vnd.openxmlformats-package.extended-properties+xml` for
+`docProps/app.xml`, while Excel, the legacy writer and ECMA-376 use
+`application/vnd.openxmlformats-officedocument.extended-properties+xml`. The
+writer constant was corrected and `tests/unit/tstreamingwriter.nim` now pins the
+standard value.
+
+Known non-goals of this task: themes, rich-text runs, shared/array formula
+metadata, drawings, charts, macros and author metadata. They are either
+preserved by the legacy save path or scheduled for Phase 5/7.

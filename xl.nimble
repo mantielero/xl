@@ -35,6 +35,7 @@ task test, "Run unit and integration tests":
   exec "nim c -r --mm:orc tests/integration/tdifferential_stream.nim"
   exec "nim c -r --mm:orc tests/integration/troundtrip.nim"
   exec "nim c -r --mm:orc tests/integration/tstream.nim"
+  exec "nim c -r --mm:orc tests/integration/tparity.nim"
   exec "nim c -r --mm:orc tests/integration/tparallel.nim"
   exec "nim c -r --mm:orc --threads:on tests/integration/tparallel.nim"
   exec "nim c -r --mm:orc --threads:off tests/integration/tparallel.nim"

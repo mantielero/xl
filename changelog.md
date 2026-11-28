@@ -1,5 +1,12 @@
 Unreleased
 ----------
+* Add XML parity tests for the streaming writer against Excel-authored
+  fixtures. `tests/integration/tparity.nim` covers boolean, error, formula,
+  numeric and shared-string cells, styles, `tableParts`, `dataValidations`,
+  `mergeCells`, `conditionalFormatting` and package parts, using the Phase 0
+  XML harness with documented projections (`tests/PARITY.md`). The comparison
+  found and fixed an incorrect content type for `docProps/app.xml` in
+  `[Content_Types].xml`.
 * Add exact numeric formatting in `xl/writer/numbers.nim`. Floats now use
   Nim's Dragonbox-based round-trip formatter appended directly to the output
   buffer, producing the same canonical lexical form on Nim 2.0.16 and 2.2.14

@@ -144,7 +144,7 @@ Each task states its deliverable and verification. Mark it with `[x]` in this fi
 - [x] **3.3 Schema element order.** Elements before `sheetData` (sheetViews, cols, sheetFormatPr) are fixed before the first row. Elements after it (mergeCells, autoFilter, conditionalFormatting, dataValidations, hyperlinks, pageSetup, drawing, tableParts) are buffered and emitted on close. Respect the ECMA-376 schema order.
 - [x] **3.4 Excel limit validation:** 1,048,576 rows × 16,384 columns, 32,767 characters per cell, sheet names ≤31 characters without `[]:*?/\`, no duplicates (case-insensitive).
 - [x] **3.5 Numbers.** *Shortest round-trip* float formatting and fast integers; integers >2^53 with an option to write them as strings.
-- [ ] **3.6 Parity.** For every feature written, an XML parity test against a reference file created in Excel (harness 0.3).
+- [x] **3.6 Parity.** For every feature written, an XML parity test against a reference file created in Excel (harness 0.3).
 - [ ] **3.7 Parallel block compression** (optional, only if the benchmark justifies it).
 
 **Exit:** write 1M × 10 with constant memory; the file opens without repairs in LibreOffice (automatic verification in CI) and passes XML parity.

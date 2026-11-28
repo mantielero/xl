@@ -66,7 +66,7 @@ const
   MimeCoreProperties =
     "application/vnd.openxmlformats-package.core-properties+xml"
   MimeExtendedProperties =
-    "application/vnd.openxmlformats-package.extended-properties+xml"
+    "application/vnd.openxmlformats-officedocument.extended-properties+xml"
   CoreNamespace =
     "http://schemas.openxmlformats.org/package/2006/metadata/core-properties"
   DublinCoreNamespace = "http://purl.org/dc/elements/1.1/"

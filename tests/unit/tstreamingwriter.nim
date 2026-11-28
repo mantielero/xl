@@ -91,6 +91,8 @@ proc testParts(mode: XlWriteStringMode) =
   let types = archive.readEntry("[Content_Types].xml")
   requireContains(types,
     "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml")
+  requireContains(types,
+    "application/vnd.openxmlformats-officedocument.extended-properties+xml")
   archive.close()
 
   # The legacy loader and the streaming reader must both accept the file.
