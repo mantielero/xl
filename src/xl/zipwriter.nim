@@ -17,14 +17,23 @@ import zippy
 import ./zipio
 export zipio
 
+const
+  flagDataDescriptor = 0x0008'u16
+    ## General-purpose bit 3: CRC and sizes follow the entry data.
+
 runnableExamples:
   import std/os
   let temp = getTempDir() / "xl-zipwriter-example.zip"
   let writer = openZipWriter(temp)
   writer.addEntry("hello.txt", "hello world")
+  var streamed = writer.beginEntry("streamed.txt")
+  streamed.writeChunk("stream")
+  streamed.writeChunk("ed")
+  streamed.finishEntry()
   writer.close()
   let archive = openZip(temp)
   doAssert archive.readEntry("hello.txt") == "hello world"
+  doAssert archive.readEntry("streamed.txt") == "streamed"
   archive.close()
   removeFile(temp)
 
@@ -38,8 +47,23 @@ type
     compSizes: seq[uint32]
     uncompSizes: seq[uint32]
     methods: seq[uint16]
+    flags: seq[uint16]
     localOffsets: seq[uint32]
     closed: bool
+
+  XlZipStreamEntry* = object
+    ## An open ZIP entry whose content is written in bounded chunks.
+    ##
+    ## The local header uses bit 3 of the general-purpose flags, so sizes and
+    ## CRC are written in a data descriptor when `finishEntry` is called. Only
+    ## stored entries are streamable: the installed `zippy` package exposes no
+    ## incremental deflate API.
+    writer: XlZipWriter
+    name: string
+    offset: uint32
+    crc: XlCrc32
+    size: int
+    finished: bool
 
 proc put16(value: uint16): string =
   result = newString(2)
@@ -66,11 +90,12 @@ proc openZipWriter*(path: string): XlZipWriter =
     raise newException(XlZipLimitError, "cannot create ZIP file: " & ex.msg)
 
 proc writeLocalHeader(writer: XlZipWriter, name: string, compression: uint16,
-                      crc, compressedSize, uncompressedSize: uint32) =
+                      crc, compressedSize, uncompressedSize: uint32,
+                      flags: uint16 = 0'u16) =
   var header = ""
   header.add put32(0x04034b50'u32)
   header.add put16(20'u16) # version needed
-  header.add put16(0'u16) # flags: sizes are known, no data descriptor
+  header.add put16(flags)
   header.add put16(compression)
   header.add put16(0'u16) # time
   header.add put16(0'u16) # date
@@ -84,7 +109,7 @@ proc writeLocalHeader(writer: XlZipWriter, name: string, compression: uint16,
 
 proc register(writer: XlZipWriter, name: string, compression: uint16,
               crc: uint32, compressedSize, uncompressedSize: int,
-              offset: uint32) =
+              offset: uint32, flags: uint16 = 0'u16) =
   if name.len == 0:
     raise newException(XlZipFormatError, "ZIP entry has an empty name")
   if name in writer.offsets:
@@ -95,6 +120,7 @@ proc register(writer: XlZipWriter, name: string, compression: uint16,
   writer.compSizes.add checked32(compressedSize, "compressed size")
   writer.uncompSizes.add checked32(uncompressedSize, "uncompressed size")
   writer.methods.add compression
+  writer.flags.add flags
   writer.localOffsets.add offset
 
 proc addRaw*(writer: XlZipWriter, name: string, raw: XlZipRawData,
@@ -128,6 +154,51 @@ proc addEntry*(writer: XlZipWriter, name, content: string,
     discard writer.file.writeBuffer(cast[pointer](payload[0].addr), payload.len)
   writer.register(name, compression, zipCrc32(content), payload.len, content.len, offset)
 
+proc beginEntry*(writer: XlZipWriter, name: string): XlZipStreamEntry =
+  ## Start a stored ZIP entry whose bytes will be supplied by `writeChunk`.
+  ##
+  ## The local header carries bit 3, so the final CRC and sizes are written in
+  ## a data descriptor by `finishEntry`. This is the constant-memory path used
+  ## by the streaming worksheet writer.
+  if writer.closed:
+    raise newException(XlZipFormatError, "ZIP writer is closed")
+  if name.len == 0:
+    raise newException(XlZipFormatError, "ZIP entry has an empty name")
+  if name in writer.offsets:
+    raise newException(XlZipFormatError, "duplicate ZIP entry: " & name)
+  let offset = uint32(writer.file.getFilePos())
+  writer.writeLocalHeader(name, 0'u16, 0'u32, 0'u32, 0'u32,
+                          flagDataDescriptor)
+  result = XlZipStreamEntry(writer: writer, name: name, offset: offset,
+                            crc: initXlCrc32())
+
+proc writeChunk*(entry: var XlZipStreamEntry, chunk: string) =
+  ## Append one bounded chunk to an open streamed entry.
+  if entry.finished or entry.writer.closed:
+    raise newException(XlZipFormatError, "streamed ZIP entry is closed")
+  if chunk.len == 0:
+    return
+  entry.crc.update(chunk)
+  entry.size += chunk.len
+  discard entry.writer.file.writeBuffer(cast[pointer](chunk[0].addr), chunk.len)
+
+proc finishEntry*(entry: var XlZipStreamEntry) =
+  ## Write the data descriptor and register the completed entry.
+  if entry.finished or entry.writer.closed:
+    raise newException(XlZipFormatError, "streamed ZIP entry is closed")
+  let
+    crc = entry.crc.value()
+    size = checked32(entry.size, "streamed ZIP entry size")
+  var descriptor = ""
+  descriptor.add put32(0x08074b50'u32)
+  descriptor.add put32(crc)
+  descriptor.add put32(size)
+  descriptor.add put32(size)
+  entry.writer.file.write(descriptor)
+  entry.writer.register(entry.name, 0'u16, crc, entry.size, entry.size,
+                        entry.offset, flagDataDescriptor)
+  entry.finished = true
+
 proc abort*(writer: XlZipWriter) =
   ## Close the output file without writing a central directory.
   if not writer.closed:
@@ -144,7 +215,7 @@ proc close*(writer: XlZipWriter) =
     header.add put32(0x02014b50'u32)
     header.add put16(20'u16) # version made by
     header.add put16(20'u16) # version needed
-    header.add put16(0'u16)
+    header.add put16(writer.flags[i])
     header.add put16(writer.methods[i])
     header.add put16(0'u16) # time
     header.add put16(0'u16) # date

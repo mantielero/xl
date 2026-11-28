@@ -4,6 +4,31 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-28 — Streaming worksheet entries are stored, not deflated
+
+- **Decision:** write the worksheet through a new `XlZipStreamEntry` API in
+  `src/xl/zipwriter.nim`. The local header sets the general-purpose bit 3 and
+  `finishEntry` appends a data descriptor with the incremental CRC32, the
+  stored size and the uncompressed size. `src/xl/reader/stream.nim`-style
+  streaming is used on write: rows are appended from a 64 KiB buffer, so peak
+  memory is bounded by one row plus that buffer. Text cells use `inlineStr` in
+  `wsmInline` mode; `wsmSharedTemp` appends each `<si>` to a temporary file and
+  streams `xl/sharedStrings.xml` from it on close. The benchmark in
+  `bench/RESULTS.md` measures the legacy writer against both modes.
+- **Discarded alternative:** buffer the whole worksheet as a string and call
+  `zippy.compress`, as the legacy writer does. It is simpler and produces a
+  much smaller file, but peak RSS grows with the sheet (5.3 GiB at 100k rows
+  in the measured legacy run). Also discarded: concatenating independent
+  deflate streams per chunk, because a ZIP entry is one deflate stream and a
+  decoder would stop at the first final block.
+- **Reason:** the installed `zippy` 0.10.20 exposes only whole-buffer
+  `compress`/`deflate`; it has no incremental deflate API. Implementing one
+  inside the core would be a much larger change than the task justifies. The
+  stored entry is valid ZIP, opens cleanly in LibreOffice in both string modes
+  and gives constant memory; the measured cost is a larger output file
+  (34 MiB versus 2.9 MiB for 100k numeric rows). Streaming deflate belongs in
+  a later task, together with the optional parallel compression of 3.7.
+
 ## 2026-11-28 — Writer style registry reuses `XlStyle`
 
 - **Decision:** implement the Phase 3 format registry in

@@ -23,6 +23,10 @@ runnableExamples:
   let contentTypes = archive.readEntry("[Content_Types].xml")
   doAssert contentTypes.len > 0
   archive.close()
+  var crc = initXlCrc32()
+  crc.update("hello ")
+  crc.update("world")
+  doAssert crc.value() == zipCrc32("hello world")
 
 type
   XlZipError* = object of CatchableError
@@ -80,6 +84,10 @@ type
     value: uint32
     pending: array[8, byte]
     pendingLen: int
+
+  XlCrc32* = object
+    ## Incremental CRC32 state used by streaming ZIP writers.
+    state: Crc32State
 
   Huffman = object
     counts: array[0..15, uint16]
@@ -639,6 +647,19 @@ proc rawEntryData*(archive: XlZipArchive, name: string): XlZipRawData =
     data: cast[ptr UncheckedArray[byte]](archive.data[dataStart].addr),
     len: e.compressedSize
   )
+
+proc initXlCrc32*(): XlCrc32 =
+  ## Start an incremental CRC32 calculation for a streamed ZIP entry.
+  XlCrc32(state: initCrc())
+
+proc update*(crc: var XlCrc32, data: string) =
+  ## Feed `data` into the CRC32 calculation.
+  if data.len > 0:
+    crc.state.updateCrc(cast[ptr UncheckedArray[byte]](data[0].addr), data.len)
+
+proc value*(crc: var XlCrc32): uint32 =
+  ## Return the final CRC32. Call this only after all chunks were fed in.
+  crc.state.finalCrc()
 
 proc zipCrc32*(data: string): uint32 =
   ## CRC32 of a byte string, matching the value stored in ZIP entries.

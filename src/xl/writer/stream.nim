@@ -1,0 +1,495 @@
+#====================================================================
+#
+#         Xl - Open XML Spreadsheet (Excel) Library for Nim
+#               Copyright (c) Chen Kai-Hung, Ward
+#
+#====================================================================
+
+## Constant-memory worksheet writer.
+##
+## Rows are written in ascending order directly into a streamed ZIP entry; the
+## worksheet is never held in memory as a complete string. Text cells use
+## inline strings by default. The shared-strings mode appends each `<si>` to a
+## temporary file and copies it into `xl/sharedStrings.xml` on close, so both
+## modes keep memory bounded by one row plus a small output buffer.
+##
+## The writer creates a new workbook. Modifying an existing workbook stays in
+## the legacy save path, which preserves parts that are not understood.
+
+import std/[os, syncio, times]
+import ../zipwriter
+import ./styles
+
+runnableExamples:
+  import std/os
+  let path = getTempDir() / "xl-streaming-example.xlsx"
+  var writer = openStreamingWriter(path)
+  writer.writeRow(1, @[textCell("hello"), numberCell(42)])
+  writer.close()
+  doAssert fileExists(path)
+  removeFile(path)
+
+const
+  MainNamespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+  RelationshipsNamespace =
+    "http://schemas.openxmlformats.org/package/2006/relationships"
+  ContentTypesNamespace =
+    "http://schemas.openxmlformats.org/package/2006/content-types"
+  DocumentRelationships =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+  CorePropertiesRelationship =
+    "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties"
+  ExtendedPropertiesRelationship =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties"
+  MimeXml = "application/xml"
+  MimeRelationships = "application/vnd.openxmlformats-package.relationships+xml"
+  MimeSheetMain =
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"
+  MimeWorksheet =
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"
+  MimeStyles =
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"
+  MimeSharedStrings =
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"
+  MimeCoreProperties =
+    "application/vnd.openxmlformats-package.core-properties+xml"
+  MimeExtendedProperties =
+    "application/vnd.openxmlformats-package.extended-properties+xml"
+  CoreNamespace =
+    "http://schemas.openxmlformats.org/package/2006/metadata/core-properties"
+  DublinCoreNamespace = "http://purl.org/dc/elements/1.1/"
+  DublinTermsNamespace = "http://purl.org/dc/terms/"
+  SchemaInstanceNamespace = "http://www.w3.org/2001/XMLSchema-instance"
+  ExtendedPropertiesNamespace =
+    "http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"
+  MaxRows = 1_048_576
+  MaxColumns = 16_384
+
+type
+  XlWriteStringMode* = enum
+    ## How text cells are stored in the generated workbook.
+    wsmInline
+      ## Write `inlineStr` cells and no shared-strings part (constant memory).
+    wsmSharedTemp
+      ## Stage shared strings in a temporary file and stream the part on close.
+
+  XlWriteOptions* = object
+    ## Options for `openStreamingWriter`.
+    stringMode*: XlWriteStringMode = wsmInline
+      ## Storage strategy for text cells.
+    chunkSize*: int = 64 * 1024
+      ## Size of the buffer flushed into the ZIP entry after each group of rows.
+
+  XlWriteCellKind* = enum
+    ## Value type of a cell passed to the streaming writer.
+    wckNumber
+    wckText
+    wckBoolean
+    wckError
+
+  XlWriteCell* = object
+    ## One typed cell value, with an optional `cellXfs` style id and formula.
+    kind*: XlWriteCellKind = wckNumber
+    text*: string = ""
+      ## Value for text and error cells, or the cached result of a text formula.
+    number*: float = 0
+      ## Value for number cells.
+    boolean*: bool = false
+      ## Value for boolean cells.
+    style*: int = 0
+      ## Id returned by `XlFormatRegistry.registerFormat`; 0 is the default.
+    formula*: string = ""
+      ## Formula source without a leading `=`; empty when the cell has none.
+
+  XlWriteError* = object of CatchableError
+    ## Raised when the streaming writer is used out of order or with bad values.
+
+  XlStreamingWriter* = ref object
+    ## Writer for a new workbook with one worksheet.
+    zip: XlZipWriter
+    sheet: XlZipStreamEntry
+    options: XlWriteOptions
+    sheetName: string
+    registry*: XlFormatRegistry
+      ## Format registry; register styles before writing the cells that use them.
+    buffer: string
+    activeRow: int
+    lastRow: int
+    lastColumn: int
+    stringCount: int
+    stringFile: File
+    stringPath: string
+    closed: bool
+
+proc defaultWriteOptions*(): XlWriteOptions {.inline.} =
+  ## Inline strings and a 64 KiB chunk buffer.
+  XlWriteOptions()
+
+proc failWrite(message: string) {.noreturn.} =
+  raise newException(XlWriteError, message)
+
+proc numberCell*(value: SomeNumber, style = 0, formula = ""): XlWriteCell =
+  ## Construct a numeric cell; integers and floats are both accepted.
+  result = XlWriteCell(kind: wckNumber, number: value.float, style: style,
+                       formula: formula)
+
+proc textCell*(value: string, style = 0, formula = ""): XlWriteCell =
+  ## Construct a text cell, stored according to the writer's string mode.
+  result = XlWriteCell(kind: wckText, text: value, style: style,
+                       formula: formula)
+
+proc boolCell*(value: bool, style = 0): XlWriteCell =
+  ## Construct a boolean cell.
+  result = XlWriteCell(kind: wckBoolean, boolean: value, style: style)
+
+proc errorCell*(value: string, style = 0): XlWriteCell =
+  ## Construct an error cell, for example `#DIV/0!`.
+  result = XlWriteCell(kind: wckError, text: value, style: style)
+
+proc columnName(column: int): string =
+  ## Convert a one-based column index to its A1 letters.
+  var value = column
+  while value > 0:
+    dec value
+    result = chr(ord('A') + value mod 26) & result
+    value = value div 26
+
+proc addEscapedText(result: var string, value: string) =
+  for c in value:
+    case c
+    of '&': result.add("&amp;")
+    of '<': result.add("&lt;")
+    of '>': result.add("&gt;")
+    of '\n': result.add("&#10;")
+    of '\r': result.add("&#13;")
+    of '\t': result.add("&#9;")
+    else:
+      if byte(c) < 0x20:
+        failWrite("control character " & $byte(c) & " cannot be written to XML")
+      result.add(c)
+
+proc addEscapedAttr(result: var string, value: string) =
+  for c in value:
+    case c
+    of '&': result.add("&amp;")
+    of '<': result.add("&lt;")
+    of '>': result.add("&gt;")
+    of '"': result.add("&quot;")
+    else: result.add(c)
+
+proc needsPreserve(value: string): bool =
+  if value.len == 0:
+    return false
+  if value[0] in {' ', '\t', '\n', '\r'} or
+     value[^1] in {' ', '\t', '\n', '\r'}:
+    return true
+  for c in value:
+    if c in {'\n', '\r', '\t'}:
+      return true
+  false
+
+proc uniqueTempPath(prefix: string): string =
+  let stamp = $int(epochTime() * 1_000_000_000.0)
+  for attempt in 0 .. 100:
+    let candidate = getTempDir() / (prefix & "-" & $getCurrentProcessId() &
+                                    "-" & stamp & "-" & $attempt & ".tmp")
+    if not fileExists(candidate):
+      return candidate
+  failWrite("cannot allocate a temporary file for shared strings")
+
+proc flushBuffer(writer: XlStreamingWriter) =
+  if writer.buffer.len > 0:
+    writer.sheet.writeChunk(writer.buffer)
+    writer.buffer.setLen(0)
+
+proc appendBuffer(writer: XlStreamingWriter, chunk: string) =
+  writer.buffer.add(chunk)
+  if writer.buffer.len >= writer.options.chunkSize:
+    writer.flushBuffer()
+
+proc openStreamingWriter*(path: string, sheetName = "Sheet1",
+                          options = defaultWriteOptions()): XlStreamingWriter =
+  ## Create a new workbook at `path` and start its only worksheet.
+  ##
+  ## Rows must be written with increasing numbers. Call `close` to finish the
+  ## worksheet, styles, package parts and ZIP archive.
+  if options.chunkSize <= 0:
+    failWrite("chunkSize must be positive")
+  result = XlStreamingWriter(
+    zip: openZipWriter(path),
+    options: options,
+    sheetName: sheetName,
+    registry: newFormatRegistry(),
+    buffer: newStringOfCap(max(options.chunkSize, 4096)))
+  result.sheet = result.zip.beginEntry("xl/worksheets/sheet1.xml")
+  result.sheet.writeChunk(XmlHeader & "<worksheet xmlns=\"" & MainNamespace &
+                          "\"><sheetData>")
+  if options.stringMode == wsmSharedTemp:
+    result.stringPath = uniqueTempPath("xl-shared")
+    try:
+      result.stringFile = syncio.open(result.stringPath, fmWrite)
+    except IOError as ex:
+      failWrite("cannot create shared strings file: " & ex.msg)
+
+proc beginRow*(writer: XlStreamingWriter, row: int) =
+  ## Start row `row`, which must be greater than every previous row.
+  if writer.closed:
+    failWrite("writer is closed")
+  if writer.activeRow != 0:
+    failWrite("row " & $writer.activeRow & " was not ended")
+  if row < 1 or row > MaxRows:
+    failWrite("row number out of range: " & $row)
+  if row <= writer.lastRow:
+    failWrite("rows must be written in ascending order")
+  writer.appendBuffer("<row r=\"" & $row & "\">")
+  writer.activeRow = row
+  writer.lastColumn = 0
+
+proc endRow*(writer: XlStreamingWriter) =
+  ## Finish the row started by `beginRow`.
+  if writer.closed or writer.activeRow == 0:
+    failWrite("no row is open")
+  writer.appendBuffer("</row>")
+  writer.lastRow = writer.activeRow
+  writer.activeRow = 0
+  writer.lastColumn = 0
+
+proc appendSharedString(writer: XlStreamingWriter, value: string): int =
+  var fragment = newStringOfCap(value.len + 64)
+  fragment.add("<si><t")
+  if needsPreserve(value):
+    fragment.add(" xml:space=\"preserve\"")
+  fragment.add('>')
+  addEscapedText(fragment, value)
+  fragment.add("</t></si>")
+  try:
+    writer.stringFile.write(fragment)
+  except IOError as ex:
+    failWrite("cannot write shared strings file: " & ex.msg)
+  result = writer.stringCount
+  inc writer.stringCount
+
+proc writeCell*(writer: XlStreamingWriter, column: int, cell: XlWriteCell) =
+  ## Write `cell` at `column` in the currently open row.
+  ##
+  ## Columns are one-based and must be written in ascending order, so gaps are
+  ## simply skipped. An empty row is allowed.
+  if writer.closed or writer.activeRow == 0:
+    failWrite("no row is open")
+  if column < 1 or column > MaxColumns:
+    failWrite("column out of range: " & $column)
+  if column <= writer.lastColumn:
+    failWrite("columns must be written in ascending order")
+  if cell.style < 0:
+    failWrite("style id cannot be negative")
+
+  let hasFormula = cell.formula.len > 0
+  var xml = newStringOfCap(cell.text.len + 128)
+  xml.add("<c r=\"")
+  xml.add(columnName(column))
+  xml.add($writer.activeRow)
+  xml.add('"')
+  if cell.style != 0:
+    xml.add(" s=\"")
+    xml.add($cell.style)
+    xml.add('"')
+  case cell.kind
+  of wckNumber:
+    discard
+  of wckBoolean:
+    xml.add(" t=\"b\"")
+  of wckError:
+    xml.add(" t=\"e\"")
+  of wckText:
+    if hasFormula:
+      xml.add(" t=\"str\"")
+    elif writer.options.stringMode == wsmInline:
+      xml.add(" t=\"inlineStr\"")
+    else:
+      xml.add(" t=\"s\"")
+  xml.add('>')
+  if hasFormula:
+    xml.add("<f>")
+    addEscapedText(xml, cell.formula)
+    xml.add("</f>")
+  case cell.kind
+  of wckNumber:
+    xml.add("<v>")
+    xml.add($cell.number)
+    xml.add("</v>")
+  of wckBoolean:
+    xml.add("<v>")
+    xml.add(if cell.boolean: '1' else: '0')
+    xml.add("</v>")
+  of wckError:
+    xml.add("<v>")
+    addEscapedText(xml, cell.text)
+    xml.add("</v>")
+  of wckText:
+    if hasFormula:
+      xml.add("<v>")
+      addEscapedText(xml, cell.text)
+      xml.add("</v>")
+    elif writer.options.stringMode == wsmInline:
+      xml.add("<is><t")
+      if needsPreserve(cell.text):
+        xml.add(" xml:space=\"preserve\"")
+      xml.add('>')
+      addEscapedText(xml, cell.text)
+      xml.add("</t></is>")
+    else:
+      xml.add("<v>")
+      xml.add($writer.appendSharedString(cell.text))
+      xml.add("</v>")
+  xml.add("</c>")
+  writer.appendBuffer(xml)
+  writer.lastColumn = column
+
+proc writeRow*(writer: XlStreamingWriter, row: int,
+               cells: openArray[XlWriteCell]) =
+  ## Write a complete row with cells starting at column A.
+  writer.beginRow(row)
+  for i, cell in cells:
+    writer.writeCell(i + 1, cell)
+  writer.endRow()
+
+proc writeSharedStringsPart(writer: XlStreamingWriter) =
+  var entry = writer.zip.beginEntry("xl/sharedStrings.xml")
+  entry.writeChunk(XmlHeader & "<sst xmlns=\"" & MainNamespace & "\" count=\"" &
+                   $writer.stringCount & "\" uniqueCount=\"" &
+                   $writer.stringCount & "\">")
+  var file = syncio.open(writer.stringPath, fmRead)
+  var buffer = newString(max(writer.options.chunkSize, 4096))
+  while not endOfFile(file):
+    let read = file.readBuffer(cast[pointer](buffer[0].addr), buffer.len)
+    if read <= 0:
+      break
+    entry.writeChunk(buffer[0 ..< read])
+  file.close()
+  entry.writeChunk("</sst>")
+  entry.finishEntry()
+  removeFile(writer.stringPath)
+  writer.stringPath = ""
+
+proc contentTypesXml(sharedStrings: bool): string =
+  result = newStringOfCap(1024)
+  result.add(XmlHeader)
+  result.add("<Types xmlns=\"")
+  result.add(ContentTypesNamespace)
+  result.add("\">")
+  result.add("<Default Extension=\"rels\" ContentType=\"")
+  result.add(MimeRelationships)
+  result.add("\"/>")
+  result.add("<Default Extension=\"xml\" ContentType=\"")
+  result.add(MimeXml)
+  result.add("\"/>")
+  result.add("<Override PartName=\"/xl/workbook.xml\" ContentType=\"")
+  result.add(MimeSheetMain)
+  result.add("\"/>")
+  result.add("<Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"")
+  result.add(MimeWorksheet)
+  result.add("\"/>")
+  result.add("<Override PartName=\"/xl/styles.xml\" ContentType=\"")
+  result.add(MimeStyles)
+  result.add("\"/>")
+  if sharedStrings:
+    result.add("<Override PartName=\"/xl/sharedStrings.xml\" ContentType=\"")
+    result.add(MimeSharedStrings)
+    result.add("\"/>")
+  result.add("<Override PartName=\"/docProps/core.xml\" ContentType=\"")
+  result.add(MimeCoreProperties)
+  result.add("\"/>")
+  result.add("<Override PartName=\"/docProps/app.xml\" ContentType=\"")
+  result.add(MimeExtendedProperties)
+  result.add("\"/></Types>")
+
+proc packageRelsXml(): string =
+  XmlHeader & "<Relationships xmlns=\"" & RelationshipsNamespace & "\">" &
+    "<Relationship Id=\"rId1\" Type=\"" & DocumentRelationships &
+    "/officeDocument\" Target=\"xl/workbook.xml\"/>" &
+    "<Relationship Id=\"rId2\" Type=\"" & CorePropertiesRelationship &
+    "\" Target=\"docProps/core.xml\"/>" &
+    "<Relationship Id=\"rId3\" Type=\"" & ExtendedPropertiesRelationship &
+    "\" Target=\"docProps/app.xml\"/></Relationships>"
+
+proc workbookXml(sheetName: string): string =
+  result = newStringOfCap(512)
+  result.add(XmlHeader)
+  result.add("<workbook xmlns=\"")
+  result.add(MainNamespace)
+  result.add("\" xmlns:r=\"")
+  result.add(DocumentRelationships)
+  result.add("\"><sheets><sheet name=\"")
+  addEscapedAttr(result, sheetName)
+  result.add("\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>")
+
+proc workbookRelsXml(sharedStrings: bool): string =
+  result = newStringOfCap(768)
+  result.add(XmlHeader)
+  result.add("<Relationships xmlns=\"")
+  result.add(RelationshipsNamespace)
+  result.add("\">")
+  result.add("<Relationship Id=\"rId1\" Type=\"")
+  result.add(DocumentRelationships)
+  result.add("/worksheet\" Target=\"worksheets/sheet1.xml\"/>")
+  result.add("<Relationship Id=\"rId2\" Type=\"")
+  result.add(DocumentRelationships)
+  result.add("/styles\" Target=\"styles.xml\"/>")
+  if sharedStrings:
+    result.add("<Relationship Id=\"rId3\" Type=\"")
+    result.add(DocumentRelationships)
+    result.add("/sharedStrings\" Target=\"sharedStrings.xml\"/>")
+  result.add("</Relationships>")
+
+proc corePropertiesXml(): string =
+  XmlHeader & "<cp:coreProperties xmlns:cp=\"" & CoreNamespace &
+    "\" xmlns:dc=\"" & DublinCoreNamespace & "\" xmlns:dcterms=\"" &
+    DublinTermsNamespace & "\" xmlns:xsi=\"" & SchemaInstanceNamespace &
+    "\"><dc:creator>xl</dc:creator><cp:lastModifiedBy>xl</cp:lastModifiedBy>" &
+    "</cp:coreProperties>"
+
+proc appPropertiesXml(): string =
+  XmlHeader & "<Properties xmlns=\"" & ExtendedPropertiesNamespace &
+    "\"><Application>xl</Application></Properties>"
+
+proc writePackageParts(writer: XlStreamingWriter) =
+  let shared = writer.options.stringMode == wsmSharedTemp
+  writer.zip.addEntry("[Content_Types].xml", contentTypesXml(shared))
+  writer.zip.addEntry("_rels/.rels", packageRelsXml())
+  writer.zip.addEntry("xl/workbook.xml", workbookXml(writer.sheetName))
+  writer.zip.addEntry("xl/_rels/workbook.xml.rels", workbookRelsXml(shared))
+  writer.zip.addEntry("docProps/core.xml", corePropertiesXml())
+  writer.zip.addEntry("docProps/app.xml", appPropertiesXml())
+
+proc close*(writer: XlStreamingWriter) =
+  ## Finish all parts and close the generated workbook.
+  if writer.closed:
+    return
+  try:
+    if writer.activeRow != 0:
+      writer.endRow()
+    writer.flushBuffer()
+    writer.sheet.writeChunk("</sheetData></worksheet>")
+    writer.sheet.finishEntry()
+    writer.registry.flush(writer.zip)
+    if writer.options.stringMode == wsmSharedTemp:
+      if writer.stringPath.len > 0:
+        writer.stringFile.close()
+        writer.writeSharedStringsPart()
+    writePackageParts(writer)
+    writer.zip.close()
+    writer.closed = true
+  except CatchableError:
+    writer.zip.abort()
+    if writer.stringPath.len > 0:
+      try:
+        writer.stringFile.close()
+      except IOError:
+        discard
+      try:
+        removeFile(writer.stringPath)
+      except IOError:
+        discard
+      writer.stringPath = ""
+    writer.closed = true
+    raise

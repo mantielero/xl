@@ -12,9 +12,16 @@
 
 import writer/styles
 export styles
+import writer/stream
+export stream
 
 runnableExamples:
-  import std/options
+  import std/[options, os]
   var registry = newFormatRegistry()
   doAssert registry.registerFormat(
     XlStyle(font: XlFont(bold: some(true)))) == 1
+  let path = getTempDir() / "xl-writer-example.xlsx"
+  var writer = openStreamingWriter(path)
+  writer.writeRow(1, @[textCell("hello"), numberCell(42)])
+  writer.close()
+  removeFile(path)

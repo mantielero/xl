@@ -186,3 +186,28 @@ behaviour on macOS and Windows; the results are unchanged within noise. The
 final four-worker run is 1.87x faster than the sequential baseline; one worker
 is within 0.3% of it. The speedup is below the ideal 4x because each worker
 opens the ZIP independently and the workbook has only four sheets.
+
+## Phase 3, task 3.2 — streaming writer (2026-11-28)
+
+Measured with Nim 2.2.14, `-d:release --mm:orc`, on the same Linux machine as
+the baseline above. Each command ran in a fresh child process; wall time is
+`monotonic()` around the child and peak RSS is that child's `ru_maxrss`.
+`bench/nim/bench_write_stream.nim` reproduces the new rows; `bench/setup.sh`
+also builds it as `bench/build/write_stream_xl`.
+
+| Rows | Dataset | Writer | Time (s) | Peak RSS (MiB) | Output (MiB) |
+| ---: | --- | --- | ---: | ---: | ---: |
+| 10k | numbers | legacy `XlWorkbook.save` | 0.325 | 533.4 | 0.3 |
+| 10k | numbers | streaming, inline | 0.015 | 5.7 | 3.2 |
+| 100k | numbers | legacy `XlWorkbook.save` | 5.271 | 5331.3 | 2.8 |
+| 100k | numbers | streaming, inline | 0.145 | 5.6 | 34 |
+| 10k | strings | legacy `XlWorkbook.save` | 0.531 | 611.8 | 0.5 |
+| 10k | strings | streaming, inline | 0.023 | 5.8 | 6.0 |
+| 10k | strings | streaming, sharedStrings temp file | 0.036 | 5.7 | 6.0 |
+
+Peak RSS stays flat between 10k and 100k rows, confirming bounded memory. The
+streaming writer is also much faster because it avoids building the DOM and
+recompressing every part. The price is output size: the streamed worksheet is
+a stored ZIP entry because `zippy` has no incremental deflate API. Both string
+modes were converted to CSV by LibreOffice 7.x headless without repair
+warnings and with the expected cell values. LibreOffice version: 26.2.7.3.

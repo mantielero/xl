@@ -1,5 +1,15 @@
 Unreleased
 ----------
+* Add a constant-memory streaming writer. `openStreamingWriter` writes ascending
+  rows directly into a streamed ZIP entry using data descriptors and an
+  incremental CRC32, so neither the worksheet nor the archive is buffered in
+  memory. Text is written as `inlineStr` by default or staged in a temporary
+  `sharedStrings.xml` with `wsmSharedTemp`. Cells carry typed values, optional
+  style ids and formula text. Add a reproducible benchmark against the legacy
+  writer: peak RSS stays around 5.7 MiB from 10k to 100k rows while legacy
+  grows from 533 MiB to 5.3 GiB; the trade-off is larger output because the
+  streamed entry is stored, not deflated. Generated files open cleanly in
+  LibreOffice in both string modes.
 * Add `XlFormatRegistry` for the constant-memory writer. It deduplicates number
   formats, fonts, fills, borders and complete cell formats, assigns stable
   `cellXfs` ids and serializes a complete `xl/styles.xml`; `flush` writes that
