@@ -1,5 +1,13 @@
 Unreleased
 ----------
+* Keep caller-owned GC-managed strings out of parallel reader workers in
+  `xl/reader/parallel.nim`. `ParallelJob` now carries the worksheet path and
+  `tempDir` as shared C strings and each worker rebuilds its own `string`
+  values before opening the reader; this avoids cross-thread reference-count
+  updates that intermittently corrupted Nim's shared allocator on Windows with
+  Nim 2.0.16. Workers also flush the per-thread ORC root array on exit so memory
+  checkers report no leaks. `tests/integration/tparallel.nim` now repeats the
+  worker-error path 25 times and exercises a non-empty `tempDir` in mmap mode.
 * Add optional parallel block compression for streamed ZIP entries in
   `xl/zipdeflate.nim` and `xl/zipwriter.nim`. `beginDeflatedEntry` compresses
   independent 1 MiB blocks with up to eight workers and joins them into a valid

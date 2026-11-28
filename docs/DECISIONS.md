@@ -691,6 +691,27 @@ the code.
   improvement, so 1 MiB is the default. Memory is bounded by workers × block
   size, not by row count.
 
+## 2026-11-28 — No caller-owned GC references in parallel read workers
+
+- **Decision:** `ParallelJob` carries the worksheet path and `tempDir` as shared
+  C strings (`cstring` allocated with `allocShared`). Each worker converts them
+  back to its own `string` values before calling `openReader`, and the job is
+  kept as a pointer so its fields are never copied into worker-owned GC memory.
+  Workers call `GC_fullCollect()` before exiting to release the thread-local ORC
+  root array.
+- **Discarded alternative:** keep `path: string` and `XlReaderOptions` by value
+  in `ParallelJob` and rely on ORC atomic reference counts and foreign free
+  lists, as the earlier fixes for error reporting did.
+- **Reason:** a Windows/Nim 2.0.16 CI run crashed in `addToSharedFreeList` while
+  releasing the worker error slot after a callback failure. The worker had
+  copied the caller's `path` string into its own stack (and `XlReader` stores it
+  again in `XlOpcPackage.path`), so the same allocation was released from a
+  different thread. The failure was intermittent: the identical commit passed
+  CI on the task branch and on a rerun. Passing raw shared strings removes the
+  cross-thread GC traffic entirely. The updated `tests/integration/tparallel.nim`
+  repeats the failing error path 25 times with a non-empty `tempDir` and also
+  verifies mmap-mode reads, and ASan/UBSan now reports no leaks for this test.
+
 
 ## 2026-11-28 — Writer XML parity by projection
 
