@@ -22,6 +22,8 @@
 import std/[os, strutils, syncio, times]
 import ../zipwriter
 import ./styles
+import ./limits
+export limits
 
 runnableExamples:
   import std/os
@@ -68,8 +70,6 @@ const
   SchemaInstanceNamespace = "http://www.w3.org/2001/XMLSchema-instance"
   ExtendedPropertiesNamespace =
     "http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"
-  MaxRows = 1_048_576
-  MaxColumns = 16_384
 
 type
   XlSheetElementKind* = enum
@@ -150,9 +150,6 @@ type
       ## Id returned by `XlFormatRegistry.registerFormat`; 0 is the default.
     formula*: string = ""
       ## Formula source without a leading `=`; empty when the cell has none.
-
-  XlWriteError* = object of CatchableError
-    ## Raised when the streaming writer is used out of order or with bad values.
 
   XlStreamingWriter* = ref object
     ## Writer for a new workbook with one worksheet.
@@ -343,6 +340,7 @@ proc openStreamingWriter*(path: string, sheetName = "Sheet1",
   ## worksheet, styles, package parts and ZIP archive.
   if options.chunkSize <= 0:
     failWrite("chunkSize must be positive")
+  validateSheetName(sheetName)
   result = XlStreamingWriter(
     zip: openZipWriter(path),
     options: options,
@@ -364,8 +362,7 @@ proc beginRow*(writer: XlStreamingWriter, row: int) =
     failWrite("writer is closed")
   if writer.activeRow != 0:
     failWrite("row " & $writer.activeRow & " was not ended")
-  if row < 1 or row > MaxRows:
-    failWrite("row number out of range: " & $row)
+  validateExcelRow(row)
   if row <= writer.lastRow:
     failWrite("rows must be written in ascending order")
   if not writer.sheetDataStarted:
@@ -408,12 +405,14 @@ proc writeCell*(writer: XlStreamingWriter, column: int, cell: XlWriteCell) =
   ## simply skipped. An empty row is allowed.
   if writer.closed or writer.activeRow == 0:
     failWrite("no row is open")
-  if column < 1 or column > MaxColumns:
-    failWrite("column out of range: " & $column)
+  validateExcelColumn(column)
   if column <= writer.lastColumn:
     failWrite("columns must be written in ascending order")
   if cell.style < 0:
     failWrite("style id cannot be negative")
+  if cell.kind in {wckText, wckError}:
+    validateCellText(cell.text,
+      "cell " & columnName(column) & $writer.activeRow)
 
   let hasFormula = cell.formula.len > 0
   var xml = newStringOfCap(cell.text.len + 128)

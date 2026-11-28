@@ -4,6 +4,27 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-28 — Excel limits live in one reusable module
+
+- **Decision:** add `src/xl/writer/limits.nim` with the Excel limits (1,048,576
+  rows, 16,384 columns, 32,767 characters per cell, 31-character sheet names),
+  public validation helpers and `XlWriteError`. `stream.nim` imports and
+  re-exports it, so the existing public entry points keep the same exception
+  type. `openStreamingWriter` validates the sheet name before creating the ZIP,
+  `beginRow`/`writeCell` validate coordinates and text before emitting XML, and
+  `validateSheetNames` rejects case-insensitive duplicates using
+  `std/unicode.toLower`. Character limits count Unicode code points via
+  `std/unicode.runeLen`, not UTF-8 bytes.
+- **Discarded alternative:** keep ad-hoc checks inside `stream.nim` and compare
+  sheet names with `toLowerAscii`. That would duplicate rules in the future
+  multi-sheet writer, count multibyte text incorrectly and miss non-ASCII case
+  collisions. A second discarded alternative was validating only on `close`,
+  which would leave partially written workbooks.
+- **Reason:** one small module is a shared contract for all writers, uses only
+  the standard library and fails before any bytes are written for a bad sheet
+  name or cell. The helpers are public so Phase 5 features can reuse the same
+  limits without inventing new error types.
+
 ## 2026-11-28 — Worksheet element order comes from one enum
 
 - **Decision:** `XlSheetElementKind` in `src/xl/writer/stream.nim` declares every

@@ -1,5 +1,13 @@
 Unreleased
 ----------
+* Add Excel limit validation in a reusable `xl/writer/limits.nim` module. The
+  streaming writer now rejects row numbers above 1,048,576, column numbers above
+  16,384, cell values longer than 32,767 characters and invalid sheet names
+  (empty, longer than 31 characters or containing `[]:*?/\`). Public helpers
+  expose the limits and allow validating a whole list of sheet names with
+  case-insensitive duplicate detection. Character counts use Unicode code
+  points rather than UTF-8 bytes. `XlWriteError` moved to the limits module and
+  remains re-exported by the writer entry points.
 * Add ECMA-376 ordering for worksheet-level elements in the streaming writer.
   `XlSheetElementKind` lists all `CT_Worksheet` children in schema sequence and
   `writeSheetElement` buffers them by kind, emitting them before or after
