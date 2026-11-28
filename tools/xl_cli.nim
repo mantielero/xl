@@ -15,7 +15,7 @@
 ##   doAssert xlCsvField("a,b") == "\"a,b\""
 ##   doAssert xlCsvField("plain") == "plain"
 
-import std/[algorithm, math, os, sequtils, strutils, tables]
+import std/[algorithm, math, sequtils, strutils, tables]
 import ../src/xl
 
 type
@@ -111,7 +111,7 @@ proc infoText*(path: string): string =
     result.add "\n"
   result.add "defined names: " & $reader.definedNames.len & "\n"
 
-proc dumpText*(path, selector = ""): string =
+proc dumpText*(path: string, selector = ""): string =
   ## List every populated cell as `sheet<TAB>reference<TAB>type<TAB>value`.
   var reader = openReader(path)
   defer: reader.close()
@@ -127,7 +127,7 @@ proc dumpText*(path, selector = ""): string =
           result.add "\t=" & cell.formula
         result.add "\n"
 
-proc csvText*(path, selector = ""): string =
+proc csvText*(path: string, selector = ""): string =
   ## Export one worksheet as CSV, including empty rows and columns.
   var reader = openReader(path)
   defer: reader.close()
@@ -275,16 +275,16 @@ proc runCli*(args: seq[string]): int =
       if positional.len != 2:
         stderr.writeLine("xl_cli: diff requires two files")
         return 2
-      let result = diffText(positional[0], positional[1])
-      stdout.write(result.text)
-      return result.code
+      let comparison = diffText(positional[0], positional[1])
+      stdout.write(comparison.text)
+      return comparison.code
     of "validate":
       if positional.len != 1:
         stderr.writeLine("xl_cli: validate requires one file")
         return 2
-      let result = validateText(positional[0])
-      stdout.write(result.text)
-      return result.code
+      let report = validateText(positional[0])
+      stdout.write(report.text)
+      return report.code
     else:
       stderr.writeLine("xl_cli: unknown command: " & command)
       return 2

@@ -10,7 +10,7 @@ proc repoRoot(): string =
   result = currentSourcePath().splitPath.head / ".." / ".."
   normalizePath(result)
 
-proc tempPath(name, extension = "xlsx"): string =
+proc tempPath(name: string, extension = "xlsx"): string =
   getTempDir() / "xl-cli-" & name & "." & extension
 
 proc requireContains(haystack, needle: string) =
