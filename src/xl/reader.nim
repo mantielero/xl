@@ -14,6 +14,10 @@
 ## Formula cells expose their type, range, `si` index, expanded text and cached
 ## result. Shared formulas are translated from the master cell to each owning
 ## cell; array formulas keep their `ref` range on the master cell.
+##
+## Worksheet metadata is available before iterating rows: sheet visibility,
+## declared dimension, merged ranges, column definitions and workbook defined
+## names. Streamed rows carry their hidden flag and outline level.
 
 import reader/stream
 export stream
@@ -55,3 +59,16 @@ runnableExamples:
         discard cell.formulaRef
         discard cell.sharedIndex
         discard cell.cachedValue
+
+  # Structural metadata does not require loading the worksheet cells.
+  let structured = openReader("examples/files/data.xlsx")
+  defer: structured.close()
+  for sheet in structured.sheets:
+    discard sheet.visibility
+    discard sheet.dimension
+    discard sheet.mergedCells
+    discard sheet.columns
+    discard sheet.definedNamesFor
+  for row in structured.sheet(0).rows:
+    discard row.hidden
+    discard row.outlineLevel

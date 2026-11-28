@@ -26,6 +26,10 @@ proc main() =
   defer: streaming.close()
   doAssert streaming.count == 1
   doAssert streaming.sheet(0).name == "Src"
+  doAssert streaming.sheet(0).index == 0
+  doAssert streaming.sheet(0).visibility == svVisible
+  doAssert not streaming.sheet(0).isHidden
+  doAssert $svVeryHidden == "veryHidden"
   var streamedRows: seq[XlStreamRow] = @[]
   for row in streaming.sheet(0).rows:
     streamedRows.add row
@@ -69,6 +73,23 @@ proc main() =
   doAssert $plainCell.formulaType == ""
   doAssert plainCell.formulaRef == ""
   doAssert plainCell.sharedIndex == -1
+
+  let emptyRange = XlCellRange()
+  doAssert emptyRange.reference == ""
+  doAssert emptyRange.firstRow == -1
+  let cellRange = XlCellRange(reference: "B2:D4", firstRow: 1, firstCol: 1,
+                              lastRow: 3, lastCol: 3)
+  doAssert cellRange.lastCol == 3
+  let columnRange = XlColumnRange(first: 0, last: 2, hidden: true,
+                                  width: 9.5, outlineLevel: 1)
+  doAssert columnRange.hidden
+  doAssert columnRange.width == 9.5
+  let definedName = XlDefinedName(name: "pi", value: "3.14", hidden: true)
+  doAssert definedName.sheetIndex == -1
+  doAssert definedName.hidden
+  let streamedRow = XlStreamRow(index: 0, number: 1)
+  doAssert not streamedRow.hidden
+  doAssert streamedRow.outlineLevel == -1
 
 main()
 echo "tsrc: src entry point exports the public API"

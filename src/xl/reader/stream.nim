@@ -11,7 +11,9 @@
 ## `rows` yields one row at a time with typed cells, including empty
 ## placeholders for gaps inside and between rows. Shared strings can be kept in
 ## memory, decoded lazily from indexed spans, or indexed from a memory-mapped
-## temporary file with `XlReaderOptions`.
+## temporary file with `XlReaderOptions`. Worksheets also expose workbook and
+## worksheet metadata (visibility, dimension, merges, hidden columns and defined
+## names), collected in bounded passes without building a worksheet DOM.
 
 import std/[math, memfiles, os, strutils, tables, tempfiles, times]
 import ../opc
@@ -58,6 +60,49 @@ type
     sftShared
     sftArray
 
+  XlSheetVisibility* = enum
+    ## Visibility of a worksheet in the workbook.
+    svVisible
+    svHidden
+    svVeryHidden
+
+  XlCellRange* = object
+    ## Rectangular A1 range with zero-based, inclusive bounds.
+    reference*: string = ""
+      ## Original A1 reference, possibly with absolute `$` markers.
+    firstRow*: int = -1
+      ## Top row.
+    firstCol*: int = -1
+      ## Left column.
+    lastRow*: int = -1
+      ## Bottom row.
+    lastCol*: int = -1
+      ## Right column.
+
+  XlColumnRange* = object
+    ## A contiguous `<col>` definition from a worksheet.
+    first*: int = -1
+      ## Zero-based first column.
+    last*: int = -1
+      ## Zero-based last column.
+    hidden*: bool = false
+      ## Whether the whole range is hidden.
+    width*: float = -1
+      ## Column width, or -1 when not specified.
+    outlineLevel*: int = -1
+      ## Outline level, or -1 when not specified.
+
+  XlDefinedName* = object
+    ## A workbook-scoped or sheet-scoped defined name.
+    name*: string
+      ## Defined name, including `_xlnm.` prefixes for built-in names.
+    value*: string
+      ## Formula or reference text.
+    sheetIndex*: int = -1
+      ## Zero-based owning sheet, or -1 for workbook scope.
+    hidden*: bool = false
+      ## Whether the name is hidden in Excel's Name Manager.
+
   XlStreamCell* = object
     ## One cell yielded by a streaming row.
     col*: int
@@ -89,11 +134,25 @@ type
       ## One-based Excel row number.
     cells*: seq[XlStreamCell]
       ## Cells from column A up to the last cell present in this row.
+    hidden*: bool = false
+      ## Whether the row has `hidden="1"`.
+    outlineLevel*: int = -1
+      ## Outline level, or -1 when not specified.
 
   XlStreamSheet* = ref object
     ## A worksheet that can be streamed.
     name*: string
     part*: string
+    index*: int
+      ## Zero-based position in workbook order.
+    visibility*: XlSheetVisibility
+      ## Visibility from `workbook.xml`.
+    dimension*: XlCellRange
+      ## Declared `<dimension>` range, or an empty range when absent.
+    mergedCells*: seq[XlCellRange]
+      ## Merged ranges declared after `sheetData`.
+    columns*: seq[XlColumnRange]
+      ## Column definitions from `<cols>`.
     reader: XlReader
 
   SharedStringSpan = tuple[start, length: int]
@@ -111,6 +170,8 @@ type
     sheets: seq[XlStreamSheet]
     options: XlReaderOptions
     date1904: bool
+    definedNames*: seq[XlDefinedName]
+      ## All workbook and sheet-scoped defined names in workbook order.
     styleIsDate: seq[bool]
     sharedValues: seq[string]
     sharedData: string
@@ -157,6 +218,15 @@ proc attrInt(token: XlXmlToken, name: string, default: int): int =
   except ValueError:
     failStream("invalid integer attribute " & name & ": " & value)
 
+proc attrBool(token: XlXmlToken, name: string, default: bool): bool =
+  let value = token.attrString(name).toLowerAscii
+  if value.len == 0:
+    return default
+  case value
+  of "1", "true": true
+  of "0", "false": false
+  else: failStream("invalid boolean attribute " & name & ": " & value)
+
 proc `$`*(kind: XlStreamCellType): string =
   ## XML type code: `s`, `str`, `inlineStr`, `b`, `e`, `d`, `n` or the empty
   ## string for a gap cell.
@@ -177,6 +247,34 @@ proc `$`*(kind: XlStreamFormulaType): string =
   of sftNormal: "normal"
   of sftShared: "shared"
   of sftArray: "array"
+
+proc `$`*(visibility: XlSheetVisibility): string =
+  ## XML sheet state: `visible`, `hidden` or `veryHidden`.
+  case visibility
+  of svVisible: "visible"
+  of svHidden: "hidden"
+  of svVeryHidden: "veryHidden"
+
+proc isHidden*(sheet: XlStreamSheet): bool {.inline.} =
+  ## Whether the worksheet is hidden or very hidden.
+  sheet.visibility != svVisible
+
+proc isHidden*(row: XlStreamRow): bool {.inline.} =
+  ## Whether the row has `hidden="1"`.
+  row.hidden
+
+proc isHidden*(sheet: XlStreamSheet, col: int): bool =
+  ## Whether `col` falls inside a hidden `<col>` range. Later ranges override
+  ## earlier ones, as in the worksheet schema.
+  if col < 0 or col >= MaxCols:
+    failStream("column index outside Excel limits: " & $col)
+  for span in sheet.columns:
+    if col >= span.first and col <= span.last:
+      result = span.hidden
+
+proc isColumnHidden*(sheet: XlStreamSheet, col: int): bool {.inline.} =
+  ## Alias for `sheet.isHidden(col)`.
+  sheet.isHidden(col)
 
 proc isEmpty*(cell: XlStreamCell): bool {.inline.} =
   ## Whether `cell` is an empty placeholder.
@@ -234,6 +332,32 @@ proc parseCellRef(value: string): tuple[row, col: int] =
   if result.row < 0 or result.row >= MaxRows or
      result.col < 0 or result.col >= MaxCols:
     failStream("cell reference outside Excel limits: " & value)
+
+proc parseCellRange(value: string): XlCellRange =
+  ## Parse an A1 cell reference or range into normalized zero-based bounds.
+  let colon = value.find(':')
+  if colon < 0:
+    let cell = parseCellRef(value)
+    return XlCellRange(reference: value, firstRow: cell.row, firstCol: cell.col,
+                       lastRow: cell.row, lastCol: cell.col)
+  let
+    first = parseCellRef(value[0 ..< colon])
+    last = parseCellRef(value[colon + 1 .. ^1])
+  result = XlCellRange(
+    reference: value,
+    firstRow: min(first.row, last.row),
+    firstCol: min(first.col, last.col),
+    lastRow: max(first.row, last.row),
+    lastCol: max(first.col, last.col)
+  )
+
+proc mergedRangeAt*(sheet: XlStreamSheet, reference: string): XlCellRange =
+  ## First merged range that contains `reference`, or an empty range.
+  let cell = parseCellRef(reference)
+  for span in sheet.mergedCells:
+    if cell.row >= span.firstRow and cell.row <= span.lastRow and
+       cell.col >= span.firstCol and cell.col <= span.lastCol:
+      return span
 
 proc colLetters(col: int): string =
   if col < 0 or col >= MaxCols:
@@ -516,11 +640,17 @@ proc timeValue*(cell: XlStreamCell): Time =
   ## The same instant as `dateTimeValue`, as a `Time`.
   cell.dateTimeValue.toTime()
 
-proc parseWorkbookSheets(xml: string, date1904: var bool):
-    seq[tuple[name, rid: string]] =
-  var tokenizer = newXmlTokenizer()
+proc parseWorkbookSheets(xml: string, date1904: var bool,
+                         definedNames: var seq[XlDefinedName]):
+    seq[tuple[name, rid: string, visibility: XlSheetVisibility]] =
+  var
+    tokenizer = newXmlTokenizer()
+    inSheets = false
+    inDefinedNames = false
+    inDefinedName = false
+    definedText = ""
+    current = XlDefinedName()
   tokenizer.addChunk(xml, final = true)
-  var inSheets = false
   while true:
     let token = tokenizer.next()
     case token.kind
@@ -533,13 +663,48 @@ proc parseWorkbookSheets(xml: string, date1904: var bool):
       elif token.localIs("sheets"):
         inSheets = true
       elif inSheets and token.localIs("sheet"):
-        let name = token.attrString("name")
-        let rid = token.attrString("id")
+        let
+          name = token.attrString("name")
+          rid = token.attrString("id")
+          state = token.attrString("state").toLowerAscii
         if name.len > 0 and rid.len > 0:
-          result.add (name, rid)
-    else:
-      if token.kind == xtEnd and token.localIs("sheets"):
+          let visibility =
+            case state
+            of "", "visible": svVisible
+            of "hidden": svHidden
+            of "veryhidden": svVeryHidden
+            else: failStream("invalid sheet state " & state & " for " & name)
+          result.add (name, rid, visibility)
+      elif token.localIs("definedNames"):
+        inDefinedNames = true
+      elif inDefinedNames and token.localIs("definedName"):
+        inDefinedName = true
+        definedText = ""
+        current = XlDefinedName(
+          name: token.attrString("name"),
+          sheetIndex: token.attrInt("localSheetId", -1),
+          hidden: token.attrBool("hidden", false)
+        )
+        if current.name.len == 0:
+          failStream("definedName without a name")
+    of xtEnd:
+      if token.localIs("sheets"):
         inSheets = false
+      elif token.localIs("definedNames"):
+        inDefinedNames = false
+      elif inDefinedName and token.localIs("definedName"):
+        inDefinedName = false
+        current.value = definedText
+        definedNames.add current
+    of xtText, xtCData:
+      if inDefinedName:
+        definedText.add token.text.sliceString
+    else:
+      discard
+  for item in definedNames:
+    if item.sheetIndex >= result.len:
+      failStream("defined name " & item.name & " has invalid localSheetId " &
+                 $item.sheetIndex)
 
 proc relationshipTarget(rels: seq[XlRelationship], rid, suffix: string): string =
   for rel in rels:
@@ -779,6 +944,85 @@ proc sharedStringAt(reader: XlReader, index: int): string =
     let data = cast[ptr UncheckedArray[byte]](reader.sharedMemFile.mem)
     decodeSharedString(data, reader.sharedSpans[index])
 
+proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
+  ## Read `<dimension>`, `<cols>` and `<mergeCells>` in one bounded pass. The
+  ## `sheetData` elements are ignored here, so memory use does not depend on
+  ## the number of cells.
+  var
+    stream = reader.pkg.openPartStream(sheet.part)
+    tokenizer = newXmlTokenizer()
+    buffer: array[ChunkSize, byte]
+    inCols = false
+    inMerges = false
+    running = true
+
+  while running:
+    let got = stream.read(buffer)
+    if got > 0:
+      tokenizer.addChunk(buffer.toOpenArray(0, got - 1))
+    else:
+      tokenizer.addChunk([], final = true)
+
+    while running:
+      let token = tokenizer.next()
+      case token.kind
+      of xtNeedMore: break
+      of xtEof: running = false
+      else: discard
+      if not running:
+        break
+
+      case token.kind
+      of xtStart:
+        if token.localIs("dimension"):
+          let reference = token.attrString("ref")
+          if reference.len > 0:
+            sheet.dimension = parseCellRange(reference)
+        elif token.localIs("cols"):
+          inCols = true
+        elif inCols and token.localIs("col"):
+          let
+            first = token.attrInt("min", -1)
+            last = token.attrInt("max", first)
+          if first < 1 or last > MaxCols or first > last:
+            failStream("invalid column range in " & sheet.part & ": " &
+                       $first & ":" & $last)
+          let widthText = token.attrString("width")
+          var width = -1.0
+          if widthText.len > 0:
+            try:
+              width = parseFloat(widthText)
+            except ValueError:
+              failStream("invalid column width in " & sheet.part & ": " &
+                         widthText)
+          sheet.columns.add XlColumnRange(
+            first: first - 1,
+            last: last - 1,
+            hidden: token.attrBool("hidden", false),
+            width: width,
+            outlineLevel: token.attrInt("outlineLevel", -1)
+          )
+        elif token.localIs("mergeCells"):
+          inMerges = true
+        elif inMerges and token.localIs("mergeCell"):
+          let reference = token.attrString("ref")
+          if reference.len == 0:
+            failStream("mergeCell without a ref in " & sheet.part)
+          sheet.mergedCells.add parseCellRange(reference)
+      of xtEnd:
+        if token.localIs("cols"):
+          inCols = false
+        elif token.localIs("mergeCells"):
+          inMerges = false
+      else:
+        discard
+
+    if got == 0:
+      break
+
+  if tokenizer.next().kind == xtNeedMore:
+    failStream("incomplete worksheet XML: " & sheet.part)
+
 proc openReader*(path: string, options = defaultReaderOptions()): XlReader =
   ## Open `path` for streaming reads without loading whole worksheets.
   ## `options` selects how `sharedStrings.xml` is stored and decoded.
@@ -800,15 +1044,20 @@ proc openReader*(path: string, options = defaultReaderOptions()): XlReader =
       workbookXml = result.pkg.readPart(workbookPart)
       rels = result.pkg.relationships(workbookPart)
     var date1904 = false
-    for item in parseWorkbookSheets(workbookXml, date1904):
+    for item in parseWorkbookSheets(workbookXml, date1904,
+                                    result.definedNames):
       result.sheets.add XlStreamSheet(
         name: item.name,
         part: relationshipTarget(rels, item.rid, "/worksheet"),
+        index: result.sheets.len,
+        visibility: item.visibility,
         reader: result
       )
     result.date1904 = date1904
     result.loadStyles(workbookPart)
     result.loadSharedStrings(workbookPart)
+    for sheet in result.sheets:
+      result.loadSheetMetadata(sheet)
   except CatchableError:
     result.cleanupSharedStrings()
     result.pkg.close()
@@ -848,9 +1097,19 @@ proc sheet*(reader: XlReader, index: int): XlStreamSheet =
     failStream("sheet index out of range: " & $index)
   reader.sheets[normalized]
 
-proc buildRow(index: int, cells: Table[int, XlStreamCell]): XlStreamRow =
+proc definedNamesFor*(sheet: XlStreamSheet): seq[XlDefinedName] =
+  ## Defined names visible from `sheet`: workbook-scoped names plus names whose
+  ## `localSheetId` points at this worksheet.
+  for item in sheet.reader.definedNames:
+    if item.sheetIndex == -1 or item.sheetIndex == sheet.index:
+      result.add item
+
+proc buildRow(index: int, cells: Table[int, XlStreamCell],
+              hidden: bool, outlineLevel: int): XlStreamRow =
   result.index = index
   result.number = index + 1
+  result.hidden = hidden
+  result.outlineLevel = outlineLevel
   var maxCol = -1
   for col in cells.keys:
     if col > maxCol:
@@ -919,6 +1178,8 @@ iterator rows*(sheet: XlStreamSheet): XlStreamRow =
     inInlineText = false
     rowIndex = 0
     nextRow = 0
+    rowHidden = false
+    rowOutline = -1
     lastCol = -1
     col = 0
     refText = ""
@@ -961,6 +1222,8 @@ iterator rows*(sheet: XlStreamSheet): XlStreamRow =
           if rowIndex > nextRow:
             for gap in nextRow ..< rowIndex:
               yield XlStreamRow(index: gap, number: gap + 1, cells: @[])
+          rowHidden = token.attrBool("hidden", false)
+          rowOutline = token.attrInt("outlineLevel", -1)
           nextRow = rowIndex + 1
           inRow = true
           cells.clear()
@@ -1040,7 +1303,7 @@ iterator rows*(sheet: XlStreamSheet): XlStreamRow =
             formulaType, formulaRef, sharedIndex, style)
           inCell = false
         elif token.localIs("row") and inRow:
-          yield buildRow(rowIndex, cells)
+          yield buildRow(rowIndex, cells, rowHidden, rowOutline)
           inRow = false
         elif token.localIs("sheetData"):
           inSheetData = false

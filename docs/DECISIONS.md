@@ -441,3 +441,24 @@ the code.
   streamed cell the same usable formula text that Excel would show in the
   formula bar. `cachedValue` is an explicit alias for the cell value so callers
   do not have to rely on the cell type to find the stored result.
+
+## 2026-11-28 — Streaming sheet metadata
+
+- **Decision:** `openReader` parses workbook sheet states and defined names with
+  the existing tokenizer, then performs one bounded pass over each worksheet to
+  collect `<dimension>`, `<cols>` and `<mergeCells>`. `XlStreamRow` receives
+  `hidden` and `outlineLevel` from each `<row>` while rows are streamed. Public
+  helpers are `isHidden` (sheet, row or column), `isColumnHidden`,
+  `definedNamesFor` and `mergedRangeAt`. Ranges are normalized into
+  `XlCellRange` with zero-based inclusive bounds, and column spans into
+  `XlColumnRange`.
+- **Discarded alternative:** parse metadata only while yielding rows and expose
+  it after iteration, or load each worksheet into a DOM to read its header and
+  footer.
+- **Reason:** merged cells occur after `sheetData`, so a single row pass cannot
+  make them available before iteration starts. A tokenizer pass that ignores
+  cell text keeps memory independent of sheet size, even though it adds one
+  extra read of each part; this preserves bounded memory and avoids a second
+  parser. Normalized bounds make hidden-column and merge lookups cheap without
+  repeating A1 parsing for each cell. Column ranges are kept in document order
+  so later definitions override earlier ones, matching worksheet semantics.

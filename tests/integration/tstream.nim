@@ -483,6 +483,136 @@ proc assertFormulas(root: string) =
     removeDir(tempDir)
   echo "tstream: normal, shared and array formulas read and expanded correctly"
 
+proc assertSheetMetadata(root: string) =
+  let hiddenPath = root / "tests" / "fixtures" / "apache_poi" /
+    "TwoSheetsOneHidden.xlsx"
+  let hiddenReader = openReader(hiddenPath)
+  try:
+    doAssert hiddenReader.count == 2
+    doAssert hiddenReader.sheet(0).name == "Sheet1"
+    doAssert hiddenReader.sheet(0).visibility == svHidden
+    doAssert hiddenReader.sheet(0).isHidden
+    doAssert $hiddenReader.sheet(0).visibility == "hidden"
+    doAssert not hiddenReader.sheet(1).isHidden
+    doAssert hiddenReader.sheet(1).visibility == svVisible
+    doAssert hiddenReader.sheet(0).dimension.reference == "A1"
+  finally:
+    hiddenReader.close()
+
+  let namesPath = root / "tests" / "fixtures" / "openpyxl" /
+    "hidden_sheets.xlsx"
+  let namesReader = openReader(namesPath)
+  try:
+    doAssert namesReader.count == 3
+    doAssert namesReader.sheet(1).visibility == svHidden
+    doAssert namesReader.sheet(2).visibility == svVeryHidden
+    doAssert $namesReader.sheet(2).visibility == "veryHidden"
+    doAssert namesReader.definedNames.len == 4
+    doAssert namesReader.definedNames[0].name == "name"
+    doAssert namesReader.definedNames[0].value == "\"charlie\""
+    doAssert namesReader.definedNames[0].sheetIndex == -1
+    doAssert not namesReader.definedNames[0].hidden
+    doAssert namesReader.definedNames[1].name == "pi"
+    doAssert namesReader.definedNames[1].value == "41699"
+    doAssert namesReader.definedNames[2].name == "_xlnm.Print_Area"
+    doAssert namesReader.definedNames[2].sheetIndex == 0
+    doAssert namesReader.definedNames[2].value.contains("$A$1:$D$5")
+    doAssert namesReader.definedNames[3].name == "_xlnm.Print_Titles"
+    doAssert namesReader.sheet(0).definedNamesFor.len == 4
+    doAssert namesReader.sheet(1).definedNamesFor.len == 2
+  finally:
+    namesReader.close()
+
+  let strictNamesPath = root / "tests" / "fixtures" / "calamine" /
+    "strict_iso_paths.xlsx"
+  let strictNamesReader = openReader(strictNamesPath)
+  try:
+    doAssert strictNamesReader.definedNames.len == 1
+    let item = strictNamesReader.definedNames[0]
+    doAssert item.name == "_xlnm._FilterDatabase"
+    doAssert item.sheetIndex == 0
+    doAssert item.hidden
+    doAssert item.value.contains("ml_out!$A$1:$R$76")
+  finally:
+    strictNamesReader.close()
+
+  let hidePath = root / "tests" / "fixtures" / "closedxml" /
+    "HideUnhide.xlsx"
+  let hideReader = openReader(hidePath)
+  try:
+    let sheet = hideReader.sheet(0)
+    doAssert sheet.dimension.reference == "A1:C3"
+    doAssert sheet.dimension.firstRow == 0
+    doAssert sheet.dimension.firstCol == 0
+    doAssert sheet.dimension.lastRow == 2
+    doAssert sheet.dimension.lastCol == 2
+    doAssert sheet.columns.len == 3
+    doAssert sheet.isHidden(0)
+    doAssert not sheet.isHidden(1)
+    doAssert sheet.isColumnHidden(2)
+    doAssert sheet.columns[0].width > 9.0
+    doAssert sheet.columns[2].outlineLevel == -1
+    var rows: seq[XlStreamRow] = @[]
+    for row in sheet.rows:
+      rows.add row
+    doAssert rows.len == 3
+    doAssert rows[0].hidden
+    doAssert rows[0].isHidden
+    doAssert not rows[1].hidden
+    doAssert rows[2].hidden
+    doAssert rows[1].outlineLevel == -1
+  finally:
+    hideReader.close()
+
+  let errorsPath = root / "tests" / "fixtures" / "calamine" / "errors.xlsx"
+  let errorsMetadataReader = openReader(errorsPath)
+  try:
+    var rows: seq[XlStreamRow] = @[]
+    for row in errorsMetadataReader.sheet(0).rows:
+      rows.add row
+    doAssert rows.len == 20
+    doAssert rows[19].number == 20
+    doAssert rows[19].hidden
+    doAssert errorsMetadataReader.sheet(0).dimension.reference == "A1:A20"
+  finally:
+    errorsMetadataReader.close()
+
+  let strictPath = root / "tests" / "fixtures" / "apache_poi" /
+    "SimpleStrict.xlsx"
+  let strictReader = openReader(strictPath)
+  try:
+    doAssert strictReader.sheet(1).dimension.reference == "A1:F7"
+    doAssert strictReader.sheet(1).dimension.lastRow == 6
+    doAssert strictReader.sheet(1).dimension.lastCol == 5
+  finally:
+    strictReader.close()
+
+  let samplePath = root / "tests" / "fixtures" / "openpyxl" / "sample.xlsx"
+  let sampleReader = openReader(samplePath)
+  try:
+    let sheet = sampleReader.sheet(0)
+    doAssert sheet.dimension.reference == "A1:Z150"
+    doAssert sheet.dimension.lastRow == 149
+    doAssert sheet.dimension.lastCol == 25
+    doAssert sheet.mergedCells.len == 17
+    let merged = sheet.mergedRangeAt("E89")
+    doAssert merged.reference == "D89:H89"
+    doAssert merged.firstRow == 88
+    doAssert merged.firstCol == 3
+    doAssert merged.lastRow == 88
+    doAssert merged.lastCol == 7
+    doAssert sheet.mergedRangeAt("A1").reference == ""
+    var rows: seq[XlStreamRow] = @[]
+    for row in sheet.rows:
+      if rows.len == 5:
+        break
+      rows.add row
+    doAssert rows[4].hidden
+    doAssert rows[4].outlineLevel == 1
+  finally:
+    sampleReader.close()
+  echo "tstream: sheet visibility, dimensions, merges, names and hidden rows/columns work"
+
 proc assertSharedStringModes(root: string) =
   doAssert defaultReaderOptions().sharedStrings == ssmMemory
   let (dirFile, tempDir) = createTempFile("xl-stream-modes-", ".dir", getTempDir())
@@ -531,6 +661,7 @@ proc main() =
   assertCraftedTypes(root)
   assertDateSystems(root)
   assertFormulas(root)
+  assertSheetMetadata(root)
   assertSharedStringModes(root)
 
 when isMainModule:

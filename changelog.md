@@ -1,5 +1,11 @@
 Unreleased
 ----------
+* Add worksheet metadata to the streaming reader: `XlStreamSheet` now exposes
+  visibility, declared dimension, merged ranges, column definitions and defined
+  names, while `XlStreamRow` carries `hidden` and `outlineLevel`. Add helpers
+  `isHidden`, `isColumnHidden`, `definedNamesFor` and `mergedRangeAt`. Metadata
+  is collected in bounded tokenizer passes; tests cover hidden/very hidden
+  sheets, Strict dimensions, prefixed `<col>` elements, hidden rows and merges.
 * Add formula reading to the streaming reader. `XlStreamCell` now exposes
   `formulaType`, `formulaRef`, `sharedIndex`, `hasFormula` and `cachedValue`.
   Normal, shared and array formulas are distinguished; shared masters are
