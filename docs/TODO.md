@@ -270,6 +270,7 @@ sub-tasks are merged.
   content types. `tests/unit/tdocprops.nim` checks XML parity against
   Excel-shaped reference parts, typed round-trip, the unchanged default output
   and validation of custom property names/kinds.
-- [ ] **5.9d Documentation closeout** — update `docs/COMPAT.md`,
-  `tests/PARITY.md`, `docs/DECISIONS.md`, `changelog.md`, `AGENTS.md` and
-  `docs/TODO.md` after the preceding tasks pass.
+- [x] **5.9d Documentation closeout** — `docs/COMPAT.md` records full property
+  read/write/preserve support, `tests/PARITY.md` lists preservation, typed read
+  and typed write parity, and `docs/DECISIONS.md`, `changelog.md`, `AGENTS.md`
+  and `docs/TODO.md` close the phase.

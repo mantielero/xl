@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Close Phase 5.9 document properties. `docs/COMPAT.md` and `tests/PARITY.md`
+  document read, write and preservation support, with tests in
+  `tests/unit/tdocprops.nim`.
 * Add `setProperties` to the streaming writer. Core, extended and custom
   document properties are emitted on close with escaped values, OPC metadata
   and validation; XML parity and typed round-trip tests cover all four custom

@@ -4,6 +4,19 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.9 closeout
+
+- **Decision:** close Phase 5.9 with lossless preservation, typed reading and
+  typed writing of core, extended and custom document properties. The shared
+  `XlDocumentProperties` type and the tests in `tests/unit/tdocprops.nim` are
+  the executable contract; `docs/COMPAT.md` and
+  `tests/PARITY.md` describe the fidelity.
+- **Discarded alternative:** keep properties as an opaque legacy-only feature
+  or add a separate property model for the streaming writer.
+- **Reason:** property parts are small, appear in nearly every workbook and
+  were already partially typed in legacy code, so one shared model closes the
+  read/write gap while the raw-byte snapshot keeps edits lossless.
+
 ## 2026-11-29 — Phase 5.9c typed property writing
 
 - **Decision:** `XlStreamingWriter.setProperties` accepts the same

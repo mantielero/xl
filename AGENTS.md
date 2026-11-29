@@ -170,7 +170,7 @@ marked done only when all of its sub-tasks are merged.
 - [x] **5.6 Images:** `drawingN.xml` with oneCell/twoCell/absolute anchors; dimensions read from the PNG/JPEG/GIF/BMP header.
 - [x] **5.7 Charts:** **first preserve them on edit**; afterwards, create bar/column, line, pie and scatter charts.
 - [x] **5.8 Preserve only:** pivot tables, slicers, form controls, embedded objects, external links, `vbaProject.bin` (`.xlsm`) with its relationships and content types.
-- [ ] **5.9 Document properties:** `core.xml`, `app.xml`, `custom.xml`.
+- [x] **5.9 Document properties:** `core.xml`, `app.xml`, `custom.xml`.
 - [ ] **5.10 Sparklines** (x14 extension).
 
 ### Phase 6 — Advanced security and encryption
