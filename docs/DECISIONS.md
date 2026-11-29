@@ -4,6 +4,24 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.7b typed chart reader
+
+- **Decision:** always parse small `chartN.xml` parts for metadata when sheet
+  metadata is enabled, and expose raw chart XML only through
+  `XlReaderOptions.readChartData`. Drawing parts are parsed once into both
+  `sheet.images` and `sheet.charts`; unsupported plot types are reported as
+  `xctUnknown` while their raw XML remains available. Anchor extents are read
+  from the picture's `spPr/xfrm/ext` or the graphic frame's `xfrm/ext`, never
+  from unrelated `a:ext` elements in extension lists.
+- **Discarded alternative:** always load and retain every chart part as a
+  string, or use a generic DOM for the Excel-critical drawing part. Both would
+  raise memory use for chart-heavy workbooks; the span DOM already preserves
+  unknown content without a new dependency.
+- **Reason:** chart metadata stays bounded and consistent with the existing
+  image reader options, while callers that need full chart XML can opt in.
+  Restricting extent lookup avoids confusing OOXML extension elements with
+  drawing geometry.
+
 ## 2026-11-29 — Phase 5.7a chart preservation baseline
 
 - **Decision:** keep chart preservation in a dedicated `tests/unit/tcharts.nim`

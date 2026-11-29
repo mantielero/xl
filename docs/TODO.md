@@ -204,10 +204,12 @@ sub-tasks are merged.
   relationship and embedded workbook derived from that fixture are also kept
   byte for byte. Content types are compared only for chart parts because the
   legacy writer removes `calcChain` by design.
-- [ ] **5.7b Typed chart reader** — expose chart type, title, series, category
-  and value references, anchor geometry and raw chart XML through
-  `sheet.charts`, honour `readSheetMetadata`, and reject malformed parts
-  without touching unknown chart extensions.
+- [x] **5.7b Typed chart reader** — `sheet.charts` reports chart type, cached
+  title, series with cached names and category/value references, anchor
+  geometry, drawing/chart part names and raw anchor XML. `readChartData` opts
+  into raw chart XML and `readSheetMetadata: false` skips chart parsing.
+  `tests/unit/tcharts.nim` covers the six licensed line charts, both option
+  values, chart-only drawings and malformed chart XML.
 - [ ] **5.7c Streaming line chart writer** — add `setCharts` with a typed
   `XlChart` record, emit `graphicFrame` anchors, chart parts, drawing and
   worksheet relationships and content types, and prove XML parity against the

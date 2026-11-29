@@ -1,5 +1,9 @@
 Unreleased
 ----------
+* Add a typed chart reader. `sheet.charts` exposes chart type, title, series,
+  references, anchor geometry and raw XML; `readChartData` makes chart part
+  bytes opt-in. Tests cover the licensed six-chart fixture, option handling,
+  chart-only drawings and malformed chart parts.
 * Verify Phase 5.7a chart preservation. All six licensed chart parts, drawing
   relationships and a synthetic `externalData` part survive a legacy cell edit
   byte for byte. Tests are in `tests/unit/tcharts.nim`.
