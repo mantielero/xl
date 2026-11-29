@@ -4,6 +4,61 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.9 closeout
+
+- **Decision:** close Phase 5.9 with lossless preservation, typed reading and
+  typed writing of core, extended and custom document properties. The shared
+  `XlDocumentProperties` type and the tests in `tests/unit/tdocprops.nim` are
+  the executable contract; `docs/COMPAT.md` and
+  `tests/PARITY.md` describe the fidelity.
+- **Discarded alternative:** keep properties as an opaque legacy-only feature
+  or add a separate property model for the streaming writer.
+- **Reason:** property parts are small, appear in nearly every workbook and
+  were already partially typed in legacy code, so one shared model closes the
+  read/write gap while the raw-byte snapshot keeps edits lossless.
+
+## 2026-11-29 — Phase 5.9c typed property writing
+
+- **Decision:** `XlStreamingWriter.setProperties` accepts the same
+  `XlDocumentProperties` object returned by the reader. Fields are emitted in
+  the ECMA-376 order used by the licensed Excel fixtures; `created`/`modified`
+  carry `xsi:type="dcterms:W3CDTF"`. Custom properties use the Excel format id,
+  sequential `pid` values starting at 2, and `vt` tags matching the typed kind.
+- **Discarded alternative:** reuse the legacy `XlProperties` serializer or
+  always emit a fixed property set as the writer did before.
+- **Reason:** the reader/writer share one type, so a property round-trip needs
+  no conversion. The fixed minimal parts remain the default for callers that
+  never call `setProperties`, keeping the existing output contract intact.
+
+## 2026-11-29 — Phase 5.9b typed property reading
+
+- **Decision:** `XlReader.properties` is an `XlDocumentProperties` object with
+  the 13 legacy fields plus typed custom properties. Property parts are located
+  by relationship kind with a conventional-name fallback, and parsed with the
+  span DOM by local name so Strict namespaces need no separate code path.
+  Reading is enabled by default and can be disabled with
+  `XlReaderOptions.readDocumentProperties`.
+- **Discarded alternative:** reuse the legacy `XlProperties` type and its
+  XML-tree parser, or read every package part eagerly into memory.
+- **Reason:** the legacy type has no custom properties and depends on the old
+  DOM; the span DOM keeps this pass bounded. Local-name matching already proved
+  robust for other small parts, and a dangling relationship must not fail a
+  read.
+
+## 2026-11-29 — Phase 5.9a lossless document properties
+
+- **Decision:** legacy `load` snapshots the typed properties and the raw
+  `core.xml`/`app.xml` bytes. `save` copies the original bytes when the typed
+  values are unchanged; when a field changes, only that field is rewritten and
+  all other elements (including empty ones and unknown fields such as
+  `dc:language`, `cp:revision` or `TitlesOfParts`) are left intact.
+- **Discarded alternative:** continue serialising both parts from the 13-field
+  typed view on every save, or add typed fields for every known property.
+- **Reason:** the previous behaviour dropped empty known elements and changed
+  the XML declaration and namespace order on every edit, violating the
+  lossless default. Snapshotting the raw parts gives byte-for-byte fidelity
+  for untouched properties without expanding the typed API.
+
 ## 2026-11-29 — Phase 5.8 closeout
 
 - **Decision:** close Phase 5.8 as preserve-only. External links, macros, pivot

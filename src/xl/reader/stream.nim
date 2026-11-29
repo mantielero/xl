@@ -55,6 +55,9 @@ type
     readChartData*: bool = false
       ## Load raw chart XML into `XlChart.data`. Chart metadata is always read;
       ## keeping the XML opt-in bounds memory for chart-heavy workbooks.
+    readDocumentProperties*: bool = true
+      ## Read `docProps/core.xml`, `app.xml` and `custom.xml` into
+      ## `XlReader.properties`; disable when only cell data is needed.
 
   XlStreamCellType* = enum
     ## Typed value of a streamed cell.
@@ -563,6 +566,43 @@ type
     partName*: string
       ## OPC part that supplied this note.
 
+  XlCustomPropertyType* = enum
+    ## Value type of a custom document property.
+    xcptText
+      ## A `vt:lpstr` or `vt:lpwstr` value.
+    xcptNumber
+      ## An integer or floating-point `vt` value.
+    xcptBoolean
+      ## A `vt:bool` value.
+    xcptDate
+      ## A `vt:date`/`vt:filetime` value; the raw text is kept.
+    xcptUnknown
+      ## An unrecognised `vt` element; the raw text is still available.
+
+  XlCustomProperty* = object
+    ## One `<property>` from `docProps/custom.xml`.
+    name*: string
+    value*: string
+      ## Text of the typed value child, decoded by the XML tokenizer.
+    kind*: XlCustomPropertyType
+
+  XlDocumentProperties* = object
+    ## Core, extended and custom document properties of a workbook.
+    title*: string
+    subject*: string
+    creator*: string
+    keywords*: string
+    description*: string
+    lastModifiedBy*: string
+    created*: string
+    modified*: string
+    category*: string
+    contentStatus*: string
+    application*: string
+    manager*: string
+    company*: string
+    custom*: seq[XlCustomProperty]
+
   XlImageAnchorKind* = enum
     ## Anchor model used by a worksheet picture.
     xiakUnknown
@@ -784,6 +824,8 @@ type
     date1904: bool
     definedNames*: seq[XlDefinedName]
       ## All workbook and sheet-scoped defined names in workbook order.
+    properties*: XlDocumentProperties
+      ## Core, extended and custom document properties; empty when disabled.
     styleIsDate: seq[bool]
     sharedValues: seq[string]
     sharedRiches: seq[XlRiches]
@@ -2745,6 +2787,97 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
   if tokenizer.next().kind == xtNeedMore:
     failStream("incomplete worksheet XML: " & sheet.part)
 
+proc documentPropertyPart(reader: XlReader, suffix, fallback: string): string =
+  ## Resolve a document-property part through package relationships, falling
+  ## back to the conventional OPC name when the relationship is absent.
+  for rel in reader.pkg.relationships():
+    if rel.mode == tmInternal and rel.kind.endsWith(suffix) and
+       rel.target.len > 0 and reader.pkg.hasPart(rel.target):
+      return rel.target
+  if reader.pkg.hasPart(fallback): fallback else: ""
+
+proc propertyNodeText(node: XlSpandomNode): string =
+  ## Concatenate decoded text from a property node and its descendants.
+  if node == nil: return ""
+  for child in node.children:
+    if child.name.len == 0:
+      result.add child.text
+    else:
+      result.add propertyNodeText(child)
+
+proc customPropertyKind(localName: string): XlCustomPropertyType =
+  case localName
+  of "lpstr", "lpwstr": xcptText
+  of "i1", "i2", "i4", "i8", "int", "r4", "r8", "decimal": xcptNumber
+  of "bool": xcptBoolean
+  of "date", "filetime": xcptDate
+  else: xcptUnknown
+
+proc parseCustomProperties(partName, xml: string): seq[XlCustomProperty] =
+  var doc: XlXmlSpanDom
+  try:
+    doc = parseSpandom(xml)
+  except CatchableError:
+    failStream("invalid document properties XML: " & partName)
+  for node in doc.root.children:
+    if node.name.len == 0 or node.localName != "property":
+      continue
+    var item = XlCustomProperty(name: node.attrValue("name"))
+    for valueNode in node.children:
+      if valueNode.name.len == 0:
+        continue
+      item.kind = customPropertyKind(valueNode.localName)
+      item.value = propertyNodeText(valueNode)
+      break
+    result.add item
+
+proc readCoreProperties(partName, xml: string,
+                        props: var XlDocumentProperties) =
+  var doc: XlXmlSpanDom
+  try:
+    doc = parseSpandom(xml)
+  except CatchableError:
+    failStream("invalid core properties XML: " & partName)
+  let root = doc.root
+  props.title = propertyNodeText(root.findChild("title"))
+  props.subject = propertyNodeText(root.findChild("subject"))
+  props.creator = propertyNodeText(root.findChild("creator"))
+  props.keywords = propertyNodeText(root.findChild("keywords"))
+  props.description = propertyNodeText(root.findChild("description"))
+  props.lastModifiedBy = propertyNodeText(root.findChild("lastModifiedBy"))
+  props.created = propertyNodeText(root.findChild("created"))
+  props.modified = propertyNodeText(root.findChild("modified"))
+  props.category = propertyNodeText(root.findChild("category"))
+  props.contentStatus = propertyNodeText(root.findChild("contentStatus"))
+
+proc readAppProperties(partName, xml: string,
+                       props: var XlDocumentProperties) =
+  var doc: XlXmlSpanDom
+  try:
+    doc = parseSpandom(xml)
+  except CatchableError:
+    failStream("invalid extended properties XML: " & partName)
+  let root = doc.root
+  props.application = propertyNodeText(root.findChild("Application"))
+  props.manager = propertyNodeText(root.findChild("Manager"))
+  props.company = propertyNodeText(root.findChild("Company"))
+
+proc loadDocumentProperties(reader: XlReader) =
+  let corePart = reader.documentPropertyPart("/metadata/core-properties",
+                                             "docProps/core.xml")
+  if corePart.len > 0:
+    readCoreProperties(corePart, reader.pkg.readPart(corePart),
+                       reader.properties)
+  let appPart = reader.documentPropertyPart("/extended-properties",
+                                            "docProps/app.xml")
+  if appPart.len > 0:
+    readAppProperties(appPart, reader.pkg.readPart(appPart), reader.properties)
+  let customPart = reader.documentPropertyPart("/custom-properties",
+                                               "docProps/custom.xml")
+  if customPart.len > 0:
+    reader.properties.custom = parseCustomProperties(customPart,
+      reader.pkg.readPart(customPart))
+
 proc openReader*(path: string, options = defaultReaderOptions()): XlReader =
   ## Open `path` for streaming reads without loading whole worksheets.
   ## `options` selects how `sharedStrings.xml` is stored and decoded.
@@ -2779,6 +2912,8 @@ proc openReader*(path: string, options = defaultReaderOptions()): XlReader =
     result.date1904 = date1904
     result.loadStyles(workbookPart)
     result.loadSharedStrings(workbookPart)
+    if result.options.readDocumentProperties:
+      result.loadDocumentProperties()
     if result.options.readSheetMetadata:
       for sheet in result.sheets:
         result.loadTables(sheet)

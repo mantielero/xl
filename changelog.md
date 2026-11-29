@@ -1,5 +1,19 @@
 Unreleased
 ----------
+* Close Phase 5.9 document properties. `docs/COMPAT.md` and `tests/PARITY.md`
+  document read, write and preservation support, with tests in
+  `tests/unit/tdocprops.nim`.
+* Add `setProperties` to the streaming writer. Core, extended and custom
+  document properties are emitted on close with escaped values, OPC metadata
+  and validation; XML parity and typed round-trip tests cover all four custom
+  value kinds.
+* Add typed document properties to the streaming reader:
+  `XlReader.properties` exposes core, extended and custom values, with a
+  `readDocumentProperties` option to skip them.
+* Fix: legacy `save` no longer rewrites `docProps/core.xml` and
+  `docProps/app.xml` when document properties were not changed, preserving
+  unknown fields, empty elements and the original XML declaration.
+* Pin Phase 5.9a document-property preservation in `tests/unit/tdocprops.nim`.
 * Close Phase 5.8 preserve-only features. `docs/COMPAT.md` and `tests/PARITY.md`
   document macro-enabled and opaque OPC part preservation, with tests in
   `tests/unit/tpreserve.nim`.

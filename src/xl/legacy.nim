@@ -183,6 +183,9 @@ type
     rels: XlRels
     types: XlTypes
     properties: XlProperties
+    propertiesSnapshot: XlProperties
+    propertiesRaw: tuple[core, app: string]
+    hasPropertySnapshot: bool
     active: int
     experimental: bool
 
@@ -1500,7 +1503,8 @@ proc load(x: var XlProperties, core: XlNode, app: XlNode) =
   if app.hasChild(NsExtendedProperties\"Manager", xn): x.manager = xn.innerText
   if app.hasChild(NsExtendedProperties\"Company", xn): x.company = xn.innerText
 
-proc save(x: XlProperties, core: XlNode, app: XlNode): tuple[core: XlNode, app: XlNode] =
+proc save(x: XlProperties, core: XlNode, app: XlNode,
+          original: XlProperties): tuple[core: XlNode, app: XlNode] =
   result.core = core.dup()
   result.app = app.dup()
 
@@ -1510,26 +1514,32 @@ proc save(x: XlProperties, core: XlNode, app: XlNode): tuple[core: XlNode, app: 
   result.core.addNameSpace(NsXSI, "xsi")
   result.app.addNameSpace(NsExtendedProperties)
 
-  template setText(xn: XlNode, tag: XlNsName, text: string): untyped =
-    if text != "":
-      xn.replace(xn.newXlNode(tag, text))
-    else:
-      xn.delete(tag)
+  template setText(xn: XlNode, tag: XlNsName, text, previous: string): untyped =
+    # Untouched fields keep their original bytes, including empty elements and
+    # attributes. Only values that actually changed are rewritten.
+    if text != previous:
+      if text != "":
+        xn.replace(xn.newXlNode(tag, text))
+      else:
+        xn.delete(tag)
 
-  result.core.setText(NsDc\"title", x.title)
-  result.core.setText(NsDc\"subject", x.subject)
-  result.core.setText(NsDc\"creator", x.creator)
-  result.core.setText(NsCoreProperties\"keywords", x.keywords)
-  result.core.setText(NsDc\"description", x.description)
-  result.core.setText(NsCoreProperties\"lastModifiedBy", x.lastModifiedBy)
-  result.core.setText(NsDcTerms\"created", x.created)
-  result.core.setText(NsDcTerms\"modified", x.modified)
-  result.core.setText(NsCoreProperties\"category", x.category)
-  result.core.setText(NsCoreProperties\"contentStatus", x.contentStatus)
+  result.core.setText(NsDc\"title", x.title, original.title)
+  result.core.setText(NsDc\"subject", x.subject, original.subject)
+  result.core.setText(NsDc\"creator", x.creator, original.creator)
+  result.core.setText(NsCoreProperties\"keywords", x.keywords, original.keywords)
+  result.core.setText(NsDc\"description", x.description, original.description)
+  result.core.setText(NsCoreProperties\"lastModifiedBy", x.lastModifiedBy,
+                      original.lastModifiedBy)
+  result.core.setText(NsDcTerms\"created", x.created, original.created)
+  result.core.setText(NsDcTerms\"modified", x.modified, original.modified)
+  result.core.setText(NsCoreProperties\"category", x.category, original.category)
+  result.core.setText(NsCoreProperties\"contentStatus", x.contentStatus,
+                      original.contentStatus)
 
-  result.app.setText(NsExtendedProperties\"Application", x.application)
-  result.app.setText(NsExtendedProperties\"Manager", x.manager)
-  result.app.setText(NsExtendedProperties\"Company", x.company)
+  result.app.setText(NsExtendedProperties\"Application", x.application,
+                     original.application)
+  result.app.setText(NsExtendedProperties\"Manager", x.manager, original.manager)
+  result.app.setText(NsExtendedProperties\"Company", x.company, original.company)
 
   if result.core.hasChild(NsDcTerms\"created", xn): xn[NsXSI\"type"] = "dcterms:W3CDTF"
   if result.core.hasChild(NsDcTerms\"modified", xn): xn[NsXSI\"type"] = "dcterms:W3CDTF"
@@ -2205,9 +2215,15 @@ proc saveContents(xw: XlWorkbook, mime = MimeSheetMain): Table[string, XlObject]
   for (file, obj) in xw.saveSheetRecords(mime):
     result[file] = obj
 
-  let (core, app) = xw.properties.save(xw{DocPropsCore}, xw{DocPropsApp})
-  result[DocPropsCore] = newXlObject(core)
-  result[DocPropsApp] = newXlObject(app)
+  if xw.hasPropertySnapshot and xw.properties == xw.propertiesSnapshot:
+    # No property was changed: copy both parts exactly as they were loaded.
+    result[DocPropsCore] = newXlObject(xw.propertiesRaw.core)
+    result[DocPropsApp] = newXlObject(xw.propertiesRaw.app)
+  else:
+    let (core, app) = xw.properties.save(xw{DocPropsCore}, xw{DocPropsApp},
+                                        xw.propertiesSnapshot)
+    result[DocPropsCore] = newXlObject(core)
+    result[DocPropsApp] = newXlObject(app)
 
 proc save*(xw: XlWorkbook, path: string) =
   ## Save XlWorkbook object into an xlsx, xlsm or xltx file.
@@ -2335,7 +2351,14 @@ proc load*(path: string, experimental = false): XlWorkbook =
   result.sharedStyles.load(result{Styles})
 
   result.createProperties() # ensure DocPropsCore and DocPropsApp exists
+  # Keep the original bytes and typed values before the accessors parse the two
+  # parts; if nothing changes the save path can copy them verbatim.
+  let coreRaw = result.contents[DocPropsCore].raw
+  let appRaw = result.contents[DocPropsApp].raw
   result.properties.load(result{DocPropsCore}, result{DocPropsApp})
+  result.propertiesSnapshot = result.properties
+  result.propertiesRaw = (core: coreRaw, app: appRaw)
+  result.hasPropertySnapshot = coreRaw.len > 0 and appRaw.len > 0
 
 proc standardizeIndex(xw: XlWorkbook, index: int): int {.inline.} =
   result = if index < 0: xw.sheets.len + index else: index

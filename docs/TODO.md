@@ -250,3 +250,27 @@ sub-tasks are merged.
   and preserve-only support, `tests/PARITY.md` lists external-link, macro, pivot
   and slicer/control/OLE preservation, `docs/DECISIONS.md` and `changelog.md`
   capture the decisions and changes, and `AGENTS.md` marks Phase 5.8 complete.
+
+### Phase 5.9 — Document properties
+
+- [x] **5.9a Lossless property preservation** — `tests/unit/tdocprops.nim` pins
+  byte-identical core/extended/custom parts after a legacy cell edit, and
+  checks that changing one typed field keeps unknown fields and empty elements.
+  Legacy `save` now reuses the original part bytes whenever properties are
+  untouched and leaves untouched fields alone otherwise. Strict packages keep
+  their parts verbatim through the OPC save path.
+- [x] **5.9b Typed property reading** — `XlReader.properties` exposes core,
+  extended and custom properties through `XlDocumentProperties`. Relationships
+  are resolved with conventional-name fallback, local names work with Strict
+  namespaces, and `readDocumentProperties: false` skips the small parts. Tests
+  cover a Strict fixture, a synthetic custom-part fixture and a workbook with a
+  dangling property relationship.
+- [x] **5.9c Typed property writing** — `setProperties` emits core, extended and
+  custom parts with escaped values, date `xsi:type`, OPC relationships and
+  content types. `tests/unit/tdocprops.nim` checks XML parity against
+  Excel-shaped reference parts, typed round-trip, the unchanged default output
+  and validation of custom property names/kinds.
+- [x] **5.9d Documentation closeout** — `docs/COMPAT.md` records full property
+  read/write/preserve support, `tests/PARITY.md` lists preservation, typed read
+  and typed write parity, and `docs/DECISIONS.md`, `changelog.md`, `AGENTS.md`
+  and `docs/TODO.md` close the phase.
