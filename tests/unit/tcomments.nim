@@ -1,9 +1,9 @@
-## Unit tests for Phase 5.5a legacy note preservation.
+## Unit tests for Phase 5.5a–5.5b comments.
 ##
 ## A legacy cell edit must keep the comment bodies, their VML shapes, the
 ## `<legacyDrawing>` element, the worksheet relationships and the content types
-## of the licensed openpyxl fixture. Relationships and content types are
-## compared semantically because the legacy writer re-serialises them.
+## of the licensed openpyxl fixture. The streaming reader exposes authors,
+## cell references and decoded note text without loading `sheetData`.
 
 import std/[os, strutils]
 import ../../xl
@@ -43,6 +43,65 @@ proc partContentType(path, part: string): string =
   let pkg = openPackage(path)
   defer: pkg.close()
   pkg.part(part).contentType
+
+proc expectReadError(body: proc()) =
+  try:
+    body()
+    doAssert false, "expected XlXmlFormatError"
+  except XlXmlFormatError:
+    discard
+
+proc testTypedLegacyNotes(root: string) =
+  let reader = openReader(root / CommentFixture)
+  try:
+    let sheet = reader.sheet(0)
+    doAssert sheet.comments.len == 6
+    doAssert sheet.comments[0].reference == "A1"
+    doAssert sheet.comments[0].author == "Cuke"
+    doAssert sheet.comments[0].authorId == 0
+    doAssert sheet.comments[0].partName == "xl/comments1.xml"
+    doAssert sheet.comments[0].text.startsWith("Cuke:")
+    doAssert sheet.comments[0].text.contains("First Comment")
+    doAssert sheet.comments[5].reference == "B9"
+    doAssert sheet.comments[5].author == "Not Cuke"
+    doAssert sheet.comments[5].authorId == 1
+    doAssert sheet.comments[5].text.contains("Because it has a different author")
+
+    let sheet3 = reader.sheet(2)
+    doAssert sheet3.comments.len == 1
+    doAssert sheet3.comments[0].reference == "A1"
+    doAssert sheet3.comments[0].author == "Not Cuke"
+    doAssert sheet3.comments[0].authorId == 0
+    doAssert sheet3.comments[0].partName == "xl/comments2.xml"
+    doAssert sheet3.comments[0].text == "comment has one run"
+  finally:
+    reader.close()
+
+proc testCommentsMetadataOption(root: string) =
+  let reader = openReader(root / CommentFixture,
+    XlReaderOptions(readSheetMetadata: false))
+  try:
+    doAssert reader.sheet(0).comments.len == 0
+    doAssert reader.sheet(2).comments.len == 0
+  finally:
+    reader.close()
+
+proc testMalformedComments(root: string) =
+  let source = root / CommentFixture
+  let path = tempPath("malformed")
+  let pkg = openPackage(source)
+  pkg.markDirty("xl/comments1.xml",
+    "<comments xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">" &
+    "<authors><author>Cuke</author></authors><commentList>" &
+    "<comment ref=\"A1\" authorId=\"9\"><text>bad</text></comment>" &
+    "</commentList></comments>")
+  pkg.save(path)
+  pkg.close()
+  expectReadError(proc() =
+    let reader = openReader(path)
+    defer: reader.close()
+    discard reader.sheet(0).comments.len)
+  removeFile(path)
 
 proc testLegacyNotePreservation(root: string) =
   let source = root / CommentFixture
@@ -101,5 +160,8 @@ proc testLegacyNotePreservation(root: string) =
 
 when isMainModule:
   let root = repoRoot()
+  testTypedLegacyNotes(root)
+  testCommentsMetadataOption(root)
+  testMalformedComments(root)
   testLegacyNotePreservation(root)
   echo "tests/unit/tcomments.nim: OK"

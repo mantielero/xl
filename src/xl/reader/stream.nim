@@ -14,7 +14,7 @@
 ## temporary file with `XlReaderOptions`. Worksheets also expose workbook and
 ## worksheet metadata (visibility, dimension, merges, hidden rows and columns,
 ## outlines, sheet views, panes, autoFilters, page settings, print areas,
-## defined names and tables),
+## defined names, tables and legacy notes),
 ## collected in bounded passes without building a worksheet DOM.
 
 import std/[math, memfiles, options, os, strutils, tables, tempfiles, times]
@@ -538,6 +538,21 @@ type
     partName*: string
       ## OPC part that supplied this table.
 
+  XlComment* = object
+    ## One legacy note read from a related `commentsN.xml` part.
+    reference*: string
+      ## A1 cell reference of the anchored note.
+    author*: string
+      ## Author name resolved through `authorId`.
+    authorId*: int = -1
+      ## Zero-based index into the part's `<authors>` list.
+    shapeId*: string
+      ## Optional `<comment shapeId>` value.
+    text*: string
+      ## Decoded note text with runs concatenated.
+    partName*: string
+      ## OPC part that supplied this note.
+
   XlDefinedName* = object
     ## A workbook-scoped or sheet-scoped defined name.
     name*: string
@@ -617,6 +632,8 @@ type
       ## Conditional formatting blocks from `<conditionalFormatting>`.
     tables*: seq[XlTable]
       ## Tables from the worksheet's table relationships.
+    comments*: seq[XlComment]
+      ## Legacy notes from the worksheet's comments relationships.
     hasExtensions*: bool = false
       ## Whether a worksheet-level `<extLst>` was present in the source sheet.
     extensionXml*: string
@@ -1870,6 +1887,70 @@ proc loadTables(reader: XlReader, sheet: XlStreamSheet) =
       failStream("table relationship target not found: " & rel.target)
     sheet.tables.add parseTablePart(rel.target, reader.pkg.readPart(rel.target))
 
+proc commentTextOf(node: XlSpandomNode): string =
+  ## Concatenate decoded text from a node and all of its descendants.
+  if node == nil: return ""
+  for child in node.children:
+    if child.name.len == 0:
+      result.add child.text
+    else:
+      result.add commentTextOf(child)
+
+proc parseCommentsPart(partName, xml: string): seq[XlComment] =
+  ## Parse one small `commentsN.xml` part into typed legacy notes.
+  var doc: XlXmlSpanDom
+  try:
+    doc = parseSpandom(xml)
+  except CatchableError:
+    failStream("invalid comments XML in " & partName)
+  let root = doc.root
+  if root.localName != "comments":
+    failStream("comments part root is not <comments> in " & partName)
+
+  var authors: seq[string] = @[]
+  let authorsNode = root.findChild("authors")
+  if authorsNode != nil:
+    for author in authorsNode.children:
+      if author.name.len > 0 and author.localName == "author":
+        authors.add commentTextOf(author)
+
+  let list = root.findChild("commentList")
+  if list == nil: return
+  for node in list.children:
+    if node.name.len == 0 or node.localName != "comment":
+      continue
+    let reference = node.attrValue("ref")
+    if reference.len == 0:
+      failStream("comment without ref in " & partName)
+    discard parseCellRef(reference)
+    let authorValue = node.attrValue("authorId")
+    var authorId = -1
+    if authorValue.len > 0:
+      try:
+        authorId = parseInt(authorValue)
+      except ValueError:
+        failStream("invalid comment authorId in " & partName)
+    if authorId < 0 or authorId >= authors.len:
+      failStream("comment authorId out of range in " & partName)
+    result.add XlComment(
+      reference: reference,
+      author: authors[authorId],
+      authorId: authorId,
+      shapeId: node.attrValue("shapeId"),
+      text: commentTextOf(node.findChild("text")),
+      partName: partName)
+
+proc loadComments(reader: XlReader, sheet: XlStreamSheet) =
+  ## Read small comments parts related to `sheet` without touching `sheetData`.
+  for rel in reader.pkg.relationships(sheet.part):
+    if rel.mode != tmInternal or not rel.kind.endsWith("/comments"):
+      continue
+    if not reader.pkg.hasPart(rel.target):
+      failStream("comments relationship target not found: " & rel.target)
+    for comment in parseCommentsPart(rel.target,
+                                     reader.pkg.readPart(rel.target)):
+      sheet.comments.add comment
+
 proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
   ## Read `<dimension>`, `<sheetPr>`, `<sheetFormatPr>`, `<cols>`,
   ## `<sheetViews>`, `<autoFilter>`, `<mergeCells>`, `<dataValidations>`,
@@ -2248,6 +2329,7 @@ proc openReader*(path: string, options = defaultReaderOptions()): XlReader =
     if result.options.readSheetMetadata:
       for sheet in result.sheets:
         result.loadTables(sheet)
+        result.loadComments(sheet)
         result.loadSheetMetadata(sheet)
   except CatchableError:
     result.cleanupSharedStrings()
