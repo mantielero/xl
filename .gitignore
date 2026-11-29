@@ -28,6 +28,7 @@ nimcache/
 /tests/unit/tstylesformats
 /tests/unit/trichtext
 /tests/unit/twriterstyles
+/tests/unit/tviews
 /tests/integration/tcli
 /tests/integration/tdifferential
 /tests/integration/tdifferential_stream

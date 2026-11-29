@@ -27,6 +27,7 @@
 ## the legacy save path, which preserves parts that are not understood.
 
 import std/[os, strutils, syncio, times]
+import ../reader/stream as readerTypes
 import ../richtext
 import ../styles as styleDocument
 import ../zipwriter
@@ -40,6 +41,7 @@ runnableExamples:
   import std/os
   let path = getTempDir() / "xl-streaming-example.xlsx"
   var writer = openStreamingWriter(path)
+  writer.freezePanes(rows = 1)
   writer.setDimension("A1:B1")
   writer.writeSheetElement(sekMergeCells,
     "<mergeCells count=\"1\"><mergeCell ref=\"A1:B1\"/></mergeCells>")
@@ -421,6 +423,165 @@ proc setColumnWidths*(writer: XlStreamingWriter, widths: openArray[float]) =
     index = last + 1
   fragment.add("</cols>")
   writer.writeSheetElement(sekCols, fragment)
+
+proc addBoolAttr(result: var string, name: string, value, default: bool) =
+  if value != default:
+    result.add(' ')
+    result.add(name)
+    if value: result.add("=\"1\"") else: result.add("=\"0\"")
+
+proc addIntAttr(result: var string, name: string, value: int) =
+  if value >= 0:
+    result.add(' ')
+    result.add(name)
+    result.add("=\"")
+    result.add($value)
+    result.add('"')
+
+proc addFloatAttr(result: var string, name: string, value: float) =
+  if value < 0:
+    return
+  result.add(' ')
+  result.add(name)
+  result.add("=\"")
+  # Split positions are often whole numbers; Excel writes them without a
+  # trailing `.0`, while `appendNumber` keeps the float notation.
+  if value <= 9_007_199_254_740_992.0 and value == float(int(value)):
+    result.add($int(value))
+  else:
+    appendNumber(result, value)
+  result.add('"')
+
+proc addPanePositionAttr(result: var string, name: string,
+                         value: readerTypes.XlPanePosition) =
+  result.add(' ')
+  result.add(name)
+  result.add("=\"")
+  case value
+  of readerTypes.xppTopLeft: result.add("topLeft")
+  of readerTypes.xppTopRight: result.add("topRight")
+  of readerTypes.xppBottomLeft: result.add("bottomLeft")
+  of readerTypes.xppBottomRight: result.add("bottomRight")
+  result.add('"')
+
+proc addPaneStateAttr(result: var string, state: readerTypes.XlPaneState) =
+  case state
+  of readerTypes.xpsNone: discard
+  of readerTypes.xpsFrozen: result.add(" state=\"frozen\"")
+  of readerTypes.xpsSplit: result.add(" state=\"split\"")
+  of readerTypes.xpsFrozenSplit: result.add(" state=\"frozenSplit\"")
+
+proc hasPane(pane: readerTypes.XlPane): bool =
+  pane.state != readerTypes.xpsNone or pane.xSplit >= 0 or
+    pane.ySplit >= 0 or pane.topLeftCell.len > 0
+
+proc paneXml(pane: readerTypes.XlPane): string =
+  if not hasPane(pane):
+    return ""
+  result = newStringOfCap(128)
+  result.add("<pane")
+  addFloatAttr(result, "xSplit", pane.xSplit)
+  addFloatAttr(result, "ySplit", pane.ySplit)
+  if pane.topLeftCell.len > 0:
+    result.add(" topLeftCell=\"")
+    addEscapedAttr(result, pane.topLeftCell)
+    result.add('"')
+  addPanePositionAttr(result, "activePane", pane.activePane)
+  addPaneStateAttr(result, pane.state)
+  result.add("/>")
+
+proc selectionXml(selection: readerTypes.XlSelection): string =
+  result = newStringOfCap(80)
+  result.add("<selection")
+  if selection.hasPane:
+    addPanePositionAttr(result, "pane", selection.pane)
+  if selection.activeCell.len > 0:
+    result.add(" activeCell=\"")
+    addEscapedAttr(result, selection.activeCell)
+    result.add('"')
+  if selection.sqref.len > 0:
+    result.add(" sqref=\"")
+    addEscapedAttr(result, selection.sqref)
+    result.add('"')
+  result.add("/>")
+
+proc sheetViewXml(view: readerTypes.XlSheetView): string =
+  result = newStringOfCap(192)
+  result.add("<sheetView")
+  addBoolAttr(result, "showFormulas", view.showFormulas, false)
+  addBoolAttr(result, "showGridLines", view.showGridLines, true)
+  addBoolAttr(result, "showRowColHeaders", view.showRowColHeaders, true)
+  addBoolAttr(result, "showZeros", view.showZeros, true)
+  addBoolAttr(result, "rightToLeft", view.rightToLeft, false)
+  addBoolAttr(result, "tabSelected", view.tabSelected, false)
+  addBoolAttr(result, "showOutlineSymbols", view.showOutlineSymbols, true)
+  addBoolAttr(result, "defaultGridColor", view.defaultGridColor, true)
+  if view.view.len > 0:
+    result.add(" view=\"")
+    addEscapedAttr(result, view.view)
+    result.add('"')
+  if view.topLeftCell.len > 0:
+    result.add(" topLeftCell=\"")
+    addEscapedAttr(result, view.topLeftCell)
+    result.add('"')
+  addIntAttr(result, "colorId", view.colorId)
+  addIntAttr(result, "zoomScale", view.zoomScale)
+  addIntAttr(result, "zoomScaleNormal", view.zoomScaleNormal)
+  addIntAttr(result, "zoomScaleSheetLayoutView", view.zoomScaleSheetLayoutView)
+  addIntAttr(result, "zoomScalePageLayoutView", view.zoomScalePageLayoutView)
+  addIntAttr(result, "workbookViewId", view.workbookViewId)
+  result.add('>')
+  result.add(paneXml(view.pane))
+  for selection in view.selections:
+    result.add selectionXml(selection)
+  result.add("</sheetView>")
+
+proc writeSheetViews*(writer: XlStreamingWriter,
+                      views: openArray[readerTypes.XlSheetView]) =
+  ## Write typed worksheet views, including frozen or split panes.
+  ##
+  ## The fragment is emitted in the ECMA-376 `<sheetViews>` position, so it
+  ## must be supplied before the first row. Boolean attributes that match
+  ## their schema defaults and integer attributes below zero are omitted.
+  if writer.closed:
+    failWrite("writer is closed")
+  if views.len == 0:
+    return
+  var fragment = newStringOfCap(views.len * 192 + 16)
+  fragment.add("<sheetViews>")
+  for view in views:
+    fragment.add sheetViewXml(view)
+  fragment.add("</sheetViews>")
+  writer.writeSheetElement(sekSheetViews, fragment)
+
+proc freezePanes*(writer: XlStreamingWriter, rows = 0, columns = 0,
+                  topLeftCell = "") =
+  ## Freeze `rows` top rows and/or `columns` left columns.
+  ##
+  ## The active pane is selected from the split: `bottomLeft` for rows only,
+  ## `topRight` for columns only and `bottomRight` for both. At least one
+  ## split is required. Call this before the first row.
+  if rows < 0 or columns < 0:
+    failWrite("freeze splits cannot be negative")
+  if rows == 0 and columns == 0:
+    failWrite("freezePanes needs at least one row or column")
+  var view: readerTypes.XlSheetView
+  view.workbookViewId = 0
+  view.pane.state = readerTypes.xpsFrozen
+  view.pane.topLeftCell = topLeftCell
+  if rows > 0:
+    view.pane.ySplit = float(rows)
+  if columns > 0:
+    view.pane.xSplit = float(columns)
+  if columns > 0 and rows > 0:
+    view.pane.activePane = readerTypes.xppBottomRight
+  elif columns > 0:
+    view.pane.activePane = readerTypes.xppTopRight
+  else:
+    view.pane.activePane = readerTypes.xppBottomLeft
+  view.selections.add readerTypes.XlSelection(
+    pane: view.pane.activePane, hasPane: true)
+  writer.writeSheetViews([view])
 
 proc writeSheetChunk(writer: XlStreamingWriter, chunk: string) =
   if writer.options.compression:

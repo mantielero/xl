@@ -12,8 +12,9 @@
 ## placeholders for gaps inside and between rows. Shared strings can be kept in
 ## memory, decoded lazily from indexed spans, or indexed from a memory-mapped
 ## temporary file with `XlReaderOptions`. Worksheets also expose workbook and
-## worksheet metadata (visibility, dimension, merges, hidden columns and defined
-## names), collected in bounded passes without building a worksheet DOM.
+## worksheet metadata (visibility, dimension, merges, hidden columns, sheet
+## views, panes and defined names), collected in bounded passes without building
+## a worksheet DOM.
 
 import std/[math, memfiles, os, strutils, tables, tempfiles, times]
 import ../opc
@@ -97,6 +98,74 @@ type
     outlineLevel*: int = -1
       ## Outline level, or -1 when not specified.
 
+  XlPaneState* = enum
+    ## Value of the `<pane state>` attribute.
+    xpsNone
+      ## No `<pane>` element was present.
+    xpsFrozen
+      ## Rows and columns are frozen.
+    xpsSplit
+      ## The sheet is split into independently scrolling panes.
+    xpsFrozenSplit
+      ## A frozen split with a non-default active pane.
+
+  XlPanePosition* = enum
+    ## Named pane targeted by `<pane activePane>` or `<selection pane>`.
+    xppTopLeft
+    xppTopRight
+    xppBottomLeft
+    xppBottomRight
+
+  XlPane* = object
+    ## A `<pane>` child of `<sheetView>`.
+    xSplit*: float = -1
+      ## Horizontal split position, or -1 when not specified.
+    ySplit*: float = -1
+      ## Vertical split position, or -1 when not specified.
+    topLeftCell*: string
+      ## First visible cell of the active pane.
+    activePane*: XlPanePosition = xppTopLeft
+      ## Pane that is active when the sheet opens.
+    state*: XlPaneState = xpsNone
+      ## Freeze or split mode.
+
+  XlSelection* = object
+    ## A `<selection>` child of `<sheetView>`.
+    pane*: XlPanePosition = xppTopLeft
+      ## Pane described by this selection.
+    hasPane*: bool = false
+      ## Whether the `pane` attribute was present.
+    activeCell*: string
+      ## Active cell of the selection.
+    sqref*: string
+      ## Selected range.
+
+  XlSheetView* = object
+    ## A worksheet `<sheetView>` and its typed pane metadata.
+    workbookViewId*: int = -1
+      ## Index of the owning workbook view.
+    showFormulas*: bool = false
+    showGridLines*: bool = true
+    showRowColHeaders*: bool = true
+    showZeros*: bool = true
+    rightToLeft*: bool = false
+    tabSelected*: bool = false
+    showOutlineSymbols*: bool = true
+    defaultGridColor*: bool = true
+    view*: string
+      ## `normal`, `pageBreakPreview` or `pageLayout`; empty when unspecified.
+    topLeftCell*: string
+      ## Top-left visible cell of the view.
+    colorId*: int = -1
+    zoomScale*: int = -1
+    zoomScaleNormal*: int = -1
+    zoomScaleSheetLayoutView*: int = -1
+    zoomScalePageLayoutView*: int = -1
+    pane*: XlPane
+      ## Empty pane when the view has no `<pane>` child.
+    selections*: seq[XlSelection]
+      ## Selections declared for this view.
+
   XlDefinedName* = object
     ## A workbook-scoped or sheet-scoped defined name.
     name*: string
@@ -160,6 +229,8 @@ type
       ## Merged ranges declared after `sheetData`.
     columns*: seq[XlColumnRange]
       ## Column definitions from `<cols>`.
+    views*: seq[XlSheetView]
+      ## Worksheet views from `<sheetViews>`.
     reader: XlReader
 
   SharedStringSpan = tuple[start, length: int, hasRuns: bool]
@@ -231,6 +302,66 @@ proc attrBool(token: XlXmlToken, name: string, default: bool): bool =
   of "1", "true": true
   of "0", "false": false
   else: failStream("invalid boolean attribute " & name & ": " & value)
+
+proc attrFloat(token: XlXmlToken, name: string, default: float): float =
+  let value = token.attrString(name)
+  if value.len == 0:
+    return default
+  try:
+    parseFloatFast(value)
+  except ValueError:
+    failStream("invalid float attribute " & name & ": " & value)
+
+proc parsePanePosition(value, part: string): XlPanePosition =
+  case value.toLowerAscii
+  of "", "topleft": xppTopLeft
+  of "topright": xppTopRight
+  of "bottomleft": xppBottomLeft
+  of "bottomright": xppBottomRight
+  else: failStream("invalid pane position in " & part & ": " & value)
+
+proc parsePaneState(value, part: string): XlPaneState =
+  case value.toLowerAscii
+  of "", "none": xpsNone
+  of "frozen": xpsFrozen
+  of "split": xpsSplit
+  of "frozensplit": xpsFrozenSplit
+  else: failStream("invalid pane state in " & part & ": " & value)
+
+proc parseSheetView(token: XlXmlToken): XlSheetView =
+  result = XlSheetView(
+    workbookViewId: token.attrInt("workbookViewId", -1),
+    showFormulas: token.attrBool("showFormulas", false),
+    showGridLines: token.attrBool("showGridLines", true),
+    showRowColHeaders: token.attrBool("showRowColHeaders", true),
+    showZeros: token.attrBool("showZeros", true),
+    rightToLeft: token.attrBool("rightToLeft", false),
+    tabSelected: token.attrBool("tabSelected", false),
+    showOutlineSymbols: token.attrBool("showOutlineSymbols", true),
+    defaultGridColor: token.attrBool("defaultGridColor", true),
+    view: token.attrString("view"),
+    topLeftCell: token.attrString("topLeftCell"),
+    colorId: token.attrInt("colorId", -1),
+    zoomScale: token.attrInt("zoomScale", -1),
+    zoomScaleNormal: token.attrInt("zoomScaleNormal", -1),
+    zoomScaleSheetLayoutView: token.attrInt("zoomScaleSheetLayoutView", -1),
+    zoomScalePageLayoutView: token.attrInt("zoomScalePageLayoutView", -1))
+
+proc parsePane(token: XlXmlToken, part: string): XlPane =
+  result = XlPane(
+    xSplit: token.attrFloat("xSplit", -1),
+    ySplit: token.attrFloat("ySplit", -1),
+    topLeftCell: token.attrString("topLeftCell"),
+    activePane: parsePanePosition(token.attrString("activePane"), part),
+    state: parsePaneState(token.attrString("state"), part))
+
+proc parseSelection(token: XlXmlToken, part: string): XlSelection =
+  let paneText = token.attrString("pane")
+  result = XlSelection(
+    pane: parsePanePosition(paneText, part),
+    hasPane: paneText.len > 0,
+    activeCell: token.attrString("activeCell"),
+    sqref: token.attrString("sqref"))
 
 proc `$`*(kind: XlStreamCellType): string =
   ## XML type code: `s`, `str`, `inlineStr`, `b`, `e`, `d`, `n` or the empty
@@ -976,15 +1107,18 @@ proc sharedStringRiches*(reader: XlReader, index: int): XlRiches =
     discard decodeSharedString(data, reader.sharedSpans[index], result)
 
 proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
-  ## Read `<dimension>`, `<cols>` and `<mergeCells>` in one bounded pass. The
-  ## `sheetData` elements are ignored here, so memory use does not depend on
-  ## the number of cells.
+  ## Read `<dimension>`, `<cols>`, `<sheetViews>` and `<mergeCells>` in one
+  ## bounded pass. The `sheetData` elements are ignored here, so memory use
+  ## does not depend on the number of cells.
   var
     stream = reader.pkg.openPartStream(sheet.part)
     tokenizer = newXmlTokenizer()
     buffer: array[ChunkSize, byte]
     inCols = false
     inMerges = false
+    inViews = false
+    inView = false
+    view: XlSheetView
     running = true
 
   while running:
@@ -1009,6 +1143,15 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
           let reference = token.attrString("ref")
           if reference.len > 0:
             sheet.dimension = parseCellRange(reference)
+        elif token.localIs("sheetViews"):
+          inViews = true
+        elif inViews and token.localIs("sheetView"):
+          view = parseSheetView(token)
+          inView = true
+        elif inView and token.localIs("pane"):
+          view.pane = parsePane(token, sheet.part)
+        elif inView and token.localIs("selection"):
+          view.selections.add parseSelection(token, sheet.part)
         elif token.localIs("cols"):
           inCols = true
         elif inCols and token.localIs("col"):
@@ -1045,6 +1188,12 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
           inCols = false
         elif token.localIs("mergeCells"):
           inMerges = false
+        elif token.localIs("sheetView"):
+          if inView:
+            sheet.views.add view
+          inView = false
+        elif token.localIs("sheetViews"):
+          inViews = false
       else:
         discard
 
