@@ -47,7 +47,10 @@ documents onto the elements and attributes the writer owns:
   AutoFilter names and custom names share one `<definedNames>` block. Data
   validation parity uses `libxlsxwriter/data_validation01.xlsx` in
   `tests/unit/tdataValidations.nim`; generated validation types that the corpus
-  does not cover are checked there as round-trips.
+  does not cover are checked there as round-trips. Conditional formatting
+  parity uses `openpyxl/conditional_formatting.xlsx` in
+  `tests/unit/tconditionalFormatting.nim`, comparing core rule fragments and
+  both rule-level and worksheet-level `<extLst>` fragments.
 
 ## Coverage matrix
 
@@ -62,13 +65,13 @@ documents onto the elements and attributes the writer owns:
 | Styled string cell and `cellXfs` | `apache_poi/SampleSS.strict.xlsx` | `sheet1.xml`, `styles.xml` | red font, selected `xf`, `s` reference |
 | `dataValidations` | `libxlsxwriter/data_validation01.xlsx` | `sheet1.xml` | raw fragment and schema position |
 | `mergeCells` | `openpyxl/sample.xlsx` | `sheet1.xml` | all 17 merge ranges |
-| `conditionalFormatting` | `openpyxl/conditional_formatting.xlsx` | `sheet1.xml` | first color-scale rule |
+| `conditionalFormatting` | `openpyxl/conditional_formatting.xlsx` | `sheet1.xml` | core rules and x14 `<extLst>` fragments |
 | Content types and relationships | `libxlsxwriter/types02.xlsx` | `[Content_Types].xml`, `.rels`, `workbook.xml`, `workbook.xml.rels`, `core.xml` | writer-owned entries only |
 
-Raw worksheet fragments (`mergeCells`, `dataValidations`,
-`conditionalFormatting`, `tableParts`) are written verbatim by
-`writeSheetElement`; the parity test asserts that the fixture's element is
-accepted, emitted unchanged and placed correctly relative to `sheetData`.
+Raw worksheet fragments (`mergeCells`, `tableParts`) are written verbatim by
+`writeSheetElement`; typed setters additionally emit `dataValidations` and core
+`conditionalFormatting`. The parity tests assert that the fixture's elements
+are emitted unchanged and placed correctly relative to `sheetData`.
 
 ## Result of the comparison
 

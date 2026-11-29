@@ -1,5 +1,10 @@
 Unreleased
 ----------
+* Add Phase 5.3b conditional formatting core. The streaming reader exposes
+  typed `XlConditionalFormatting` and `XlCfRule` records; the writer adds
+  `setConditionalFormatting` and `setWorksheetExtensions`. x14 `<extLst>`
+  fragments can be copied verbatim at rule and worksheet level. Tests are in
+  `tests/unit/tconditionalFormatting.nim`.
 * Add Phase 5.3a data validation. The streaming reader exposes typed
   `XlDataValidation` rules; the writer adds `setDataValidations`. Decoded XML
   attribute values now have stable per-attribute storage in the tokenizer.

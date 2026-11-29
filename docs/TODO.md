@@ -84,9 +84,15 @@ sub-tasks are merged.
   operators, extension passthrough, validation errors and legacy preservation.
   The tokenizer now gives decoded attribute values stable storage so several
   escaped attributes on one element can be read independently.
-- [ ] **5.3b Conditional formatting core** — typed `cellIs`, `expression`,
-  `colorScale`, `dataBar` and `iconSet` rules, with x14 `<extLst>` preserved as
-  an opaque fragment.
+- [x] **5.3b Conditional formatting core** — typed `XlConditionalFormatting`,
+  `XlCfRule`, `XlCfvo`, `XlCfColorScale`, `XlCfDataBar` and `XlCfIconSet` in the
+  streaming reader; `setConditionalFormatting` in the writer emits core rules
+  in schema order and escapes formulas and text once. `setWorksheetExtensions`
+  copies an opaque worksheet `<extLst>` verbatim, including x14 rules, and a
+  rule `extensionXml` does the same inside `<cfRule>`. Tests in
+  `tests/unit/tconditionalFormatting.nim` cover the licensed openpyxl fixture,
+  XML parity of core rules and both extension levels, escaped round-trips,
+  custom cfvo types, validation errors and legacy preservation.
 - [ ] **5.3c Conditional formatting compatibility** — keep `containsText`,
   `top10`, `aboveAverage`, `duplicateValues` and `uniqueValues` rules from the
   licensed openpyxl fixture without loss.

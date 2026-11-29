@@ -4,6 +4,32 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.3b conditional formatting core
+
+- **Decision:** add typed conditional formatting records to the streaming
+  reader and `setConditionalFormatting` to the writer. The writer supports the
+  core rule kinds (`cellIs`, `expression`, `colorScale`, `dataBar`, `iconSet`)
+  in their ECMA-376 position and escapes decoded formulas and `text` once.
+  `cfvo` and color attributes keep string values so unusual `tint` precision
+  and unknown cfvo types survive a typed round-trip. Compatibility rule kinds
+  from the licensed openpyxl fixture are recognised by the reader and kept as
+  typed enums plus raw `typeText`/`operatorText`, but writing them is deferred
+  to 5.3c. Both rule-level and worksheet-level `<extLst>` fragments are opaque
+  on write: `extensionXml` and `setWorksheetExtensions` insert caller-supplied
+  markup verbatim. A tokenizer depth guard skips x14 subtrees so nested
+  `x14:cfRule` elements are not mistaken for core rules.
+- **Discarded alternative:** model x14 conditional formatting fully and generate
+  its `x14:dataBar` extension from the core rule. That would duplicate a large
+  schema with little immediate value and could change opaque options such as
+  border colors or axis position. Emitting the original fragment is lossless and
+  keeps this task small. A second alternative was to store colors as numbers;
+  that would lose raw `tint` text and theme/indexed distinctions.
+- **Reason:** `openpyxl/conditional_formatting.xlsx` is MIT licensed and
+  already contains every core rule kind, x14 rule extensions and a worksheet
+  extension, so no new fixture or dependency is needed. The licensed fixture
+  supplies XML parity references; generated rules cover escaped text and custom
+  cfvo types that the corpus does not contain.
+
 ## 2026-11-29 — Phase 5.3a data validation
 
 - **Decision:** add typed `XlDataValidation` records to the streaming reader and
