@@ -209,6 +209,13 @@ proc serializeNode(doc: XlXmlSpanDom, node: XlSpandomNode, result: var string) =
   result.add node.name
   result.add '>'
 
+proc serializeNode*(doc: XlXmlSpanDom, node: XlSpandomNode): string =
+  ## Serialize one node, copying unmodified subtrees verbatim.
+  ##
+  ## The returned fragment can be inserted into another part, for example a
+  ## `<dxf>` record moved between style sheets.
+  doc.serializeNode(node, result)
+
 proc serialize*(doc: XlXmlSpanDom): string =
   ## Serialize the document, copying unmodified subtrees verbatim.
   if doc.rootNode == nil:

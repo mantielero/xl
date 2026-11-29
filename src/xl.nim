@@ -21,6 +21,8 @@ import xl/typemap
 export typemap
 import xl/util/autofit
 export autofit
+import xl/styles
+export styles
 
 runnableExamples:
   import std/os
