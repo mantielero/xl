@@ -263,9 +263,12 @@ proc addFont(result: var string, font: XlFont) =
   addValuedChild(result, "charset", font.charset)
   addValuedChild(result, "family", font.family)
   addValuedChild(result, "sz", font.size)
-  if font.bold.isSome and font.bold.get: result.add("<b/>")
-  if font.italic.isSome and font.italic.get: result.add("<i/>")
-  if font.strike.isSome and font.strike.get: result.add("<strike/>")
+  if font.bold.isSome:
+    result.add(if font.bold.get: "<b/>" else: "<b val=\"0\"/>")
+  if font.italic.isSome:
+    result.add(if font.italic.get: "<i/>" else: "<i val=\"0\"/>")
+  if font.strike.isSome:
+    result.add(if font.strike.get: "<strike/>" else: "<strike val=\"0\"/>")
   addValuedChild(result, "vertAlign", font.vertAlign)
   addChildColor(result, "color", font.color)
   addValuedChild(result, "scheme", font.scheme)
@@ -444,6 +447,33 @@ proc serialize*(registry: XlFormatRegistry): string =
   for style in registry.formats.keys:
     addXf(registry, result, style)
   result.add("</cellXfs></styleSheet>")
+
+proc serializeFont*(font: XlFont): string =
+  ## Serialize one `<font>` record for use by style editors.
+  addFont(result, font)
+
+proc serializeFill*(fill: XlFill): string =
+  ## Serialize one `<fill>` record for use by style editors.
+  addFill(result, fill)
+
+proc serializeBorder*(border: XlBorder): string =
+  ## Serialize one `<border>` record for use by style editors.
+  addBorder(result, border)
+
+proc serializeAlignment*(alignment: XlAlignment): string =
+  ## Serialize one `<alignment>` record for use by style editors.
+  addAlignment(result, alignment)
+
+proc serializeProtection*(protection: XlProtection): string =
+  ## Serialize one `<protection>` record for use by style editors.
+  addProtection(result, protection)
+
+proc serializeNumFmt*(id: int, code: string): string =
+  ## Serialize one `<numFmt>` record for use by style editors.
+  result = "<numFmt"
+  addAttr(result, "numFmtId", id)
+  addAttr(result, "formatCode", code)
+  result.add "/>"
 
 proc flush*(registry: XlFormatRegistry, writer: XlZipWriter) =
   ## Write `xl/styles.xml` to `writer`; call this before closing the archive.

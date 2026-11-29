@@ -14,19 +14,23 @@
 ## only the parts that were actually edited.
 ##
 ## runnableExamples:
-##   import std/os
+##   import std/[options, os]
 ##   let path = getTempDir() / "xl-styles-example.xlsx"
 ##   copyFile("tests/fixtures/openpyxl/sample.xlsx", path)
 ##   var document = openStylesDocument(path)
 ##   doAssert document.cellXfCount > 0
+##   doAssert document.cellStyle(0).font.name == some("Calibri")
+##   doAssert document.internNumFmt("0.00") == 2
 ##   doAssert document.themeColors.len > 0
 ##   closeStyles(document)
 ##   removeFile(path)
 
-import std/strutils
+import std/[options, strutils]
 import ./legacy
 import ./opc
+import ./writer/styles as writerStyles
 import ./xmlio/spandom
+export legacy
 
 type
   XlStylesError* = object of CatchableError
@@ -53,6 +57,11 @@ type
     xfId*: int
     raw*: string
       ## Original XML of the record.
+
+  XlNumFmtInfo* = object
+    ## One number format declared in `<numFmts>`.
+    id*: int
+    code*: string
 
   XlNamedStyle* = object
     ## One record from `<cellStyles>`.
@@ -383,3 +392,390 @@ proc saveStyles*(document: XlStylesDocument) =
   document.package.save(document.path)
   document.stylesDirty = false
   document.themeDirty = false
+
+# Typed format records (Phase 5.1b). The serializers are shared with the
+# streaming writer so both paths produce the same OOXML for a given XlStyle.
+
+proc readString(node: XlSpandomNode, name: string): Option[string] =
+  if node == nil:
+    return none(string)
+  let raw = node.attrValue(name)
+  if raw.len == 0: none(string) else: some(raw)
+
+proc readInt(node: XlSpandomNode, name: string): Option[int] =
+  if node == nil:
+    return none(int)
+  let raw = node.attrValue(name)
+  if raw.len == 0:
+    return none(int)
+  try:
+    result = some(parseInt(raw))
+  except ValueError:
+    result = none(int)
+
+proc readFloat(node: XlSpandomNode, name: string): Option[float] =
+  if node == nil:
+    return none(float)
+  let raw = node.attrValue(name)
+  if raw.len == 0:
+    return none(float)
+  try:
+    result = some(parseFloat(raw))
+  except ValueError:
+    result = none(float)
+
+proc readBool(node: XlSpandomNode, name: string): Option[bool] =
+  if node == nil:
+    return none(bool)
+  let raw = node.attrValue(name).strip().toLowerAscii()
+  case raw
+  of "1", "true": some(true)
+  of "0", "false": some(false)
+  else: none(bool)
+
+proc childString(node: XlSpandomNode, childName, attrName: string): Option[string] =
+  if node == nil:
+    return none(string)
+  readString(node.findChild(childName), attrName)
+
+proc childInt(node: XlSpandomNode, childName, attrName: string): Option[int] =
+  if node == nil:
+    return none(int)
+  readInt(node.findChild(childName), attrName)
+
+proc childFloat(node: XlSpandomNode, childName, attrName: string): Option[float] =
+  if node == nil:
+    return none(float)
+  readFloat(node.findChild(childName), attrName)
+
+proc childPresence(node: XlSpandomNode, childName: string): Option[bool] =
+  ## `<b/>`, `<b val="1"/>` and `<b val="0"/>` become true, true and false.
+  if node == nil:
+    return none(bool)
+  let child = node.findChild(childName)
+  if child == nil:
+    return none(bool)
+  let value = child.readBool("val")
+  if value.isSome: value else: some(true)
+
+proc typedColor(node: XlSpandomNode): Option[XlColor] =
+  if node == nil:
+    return none(XlColor)
+  var color = XlColor(
+    `auto`: node.readBool("auto"),
+    rgb: node.readString("rgb"),
+    theme: node.readInt("theme"),
+    indexed: node.readInt("indexed"),
+    tint: node.readFloat("tint"))
+  if color == default(XlColor): none(XlColor) else: some(color)
+
+proc typedFont(node: XlSpandomNode): XlFont =
+  if node == nil:
+    return
+  result.name = childString(node, "name", "val")
+  result.charset = childInt(node, "charset", "val")
+  result.family = childInt(node, "family", "val")
+  result.size = childFloat(node, "sz", "val")
+  result.bold = childPresence(node, "b")
+  result.italic = childPresence(node, "i")
+  result.strike = childPresence(node, "strike")
+  result.vertAlign = childString(node, "vertAlign", "val")
+  result.color = typedColor(node.findChild("color"))
+  result.scheme = childString(node, "scheme", "val")
+  let underline = node.findChild("u")
+  if underline != nil:
+    let value = underline.readString("val")
+    result.underline = if value.isSome: value else: some("single")
+
+proc typedPattern(node: XlSpandomNode): Option[XlPattern] =
+  if node == nil:
+    return none(XlPattern)
+  var pattern = XlPattern(
+    patternType: node.readString("patternType"),
+    fgColor: typedColor(node.findChild("fgColor")),
+    bgColor: typedColor(node.findChild("bgColor")))
+  if pattern == default(XlPattern): none(XlPattern) else: some(pattern)
+
+proc typedGradient(node: XlSpandomNode): Option[XlGradient] =
+  if node == nil:
+    return none(XlGradient)
+  var gradient = XlGradient(
+    gradientType: node.readString("type"),
+    degree: node.readFloat("degree"),
+    left: node.readFloat("left"),
+    right: node.readFloat("right"),
+    top: node.readFloat("top"),
+    bottom: node.readFloat("bottom"))
+  for child in node.children:
+    if child.localName == "stop":
+      let color = typedColor(child.findChild("color"))
+      if color.isSome:
+        gradient.stops.add color.get
+  if gradient == default(XlGradient): none(XlGradient) else: some(gradient)
+
+proc typedFill(node: XlSpandomNode): XlFill =
+  if node == nil:
+    return
+  result.patternFill = typedPattern(node.findChild("patternFill"))
+  result.gradientFill = typedGradient(node.findChild("gradientFill"))
+
+proc typedSide(node: XlSpandomNode): Option[XlSide] =
+  if node == nil:
+    return none(XlSide)
+  var side = XlSide(
+    style: node.readString("style"),
+    color: typedColor(node.findChild("color")))
+  if side == default(XlSide): none(XlSide) else: some(side)
+
+proc typedBorder(node: XlSpandomNode): XlBorder =
+  if node == nil:
+    return
+  result.outline = node.readBool("outline")
+  result.diagonalUp = node.readBool("diagonalUp")
+  result.diagonalDown = node.readBool("diagonalDown")
+  result.left = typedSide(node.findChild("left"))
+  result.right = typedSide(node.findChild("right"))
+  result.top = typedSide(node.findChild("top"))
+  result.bottom = typedSide(node.findChild("bottom"))
+  result.diagonal = typedSide(node.findChild("diagonal"))
+  result.vertical = typedSide(node.findChild("vertical"))
+  result.horizontal = typedSide(node.findChild("horizontal"))
+
+proc typedAlignment(node: XlSpandomNode): XlAlignment =
+  if node == nil:
+    return
+  result.horizontal = node.readString("horizontal")
+  result.vertical = node.readString("vertical")
+  result.textRotation = node.readInt("textRotation")
+  result.wrapText = node.readBool("wrapText")
+  result.shrinkToFit = node.readBool("shrinkToFit")
+  result.indent = node.readInt("indent")
+  result.relativeIndent = node.readInt("relativeIndent")
+  result.justifyLastLine = node.readBool("justifyLastLine")
+  result.readingOrder = node.readInt("readingOrder")
+  if result.textRotation.isSome and result.textRotation.get == 255:
+    result.verticalText = some(true)
+
+proc typedProtection(node: XlSpandomNode): XlProtection =
+  if node == nil:
+    return
+  result.locked = node.readBool("locked")
+  result.hidden = node.readBool("hidden")
+
+proc numFmts*(document: XlStylesDocument): seq[XlNumFmtInfo] =
+  ## Custom number formats declared in `<numFmts>`.
+  for node in elementChildren(document.stylesDoc.root.findChild("numFmts")):
+    if node.localName == "numFmt":
+      result.add XlNumFmtInfo(
+        id: attrInt(node, "numFmtId", -1),
+        code: node.attrValue("formatCode"))
+
+proc fonts*(document: XlStylesDocument): seq[XlFont] =
+  ## Font records, indexed by `fontId` in `cellXfs` and `dxfs`.
+  for node in elementChildren(document.stylesDoc.root.findChild("fonts")):
+    if node.localName == "font":
+      result.add typedFont(node)
+
+proc fills*(document: XlStylesDocument): seq[XlFill] =
+  ## Fill records, indexed by `fillId` in `cellXfs` and `dxfs`.
+  for node in elementChildren(document.stylesDoc.root.findChild("fills")):
+    if node.localName == "fill":
+      result.add typedFill(node)
+
+proc borders*(document: XlStylesDocument): seq[XlBorder] =
+  ## Border records, indexed by `borderId` in `cellXfs` and `dxfs`.
+  for node in elementChildren(document.stylesDoc.root.findChild("borders")):
+    if node.localName == "border":
+      result.add typedBorder(node)
+
+proc numFmtCode(document: XlStylesDocument, id: int): string =
+  if id < 0:
+    return ""
+  let builtin = writerStyles.builtinNumFmtCode(id)
+  if builtin.len > 0:
+    return builtin
+  for item in document.numFmts:
+    if item.id == id:
+      return item.code
+  ""
+
+proc cellStyle*(document: XlStylesDocument, index: int): XlStyle =
+  ## Resolve one `cellXfs` record to a typed `XlStyle`.
+  let nodes = elementChildren(document.xfTable("cellXfs"))
+  if index < 0 or index >= nodes.len:
+    failStyles("cellXf index out of range: " & $index)
+  let xf = nodes[index]
+  let code = document.numFmtCode(attrInt(xf, "numFmtId", 0))
+  if code.len > 0:
+    result.numFmt.code = some(code)
+  let fontId = attrInt(xf, "fontId", 0)
+  let fontList = document.fonts()
+  if fontId >= 0 and fontId < fontList.len:
+    result.font = fontList[fontId]
+  let fillId = attrInt(xf, "fillId", 0)
+  let fillList = document.fills()
+  if fillId >= 0 and fillId < fillList.len:
+    result.fill = fillList[fillId]
+  let borderId = attrInt(xf, "borderId", 0)
+  let borderList = document.borders()
+  if borderId >= 0 and borderId < borderList.len:
+    result.border = borderList[borderId]
+  result.alignment = typedAlignment(xf.findChild("alignment"))
+  result.protection = typedProtection(xf.findChild("protection"))
+
+proc dxfStyles*(document: XlStylesDocument): seq[XlStyle] =
+  ## Differential formats as typed `XlStyle` records, indexed by dxf id.
+  for node in elementChildren(document.stylesDoc.root.findChild("dxfs")):
+    if node.localName != "dxf":
+      continue
+    var style: XlStyle
+    let fmt = node.findChild("numFmt")
+    if fmt != nil:
+      let idOpt = readInt(fmt, "numFmtId")
+      if idOpt.isSome:
+        let code = document.numFmtCode(idOpt.get)
+        if code.len > 0:
+          style.numFmt.code = some(code)
+    style.font = typedFont(node.findChild("font"))
+    style.fill = typedFill(node.findChild("fill"))
+    style.border = typedBorder(node.findChild("border"))
+    style.alignment = typedAlignment(node.findChild("alignment"))
+    style.protection = typedProtection(node.findChild("protection"))
+    result.add style
+
+proc detachedFragment(xml: string): XlSpandomNode =
+  let parsed = parseSpandom(xml)
+  parsed.root.detachSpandom()
+  result = parsed.root
+
+proc appendRecord(document: XlStylesDocument, tableName, recordName, xml: string) =
+  let table = ensureContainer(document.stylesDoc, tableName)
+  appendElement(table, detachedFragment(xml))
+  updateCount(table, recordName)
+  document.stylesDirty = true
+
+proc replaceElement(document: XlStylesDocument, tableName, recordName: string,
+                    index: int, xml: string) =
+  let table = ensureContainer(document.stylesDoc, tableName)
+  var seen = 0
+  for i, child in table.children:
+    if child.name.len > 0 and child.localName == recordName:
+      if seen == index:
+        table.children[i] = detachedFragment(xml)
+        table.dirty = true
+        document.stylesDirty = true
+        return
+      inc seen
+  failStyles(recordName & " index out of range: " & $index)
+
+proc styleNumFmtCode(style: XlStyle): string {.inline.} =
+  if style.numFmt.code.isSome: style.numFmt.code.get else: ""
+
+proc internNumFmt*(document: XlStylesDocument, code: string): int =
+  ## Return the id of `code`, appending a custom format only when needed.
+  if code.len == 0:
+    return 0
+  for id in 0 ..< 164:
+    if writerStyles.builtinNumFmtCode(id) == code:
+      return id
+  for item in document.numFmts:
+    if item.code == code:
+      return item.id
+  var next = 164
+  for item in document.numFmts:
+    if item.id >= next:
+      next = item.id + 1
+  document.appendRecord("numFmts", "numFmt", writerStyles.serializeNumFmt(next, code))
+  result = next
+
+proc internFont*(document: XlStylesDocument, font: XlFont): int =
+  ## Return the id of an equal font, adding a new `<font>` when needed.
+  for index, existing in document.fonts():
+    if existing == font:
+      return index
+  document.appendRecord("fonts", "font", writerStyles.serializeFont(font))
+  result = document.fonts().len - 1
+
+proc internFill*(document: XlStylesDocument, fill: XlFill): int =
+  ## Return the id of an equal fill, adding a new `<fill>` when needed.
+  for index, existing in document.fills():
+    if existing == fill:
+      return index
+  document.appendRecord("fills", "fill", writerStyles.serializeFill(fill))
+  result = document.fills().len - 1
+
+proc internBorder*(document: XlStylesDocument, border: XlBorder): int =
+  ## Return the id of an equal border, adding a new `<border>` when needed.
+  for index, existing in document.borders():
+    if existing == border:
+      return index
+  document.appendRecord("borders", "border", writerStyles.serializeBorder(border))
+  result = document.borders().len - 1
+
+proc xfXml(document: XlStylesDocument, style: XlStyle, xfId: int): string =
+  let numFmtId = document.internNumFmt(styleNumFmtCode(style))
+  let fontId = document.internFont(style.font)
+  let fillId = document.internFill(style.fill)
+  let borderId = document.internBorder(style.border)
+  result = "<xf numFmtId=\"" & $numFmtId & "\" fontId=\"" & $fontId &
+    "\" fillId=\"" & $fillId & "\" borderId=\"" & $borderId &
+    "\" xfId=\"" & $xfId & "\""
+  if style.numFmt != default(XlNumFmt): result.add " applyNumberFormat=\"1\""
+  if style.font != default(XlFont): result.add " applyFont=\"1\""
+  if style.fill != default(XlFill): result.add " applyFill=\"1\""
+  if style.border != default(XlBorder): result.add " applyBorder=\"1\""
+  let hasAlignment = style.alignment != default(XlAlignment)
+  let hasProtection = style.protection != default(XlProtection)
+  if hasAlignment: result.add " applyAlignment=\"1\""
+  if hasProtection: result.add " applyProtection=\"1\""
+  if not hasAlignment and not hasProtection:
+    result.add "/>"
+    return
+  result.add '>'
+  if hasAlignment: result.add writerStyles.serializeAlignment(style.alignment)
+  if hasProtection: result.add writerStyles.serializeProtection(style.protection)
+  result.add "</xf>"
+
+proc addCellXf*(document: XlStylesDocument, style: XlStyle, xfId = 0): int =
+  ## Append a cell format and return its stable `cellXfs` index.
+  let table = ensureContainer(document.stylesDoc, "cellXfs")
+  result = elementChildren(table).len
+  document.appendRecord("cellXfs", "xf", document.xfXml(style, xfId))
+
+proc updateCellXf*(document: XlStylesDocument, index: int, style: XlStyle,
+                   xfId = 0) =
+  ## Replace `cellXfs[index]` without changing its id.
+  document.replaceElement("cellXfs", "xf", index, document.xfXml(style, xfId))
+
+proc clearCellXf*(document: XlStylesDocument, index: int) =
+  ## Reset `cellXfs[index]` to the default format, keeping its id stable.
+  document.replaceElement("cellXfs", "xf", index,
+    "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>")
+
+proc dxfXml(document: XlStylesDocument, style: XlStyle): string =
+  result = "<dxf>"
+  if style.numFmt.code.isSome:
+    result.add "<numFmt numFmtId=\"" &
+      $document.internNumFmt(style.numFmt.code.get) & "\"/>"
+  if style.font != default(XlFont): result.add writerStyles.serializeFont(style.font)
+  if style.fill != default(XlFill): result.add writerStyles.serializeFill(style.fill)
+  if style.border != default(XlBorder): result.add writerStyles.serializeBorder(style.border)
+  if style.alignment != default(XlAlignment):
+    result.add writerStyles.serializeAlignment(style.alignment)
+  if style.protection != default(XlProtection):
+    result.add writerStyles.serializeProtection(style.protection)
+  result.add "</dxf>"
+
+proc addDxfStyle*(document: XlStylesDocument, style: XlStyle): int =
+  ## Append a typed differential format and return its stable dxf id.
+  let table = ensureContainer(document.stylesDoc, "dxfs")
+  result = elementChildren(table).len
+  document.appendRecord("dxfs", "dxf", document.dxfXml(style))
+
+proc updateDxfStyle*(document: XlStylesDocument, index: int, style: XlStyle) =
+  ## Replace `dxfs[index]` without changing the id used by formatting rules.
+  document.replaceElement("dxfs", "dxf", index, document.dxfXml(style))
+
+proc clearDxf*(document: XlStylesDocument, index: int) =
+  ## Reset `dxfs[index]` to an empty differential format, keeping its id.
+  document.replaceElement("dxfs", "dxf", index, "<dxf/>")

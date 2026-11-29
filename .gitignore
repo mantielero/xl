@@ -25,6 +25,7 @@ nimcache/
 /tests/unit/ttypemap
 /tests/unit/tautofit
 /tests/unit/tstyles
+/tests/unit/tstylesformats
 /tests/integration/tcli
 /tests/integration/tdifferential
 /tests/integration/tdifferential_stream
