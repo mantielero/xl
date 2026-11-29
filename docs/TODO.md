@@ -283,9 +283,13 @@ sub-tasks are merged.
   nested rule-level `<extLst>` blocks are not mistaken for the worksheet one.
   Legacy `load` now snapshots the worksheet-level extension bytes and restores
   them after DOM serialisation.
-- [ ] **5.10b Typed sparkline reading** — expose sparkline groups, their
-  options, colors, cell references and formulas from the streaming reader
-  without loading worksheet DOMs.
+- [x] **5.10b Typed sparkline reading** — `XlStreamSheet.sparklines` exposes
+  `XlSparklineGroup` values parsed inside the existing worksheet extension pass.
+  `XlSparklineKind`, `XlSparklineAxisKind`, `XlSparklineColorKind` and the item
+  types cover type, axis modes, colours, formulas and destination references.
+  Raw attribute text is kept for unrecognised values; `readSheetMetadata: false`
+  skips the pass. Tests in `tests/unit/tsparklines.nim` cover three group types,
+  all colour roles, custom axes, boolean options and the no-metadata option.
 - [ ] **5.10c Typed sparkline writing** — let the streaming writer emit x14
   sparkline groups with escaped references/formulas, merged into any existing
   raw worksheet `<extLst>`, with XML parity and round-trip tests.

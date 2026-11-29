@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Add typed sparkline reading to the streaming reader. `XlStreamSheet.sparklines`
+  exposes groups, axis modes, colours, source formulas and destination cells
+  parsed from worksheet x14 extensions without building a worksheet DOM.
 * Fix: legacy `save` now restores the original worksheet-level `<extLst>` bytes
   after a cell edit, so x14 sparklines and other opaque extensions survive
   byte for byte; nested rule-level extension lists are not affected.

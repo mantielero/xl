@@ -4,6 +4,20 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.10b typed sparkline reading
+
+- **Decision:** parse `x14:sparklineGroups` inside the existing bounded
+  `loadSheetMetadata` token pass and expose `XlSparklineGroup` values on
+  `XlStreamSheet.sparklines`. Enum fields carry the semantic value, while
+  `kindText`, `minAxisText` and `maxAxisText` keep raw attribute strings.
+- **Discarded alternative:** parse the worksheet with the span-based DOM used
+  for small parts, or add a second full pass dedicated to extensions. Both
+  allocate a document model or duplicate I/O for a feature that already appears
+  inside the metadata token stream.
+- **Reason:** the reader stays bounded and keeps one pass per worksheet. Raw
+  strings prevent silent loss when Excel or another generator emits an
+  unrecognised sparkline type or axis mode.
+
 ## 2026-11-29 — Phase 5.10a lossless sparkline preservation
 
 - **Decision:** legacy `load` snapshots the raw bytes of the worksheet-level
