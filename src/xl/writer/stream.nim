@@ -1040,7 +1040,7 @@ proc validationErrorStyleXml(value: readerTypes.XlDataValidationErrorStyle): str
   of readerTypes.xdveWarning: "warning"
   of readerTypes.xdveInformation: "information"
 
-proc addValidationTextAttr(result: var string, name, value: string) =
+proc addTextAttr(result: var string, name, value: string) =
   if value.len > 0:
     result.add(' ')
     result.add(name)
@@ -1071,10 +1071,10 @@ proc dataValidationXml(validation: readerTypes.XlDataValidation): string =
     result.add(" errorStyle=\"")
     result.add(errorStyle)
     result.add('"')
-  addValidationTextAttr(result, "promptTitle", validation.promptTitle)
-  addValidationTextAttr(result, "prompt", validation.prompt)
-  addValidationTextAttr(result, "errorTitle", validation.errorTitle)
-  addValidationTextAttr(result, "error", validation.error)
+  addTextAttr(result, "promptTitle", validation.promptTitle)
+  addTextAttr(result, "prompt", validation.prompt)
+  addTextAttr(result, "errorTitle", validation.errorTitle)
+  addTextAttr(result, "error", validation.error)
   result.add(" sqref=\"")
   addEscapedAttr(result, validation.sqref)
   result.add('"')
@@ -1123,6 +1123,210 @@ proc setDataValidations*(writer: XlStreamingWriter,
   let xml = "<dataValidations count=\"" & $validations.len & "\">" & body &
             "</dataValidations>"
   writer.writeSheetElement(sekDataValidations, xml)
+
+proc cfTypeXml(rule: readerTypes.XlCfRule): string =
+  case rule.kind
+  of readerTypes.xcfUnknown: rule.typeText
+  of readerTypes.xcfCellIs: "cellIs"
+  of readerTypes.xcfExpression: "expression"
+  of readerTypes.xcfColorScale: "colorScale"
+  of readerTypes.xcfDataBar: "dataBar"
+  of readerTypes.xcfIconSet: "iconSet"
+  of readerTypes.xcfTop10: "top10"
+  of readerTypes.xcfAboveAverage: "aboveAverage"
+  of readerTypes.xcfDuplicateValues: "duplicateValues"
+  of readerTypes.xcfUniqueValues: "uniqueValues"
+  of readerTypes.xcfContainsText: "containsText"
+
+proc cfOperatorXml(rule: readerTypes.XlCfRule): string =
+  case rule.operator
+  of readerTypes.xcfopNone: rule.operatorText
+  of readerTypes.xcfopBetween: "between"
+  of readerTypes.xcfopNotBetween: "notBetween"
+  of readerTypes.xcfopEqual: "equal"
+  of readerTypes.xcfopNotEqual: "notEqual"
+  of readerTypes.xcfopGreaterThan: "greaterThan"
+  of readerTypes.xcfopLessThan: "lessThan"
+  of readerTypes.xcfopGreaterThanOrEqual: "greaterThanOrEqual"
+  of readerTypes.xcfopLessThanOrEqual: "lessThanOrEqual"
+  of readerTypes.xcfopContainsText: "containsText"
+  of readerTypes.xcfopNotContains: "notContains"
+  of readerTypes.xcfopBeginsWith: "beginsWith"
+  of readerTypes.xcfopEndsWith: "endsWith"
+
+proc cfvoTypeXml(cfvo: readerTypes.XlCfvo): string =
+  case cfvo.kind
+  of readerTypes.xcfvoNone: cfvo.typeText
+  of readerTypes.xcfvoNum: "num"
+  of readerTypes.xcfvoPercent: "percent"
+  of readerTypes.xcfvoPercentile: "percentile"
+  of readerTypes.xcfvoMin: "min"
+  of readerTypes.xcfvoMax: "max"
+  of readerTypes.xcfvoFormula: "formula"
+  of readerTypes.xcfvoAutoMin: "autoMin"
+  of readerTypes.xcfvoAutoMax: "autoMax"
+
+proc cfvoXml(cfvo: readerTypes.XlCfvo): string =
+  result = "<cfvo"
+  let kind = cfvoTypeXml(cfvo)
+  if kind.len > 0:
+    result.add(" type=\"")
+    addEscapedAttr(result, kind)
+    result.add('"')
+  if cfvo.value.len > 0:
+    result.add(" val=\"")
+    addEscapedAttr(result, cfvo.value)
+    result.add('"')
+  result.add("/>")
+
+proc cfColorXml(color: readerTypes.XlCfColor): string =
+  result = "<color"
+  addTextAttr(result, "rgb", color.rgb)
+  addTextAttr(result, "theme", color.theme)
+  addTextAttr(result, "indexed", color.indexed)
+  addTextAttr(result, "tint", color.tint)
+  result.add("/>")
+
+proc colorScaleXml(scale: readerTypes.XlCfColorScale): string =
+  result = "<colorScale>"
+  for cfvo in scale.cfvos: result.add cfvoXml(cfvo)
+  for color in scale.colors: result.add cfColorXml(color)
+  result.add("</colorScale>")
+
+proc hasCfColor(color: readerTypes.XlCfColor): bool =
+  color.rgb.len > 0 or color.theme.len > 0 or color.indexed.len > 0 or
+    color.tint.len > 0
+
+proc dataBarXml(bar: readerTypes.XlCfDataBar): string =
+  result = "<dataBar"
+  if not bar.showValue: result.add(" showValue=\"0\"")
+  result.add('>')
+  for cfvo in bar.cfvos: result.add cfvoXml(cfvo)
+  if hasCfColor(bar.color): result.add cfColorXml(bar.color)
+  result.add("</dataBar>")
+
+proc iconSetXml(icons: readerTypes.XlCfIconSet): string =
+  result = "<iconSet"
+  if icons.iconSet.len > 0:
+    result.add(" iconSet=\"")
+    addEscapedAttr(result, icons.iconSet)
+    result.add('"')
+  if not icons.showValue: result.add(" showValue=\"0\"")
+  if icons.reverse: result.add(" reverse=\"1\"")
+  result.add('>')
+  for cfvo in icons.cfvos: result.add cfvoXml(cfvo)
+  result.add("</iconSet>")
+
+proc cfRuleXml(rule: readerTypes.XlCfRule): string =
+  let typeName = cfTypeXml(rule)
+  if typeName.len == 0:
+    failWrite("conditional formatting rule needs a type")
+  result = newStringOfCap(128 + 64 * rule.formulas.len)
+  result.add("<cfRule type=\"")
+  addEscapedAttr(result, typeName)
+  result.add('"')
+  addIntAttr(result, "dxfId", rule.dxfId)
+  addIntAttr(result, "priority", rule.priority)
+  var operator = cfOperatorXml(rule)
+  if operator.len == 0 and rule.kind == readerTypes.xcfCellIs:
+    operator = "between"
+  if operator.len > 0:
+    result.add(" operator=\"")
+    addEscapedAttr(result, operator)
+    result.add('"')
+  addTextAttr(result, "text", rule.text)
+  if rule.stopIfTrue: result.add(" stopIfTrue=\"1\"")
+  if rule.percent: result.add(" percent=\"1\"")
+  addIntAttr(result, "rank", rule.rank)
+
+  var body = ""
+  for formula in rule.formulas:
+    body.add("<formula>")
+    addEscapedText(body, formula)
+    body.add("</formula>")
+  case rule.kind
+  of readerTypes.xcfColorScale:
+    body.add colorScaleXml(rule.colorScale)
+  of readerTypes.xcfDataBar:
+    body.add dataBarXml(rule.dataBar)
+  of readerTypes.xcfIconSet:
+    body.add iconSetXml(rule.iconSet)
+  else: discard
+  if rule.extensionXml.len > 0:
+    validateExtensionXml(rule.extensionXml, "cfRule")
+    body.add rule.extensionXml
+  if body.len == 0:
+    result.add("/>")
+  else:
+    result.add('>')
+    result.add body
+    result.add("</cfRule>")
+
+proc supportedCfRule(rule: readerTypes.XlCfRule): bool =
+  case rule.kind
+  of readerTypes.xcfCellIs, readerTypes.xcfExpression,
+     readerTypes.xcfColorScale, readerTypes.xcfDataBar,
+     readerTypes.xcfIconSet: true
+  else: false
+
+proc setConditionalFormatting*(writer: XlStreamingWriter,
+                               formats: openArray[
+                                 readerTypes.XlConditionalFormatting]) =
+  ## Write typed worksheet conditional formatting rules.
+  ##
+  ## Each `<conditionalFormatting>` is buffered in its ECMA-376 position after
+  ## `sheetData`, so blocks may be supplied before or after the first row but
+  ## only before `close`. `sqref` and formulas are decoded and escaped once.
+  ## A rule `extensionXml` must be a single `<extLst>` fragment and is emitted
+  ## verbatim after the rule body. This step supports `cellIs`, `expression`,
+  ## `colorScale`, `dataBar` and `iconSet`; compatibility rule kinds are read
+  ## without loss and can be written by later phases.
+  if writer.closed:
+    failWrite("writer is closed")
+  if formats.len == 0:
+    failWrite("conditionalFormatting needs at least one block")
+  for format in formats:
+    if format.sqref.len == 0:
+      failWrite("conditionalFormatting needs an sqref range")
+    for segment in format.sqref.split(','):
+      if segment.strip.len == 0:
+        failWrite("conditionalFormatting has an empty sqref range")
+    if format.rules.len == 0:
+      failWrite("conditionalFormatting needs at least one cfRule")
+    for rule in format.rules:
+      if not supportedCfRule(rule):
+        failWrite("conditional formatting rule type is not writable yet: " &
+                  cfTypeXml(rule))
+      case rule.kind
+      of readerTypes.xcfColorScale:
+        if rule.colorScale.cfvos.len < 2 or rule.colorScale.colors.len < 2:
+          failWrite("colorScale needs at least two cfvo and two color entries")
+      of readerTypes.xcfDataBar:
+        if rule.dataBar.cfvos.len < 2:
+          failWrite("dataBar needs at least two cfvo entries")
+      of readerTypes.xcfIconSet:
+        if rule.iconSet.cfvos.len < 2:
+          failWrite("iconSet needs at least two cfvo entries")
+      else: discard
+  var body = newStringOfCap(256 * formats.len)
+  for format in formats:
+    body.add("<conditionalFormatting sqref=\"")
+    addEscapedAttr(body, format.sqref)
+    body.add("\">")
+    for rule in format.rules:
+      body.add cfRuleXml(rule)
+    body.add("</conditionalFormatting>")
+  writer.writeSheetElement(sekConditionalFormatting, body)
+
+proc setWorksheetExtensions*(writer: XlStreamingWriter, xml: string) =
+  ## Write a raw worksheet-level `<extLst>` fragment verbatim.
+  ##
+  ## This preserves x14 conditional formatting and other opaque extensions
+  ## that the typed model does not interpret. The fragment is buffered in the
+  ## final ECMA-376 `<extLst>` position and cannot contain declarations or the
+  ## worksheet root element.
+  validateExtensionXml(xml, "worksheet")
+  writer.writeSheetElement(sekExtLst, xml)
 
 proc autoFilterXml(filter: readerTypes.XlAutoFilter): string =
   result = newStringOfCap(160)

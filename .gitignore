@@ -34,6 +34,7 @@ nimcache/
 /tests/unit/tpagesetup
 /tests/unit/tprintareas
 /tests/unit/tdataValidations
+/tests/unit/tconditionalFormatting
 /tests/integration/tcli
 /tests/integration/tdifferential
 /tests/integration/tdifferential_stream

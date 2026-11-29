@@ -386,6 +386,117 @@ type
       ## Caller-supplied raw `<extLst>` fragment for the writer; readers only
       ## report `hasExtensions` because tokens do not preserve raw markup.
 
+  XlCfRuleType* = enum
+    ## Kind of a `<cfRule>` record. Compatibility rule types are recognised so
+    ## a sheet can be read without losing them; typed writing is added in
+    ## later phases.
+    xcfUnknown
+    xcfCellIs
+    xcfExpression
+    xcfColorScale
+    xcfDataBar
+    xcfIconSet
+    xcfTop10
+    xcfAboveAverage
+    xcfDuplicateValues
+    xcfUniqueValues
+    xcfContainsText
+
+  XlCfOperator* = enum
+    ## Operator of a conditional formatting comparison rule.
+    xcfopNone
+    xcfopBetween
+    xcfopNotBetween
+    xcfopEqual
+    xcfopNotEqual
+    xcfopGreaterThan
+    xcfopLessThan
+    xcfopGreaterThanOrEqual
+    xcfopLessThanOrEqual
+    xcfopContainsText
+    xcfopNotContains
+    xcfopBeginsWith
+    xcfopEndsWith
+
+  XlCfvoType* = enum
+    ## Value source of a `<cfvo>` threshold.
+    xcfvoNone
+    xcfvoNum
+    xcfvoPercent
+    xcfvoPercentile
+    xcfvoMin
+    xcfvoMax
+    xcfvoFormula
+    xcfvoAutoMin
+    xcfvoAutoMax
+
+  XlCfvo* = object
+    ## One threshold in a color scale, data bar or icon set.
+    kind*: XlCfvoType = xcfvoNone
+    typeText*: string
+      ## Raw type used by the writer when `kind` is `xcfvoNone`.
+    value*: string
+      ## Decoded `val` attribute, empty for `min`, `max` and automatic types.
+
+  XlCfColor* = object
+    ## A color inside a conditional formatting rule.
+    rgb*: string
+    theme*: string
+    indexed*: string
+    tint*: string
+
+  XlCfColorScale* = object
+    ## A `<colorScale>` rule body.
+    cfvos*: seq[XlCfvo]
+    colors*: seq[XlCfColor]
+
+  XlCfDataBar* = object
+    ## A `<dataBar>` rule body.
+    cfvos*: seq[XlCfvo]
+    color*: XlCfColor
+    showValue*: bool = true
+
+  XlCfIconSet* = object
+    ## An `<iconSet>` rule body.
+    iconSet*: string
+    showValue*: bool = true
+    reverse*: bool = false
+    cfvos*: seq[XlCfvo]
+
+  XlCfRule* = object
+    ## One `<cfRule>` inside a `<conditionalFormatting>` block.
+    kind*: XlCfRuleType = xcfUnknown
+    typeText*: string
+      ## Raw type used by the writer when `kind` is `xcfUnknown`.
+    priority*: int = -1
+    dxfId*: int = -1
+    operator*: XlCfOperator = xcfopNone
+    operatorText*: string
+      ## Raw operator used by the writer when `operator` is `xcfopNone`.
+    text*: string
+      ## Decoded `text` attribute of a text comparison rule.
+    formulas*: seq[string]
+      ## Decoded `<formula>` children in document order.
+    stopIfTrue*: bool = false
+    percent*: bool = false
+      ## Raw `percent` flag of a `top10` rule.
+    rank*: int = -1
+      ## Raw `rank` of a `top10` rule.
+    colorScale*: XlCfColorScale
+    dataBar*: XlCfDataBar
+    iconSet*: XlCfIconSet
+    hasExtensions*: bool = false
+      ## Whether a nested `<extLst>` was present in the source sheet.
+    extensionXml*: string
+      ## Caller-supplied raw `<extLst>` fragment for the writer; readers only
+      ## report `hasExtensions` because tokens do not preserve raw markup.
+
+  XlConditionalFormatting* = object
+    ## A worksheet `<conditionalFormatting>` block and its rules.
+    sqref*: string
+      ## Comma-separated A1 ranges the rules apply to.
+    rules*: seq[XlCfRule]
+
   XlDefinedName* = object
     ## A workbook-scoped or sheet-scoped defined name.
     name*: string
@@ -461,6 +572,12 @@ type
       ## Worksheet autoFilter, when `<autoFilter>` declares a range.
     dataValidations*: seq[XlDataValidation]
       ## Data validation rules from `<dataValidations>`.
+    conditionalFormatting*: seq[XlConditionalFormatting]
+      ## Conditional formatting blocks from `<conditionalFormatting>`.
+    hasExtensions*: bool = false
+      ## Whether a worksheet-level `<extLst>` was present in the source sheet.
+    extensionXml*: string
+      ## Caller-supplied raw worksheet `<extLst>` fragment for the writer.
     printOptions*: Option[XlPrintOptions]
       ## Worksheet print options, when `<printOptions>` is present.
     pageMargins*: Option[XlPageMargins]
@@ -937,6 +1054,87 @@ proc parseDataValidation(token: XlXmlToken, part: string): XlDataValidation =
   result.errorTitle = token.attrString("errorTitle")
   result.error = token.attrString("error")
   result.errorStyle = parseValidationErrorStyle(token.attrString("errorStyle"), part)
+
+proc parseCfRuleType(value, part: string, raw: var string): XlCfRuleType =
+  if value.len == 0:
+    failStream("cfRule without type in " & part)
+  case value.toLowerAscii
+  of "cellis": xcfCellIs
+  of "expression": xcfExpression
+  of "colorscale": xcfColorScale
+  of "databar": xcfDataBar
+  of "iconset": xcfIconSet
+  of "top10": xcfTop10
+  of "aboveaverage": xcfAboveAverage
+  of "duplicatevalues": xcfDuplicateValues
+  of "uniquevalues": xcfUniqueValues
+  of "containstext": xcfContainsText
+  else:
+    raw = value
+    xcfUnknown
+
+proc parseCfOperator(value: string, raw: var string): XlCfOperator =
+  case value.toLowerAscii
+  of "": xcfopNone
+  of "between": xcfopBetween
+  of "notbetween": xcfopNotBetween
+  of "equal": xcfopEqual
+  of "notequal": xcfopNotEqual
+  of "greaterthan": xcfopGreaterThan
+  of "lessthan": xcfopLessThan
+  of "greaterthanorequal": xcfopGreaterThanOrEqual
+  of "lessthanorequal": xcfopLessThanOrEqual
+  of "containstext": xcfopContainsText
+  of "notcontains": xcfopNotContains
+  of "beginswith": xcfopBeginsWith
+  of "endswith": xcfopEndsWith
+  else:
+    raw = value
+    xcfopNone
+
+proc parseCfvoType(value: string, raw: var string): XlCfvoType =
+  case value.toLowerAscii
+  of "": xcfvoNone
+  of "num": xcfvoNum
+  of "percent": xcfvoPercent
+  of "percentile": xcfvoPercentile
+  of "min": xcfvoMin
+  of "max": xcfvoMax
+  of "formula": xcfvoFormula
+  of "automin": xcfvoAutoMin
+  of "automax": xcfvoAutoMax
+  else:
+    raw = value
+    xcfvoNone
+
+proc parseCfvo(token: XlXmlToken): XlCfvo =
+  result.kind = parseCfvoType(token.attrString("type"), result.typeText)
+  result.value = token.attrString("val")
+
+proc parseCfColor(token: XlXmlToken): XlCfColor =
+  result.rgb = token.attrString("rgb")
+  result.theme = token.attrString("theme")
+  result.indexed = token.attrString("indexed")
+  result.tint = token.attrString("tint")
+
+proc parseCfRule(token: XlXmlToken, part: string): XlCfRule =
+  result.kind = parseCfRuleType(token.attrString("type"), part, result.typeText)
+  result.priority = token.attrInt("priority", -1)
+  result.dxfId = token.attrInt("dxfId", -1)
+  result.operator = parseCfOperator(token.attrString("operator"),
+                                    result.operatorText)
+  result.text = token.attrString("text")
+  result.stopIfTrue = token.attrBool("stopIfTrue", false)
+  result.percent = token.attrBool("percent", false)
+  result.rank = token.attrInt("rank", -1)
+
+proc parseCfDataBar(token: XlXmlToken): XlCfDataBar =
+  result.showValue = token.attrBool("showValue", true)
+
+proc parseCfIconSet(token: XlXmlToken): XlCfIconSet =
+  result.iconSet = token.attrString("iconSet")
+  result.showValue = token.attrBool("showValue", true)
+  result.reverse = token.attrBool("reverse", false)
 
 proc mergedRangeAt*(sheet: XlStreamSheet, reference: string): XlCellRange =
   ## First merged range that contains `reference`, or an empty range.
@@ -1559,9 +1757,10 @@ proc sharedStringRiches*(reader: XlReader, index: int): XlRiches =
 
 proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
   ## Read `<dimension>`, `<sheetPr>`, `<sheetFormatPr>`, `<cols>`,
-  ## `<sheetViews>`, `<autoFilter>`, `<mergeCells>`, `<dataValidations>` and
-  ## page settings in one bounded pass. The `sheetData` elements are ignored
-  ## here, so memory use does not depend on the number of cells.
+  ## `<sheetViews>`, `<autoFilter>`, `<mergeCells>`, `<dataValidations>`,
+  ## `<conditionalFormatting>` and page settings in one bounded pass. The
+  ## `sheetData` elements are ignored here, so memory use does not depend on the
+  ## number of cells.
   var
     stream = reader.pkg.openPartStream(sheet.part)
     tokenizer = newXmlTokenizer()
@@ -1581,6 +1780,12 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
     inDataValidations = false
     validationIndex = -1
     formulaField = ""
+    inConditionalFormatting = false
+    formatIndex = -1
+    ruleIndex = -1
+    ruleElement = ""
+    formulaIndex = -1
+    extensionDepth = 0
     inHeaderFooter = false
     headerFooter: XlHeaderFooter
     headerField = ""
@@ -1604,7 +1809,9 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
 
       case token.kind
       of xtStart:
-        if token.localIs("dimension"):
+        if extensionDepth > 0:
+          if token.localIs("extLst"): inc extensionDepth
+        elif token.localIs("dimension"):
           let reference = token.attrString("ref")
           if reference.len > 0:
             sheet.dimension = parseCellRange(reference)
@@ -1694,6 +1901,68 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
           if reference.len == 0:
             failStream("mergeCell without a ref in " & sheet.part)
           sheet.mergedCells.add parseCellRange(reference)
+        elif token.localIs("conditionalFormatting"):
+          let reference = token.attrString("sqref")
+          if reference.len == 0:
+            failStream("conditionalFormatting without sqref in " & sheet.part)
+          var found = false
+          for segment in reference.split(','):
+            let cellRange = segment.strip
+            if cellRange.len == 0:
+              failStream("empty conditional formatting range in " & sheet.part)
+            discard parseCellRange(cellRange)
+            found = true
+          if not found:
+            failStream("conditionalFormatting without sqref in " & sheet.part)
+          sheet.conditionalFormatting.add XlConditionalFormatting(
+            sqref: reference)
+          inConditionalFormatting = true
+          formatIndex = sheet.conditionalFormatting.high
+          ruleIndex = -1
+          ruleElement = ""
+          formulaIndex = -1
+        elif inConditionalFormatting and token.localIs("cfRule"):
+          sheet.conditionalFormatting[formatIndex].rules.add parseCfRule(
+            token, sheet.part)
+          ruleIndex = sheet.conditionalFormatting[formatIndex].rules.high
+          ruleElement = ""
+          formulaIndex = -1
+        elif ruleIndex >= 0 and token.localIs("colorScale"):
+          sheet.conditionalFormatting[formatIndex].rules[ruleIndex].colorScale =
+            XlCfColorScale()
+          ruleElement = "colorScale"
+        elif ruleIndex >= 0 and token.localIs("dataBar"):
+          sheet.conditionalFormatting[formatIndex].rules[ruleIndex].dataBar =
+            parseCfDataBar(token)
+          ruleElement = "dataBar"
+        elif ruleIndex >= 0 and token.localIs("iconSet"):
+          sheet.conditionalFormatting[formatIndex].rules[ruleIndex].iconSet =
+            parseCfIconSet(token)
+          ruleElement = "iconSet"
+        elif ruleIndex >= 0 and token.localIs("cfvo"):
+          let cfvo = parseCfvo(token)
+          case ruleElement
+          of "colorScale":
+            sheet.conditionalFormatting[formatIndex].rules[ruleIndex].colorScale.cfvos.add cfvo
+          of "dataBar":
+            sheet.conditionalFormatting[formatIndex].rules[ruleIndex].dataBar.cfvos.add cfvo
+          of "iconSet":
+            sheet.conditionalFormatting[formatIndex].rules[ruleIndex].iconSet.cfvos.add cfvo
+          else: discard
+        elif ruleIndex >= 0 and token.localIs("color") and
+             ruleElement in ["colorScale", "dataBar"]:
+          let color = parseCfColor(token)
+          if ruleElement == "colorScale":
+            sheet.conditionalFormatting[formatIndex].rules[ruleIndex].colorScale.colors.add color
+          else:
+            sheet.conditionalFormatting[formatIndex].rules[ruleIndex].dataBar.color = color
+        elif ruleIndex >= 0 and token.localIs("formula"):
+          sheet.conditionalFormatting[formatIndex].rules[ruleIndex].formulas.add ""
+          formulaIndex = sheet.conditionalFormatting[formatIndex].rules[
+            ruleIndex].formulas.high
+        elif ruleIndex >= 0 and ruleElement == "" and token.localIs("extLst"):
+          sheet.conditionalFormatting[formatIndex].rules[ruleIndex].hasExtensions = true
+          extensionDepth = 1
         elif token.localIs("dataValidations"):
           inDataValidations = true
         elif inDataValidations and token.localIs("dataValidation"):
@@ -1709,6 +1978,9 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
         elif inDataValidations and validationIndex >= 0 and
              token.localIs("extLst"):
           sheet.dataValidations[validationIndex].hasExtensions = true
+        elif token.localIs("extLst"):
+          sheet.hasExtensions = true
+          extensionDepth = 1
         elif token.localIs("printOptions"):
           sheet.printOptions = some(parsePrintOptions(token))
         elif token.localIs("pageMargins"):
@@ -1732,7 +2004,9 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
         elif inHeaderFooter and token.localIs("firstFooter"):
           headerField = "firstFooter"
       of xtEnd:
-        if token.localIs("sheetPr"):
+        if extensionDepth > 0:
+          if token.localIs("extLst"): dec extensionDepth
+        elif token.localIs("sheetPr"):
           inSheetPr = false
         elif token.localIs("cols"):
           inCols = false
@@ -1755,6 +2029,25 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
           if inAutoFilter:
             sheet.autoFilter = some(filter)
           inAutoFilter = false
+        elif inConditionalFormatting:
+          if token.localIs("conditionalFormatting"):
+            inConditionalFormatting = false
+            formatIndex = -1
+            ruleIndex = -1
+            ruleElement = ""
+            formulaIndex = -1
+          elif token.localIs("cfRule"):
+            ruleIndex = -1
+            ruleElement = ""
+            formulaIndex = -1
+          elif token.localIs("colorScale") and ruleElement == "colorScale":
+            ruleElement = ""
+          elif token.localIs("dataBar") and ruleElement == "dataBar":
+            ruleElement = ""
+          elif token.localIs("iconSet") and ruleElement == "iconSet":
+            ruleElement = ""
+          elif formulaIndex >= 0 and token.localIs("formula"):
+            formulaIndex = -1
         elif inDataValidations:
           if token.localIs("dataValidations"):
             inDataValidations = false
@@ -1790,6 +2083,9 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
           of "formula1": sheet.dataValidations[validationIndex].formula1.add text
           of "formula2": sheet.dataValidations[validationIndex].formula2.add text
           else: discard
+        elif extensionDepth == 0 and formulaIndex >= 0 and token.text.len > 0:
+          sheet.conditionalFormatting[formatIndex].rules[ruleIndex].formulas[
+            formulaIndex].add token.text.sliceString
       else:
         discard
 
