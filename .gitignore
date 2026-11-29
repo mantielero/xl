@@ -37,6 +37,7 @@ nimcache/
 /tests/unit/tconditionalFormatting
 /tests/unit/tdefinednames
 /tests/unit/ttables
+/tests/unit/tcomments
 /tests/integration/tcli
 /tests/integration/tdifferential
 /tests/integration/tdifferential_stream
