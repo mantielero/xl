@@ -6,7 +6,7 @@
 ## types with XML parity against the licensed fixture. A legacy edit must leave
 ## the table part, its relationship and its content type untouched.
 
-import std/[os, strutils]
+import std/[options, os, strutils]
 import ../../xl
 import ../../src/xl/opc
 import ../../src/xl/xmlio/spandom
@@ -40,10 +40,25 @@ proc hasTableRelationship(path: string): bool =
        rel.target == "xl/tables/table1.xml":
       return true
 
-proc tableContentType(path: string): string =
+proc tableRelationshipTargets(path: string): seq[string] =
   let pkg = openPackage(path)
   defer: pkg.close()
-  pkg.part("xl/tables/table1.xml").contentType
+  for rel in pkg.relationships("xl/worksheets/sheet1.xml"):
+    if rel.mode == tmInternal and rel.kind.endsWith("/table"):
+      result.add rel.target
+
+proc findName(names: seq[XlDefinedName], name: string): XlDefinedName =
+  for item in names:
+    if item.name == name: return item
+  doAssert false, "defined name not found: " & name
+
+proc partContentType(path, part: string): string =
+  let pkg = openPackage(path)
+  defer: pkg.close()
+  pkg.part(part).contentType
+
+proc tableContentType(path: string): string =
+  partContentType(path, "xl/tables/table1.xml")
 
 proc expectReadError(body: proc()) =
   try:
@@ -204,6 +219,105 @@ proc testWriterValidation(root: string) =
     reader.close()
   removeFile(path)
 
+proc testMultipleTablesAndCoexistence() =
+  let sales = XlTable(
+    id: 1, name: "Sales", displayName: "Sales", reference: "A1:C4",
+    autoFilterRef: "A1:C4",
+    columns: @[
+      XlTableColumn(id: 1, name: "Product"),
+      XlTableColumn(id: 2, name: "Region"),
+      XlTableColumn(id: 3, name: "Amount")
+    ],
+    styleInfo: XlTableStyleInfo(name: "TableStyleMedium9",
+                                showRowStripes: true))
+  let totals = XlTable(
+    id: 2, name: "Totals", displayName: "Totals", reference: "E1:F4",
+    columns: @[
+      XlTableColumn(id: 1, name: "Metric"),
+      XlTableColumn(id: 2, name: "Value")
+    ],
+    styleInfo: XlTableStyleInfo(name: "TableStyleLight1",
+                                showFirstColumn: true))
+
+  let path = tempPath("multiple")
+  var writer = openStreamingWriter(path, "Sheet1",
+    XlWriteOptions(compression: false))
+  writer.setTables(@[sales, totals])
+  writer.setAutoFilter(XlAutoFilter(range: XlCellRange(
+    reference: "H1:J4", firstRow: 0, firstCol: 7, lastRow: 3, lastCol: 9)))
+  writer.setDataValidations(@[XlDataValidation(
+    sqref: "E1:E4", kind: xdvWhole, operator: xdvoBetween,
+    formula1: "1", formula2: "10")])
+  writer.setConditionalFormatting(@[XlConditionalFormatting(
+    sqref: "F1:F4",
+    rules: @[XlCfRule(kind: xcfExpression, priority: 1,
+                      formulas: @["F1>0"])])])
+  writer.setDefinedNames(@[XlDefinedName(name: "pi", value: "3.14")])
+  writer.writeRow(1, @[
+    textCell("Product"), textCell("Region"),
+    numberCell(0, formula = "SUM(Sales[Amount])"),
+    textCell("Metric"), numberCell(1), numberCell(1), textCell("note"),
+    textCell("H1"), textCell("H2"), textCell("H3")
+  ])
+  writer.close()
+
+  let sheetXml = partText(path, "xl/worksheets/sheet1.xml")
+  let autoPos = sheetXml.find("<autoFilter")
+  let formatPos = sheetXml.find("<conditionalFormatting")
+  let validationPos = sheetXml.find("<dataValidations")
+  let tablePos = sheetXml.find("<tableParts")
+  doAssert autoPos >= 0 and autoPos < formatPos
+  doAssert formatPos < validationPos and validationPos < tablePos
+  doAssert childFragment(path, "xl/worksheets/sheet1.xml",
+                         "tableParts").contains("r:id=\"rId1\"")
+  doAssert childFragment(path, "xl/worksheets/sheet1.xml",
+                         "tableParts").contains("r:id=\"rId2\"")
+  doAssert tableRelationshipTargets(path) ==
+    @["xl/tables/table1.xml", "xl/tables/table2.xml"]
+  doAssert partContentType(path, "xl/tables/table1.xml") ==
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"
+  doAssert partContentType(path, "xl/tables/table2.xml") ==
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"
+
+  let reader = openReader(path)
+  try:
+    let sheet = reader.sheet(0)
+    doAssert sheet.tables.len == 2
+    doAssert sheet.tables[0].name == "Sales"
+    doAssert sheet.tables[1].name == "Totals"
+    doAssert sheet.tables[0].styleInfo.showRowStripes
+    doAssert sheet.tables[1].styleInfo.showFirstColumn
+    doAssert sheet.autoFilter.isSome
+    doAssert sheet.autoFilter.get.range.reference == "H1:J4"
+    doAssert sheet.dataValidations.len == 1
+    doAssert sheet.conditionalFormatting.len == 1
+    doAssert findName(reader.definedNames, "pi").value == "3.14"
+    doAssert findName(reader.definedNames, "_xlnm._FilterDatabase").hidden
+    var formula = ""
+    for row in sheet.rows:
+      if row.index == 0:
+        formula = row.cell(2).formula
+        break
+    doAssert formula == "SUM(Sales[Amount])"
+  finally:
+    reader.close()
+
+  let saved = tempPath("multiple-saved")
+  var workbook = xl.load(path)
+  workbook.sheet(0).cell("A1").value = "changed"
+  workbook.save(saved)
+  doAssert partText(saved, "xl/tables/table1.xml") ==
+    partText(path, "xl/tables/table1.xml")
+  doAssert partText(saved, "xl/tables/table2.xml") ==
+    partText(path, "xl/tables/table2.xml")
+  let reloaded = openReader(saved)
+  try:
+    doAssert reloaded.sheet(0).tables.len == 2
+  finally:
+    reloaded.close()
+  removeFile(path)
+  removeFile(saved)
+
 proc testLegacyPreservation(root: string) =
   let source = root / TableFixture
   let tableBefore = partText(source, "xl/tables/table1.xml")
@@ -253,6 +367,7 @@ when isMainModule:
   testMetadataOption(root)
   testWriterParity(root)
   testWriterValidation(root)
+  testMultipleTablesAndCoexistence()
   testLegacyPreservation(root)
   testMalformedTable(root)
   echo "tests/unit/ttables.nim: OK"
