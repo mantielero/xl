@@ -1,16 +1,18 @@
-## Unit tests for Phase 5.5a–5.5c comments.
+## Unit tests for Phase 5.5a–5.5d comments.
 ##
 ## A legacy cell edit must keep the comment bodies, their VML shapes, the
 ## `<legacyDrawing>` element, the worksheet relationships and the content types
 ## of the licensed openpyxl fixture. The streaming reader exposes authors,
 ## cell references and decoded note text; the writer emits matching comments,
-## VML and OPC parts with XML parity against that fixture.
+## VML and OPC parts with XML parity against that fixture. Threaded comments,
+## person parts and their worksheet extension are preserved as raw data.
 
 import std/[os, strutils]
 import ../../xl
 import ../../src/xl/opc
 import ../../src/xl/xmlio/spandom
 import ../../src/xl/zipio
+import ../../src/xl/zipwriter
 import ../../tools/xmlcmp
 
 const CommentFixture = "tests/fixtures/openpyxl/comments.xlsx"
@@ -38,6 +40,14 @@ proc hasRelationship(path, sourcePart, kind, target: string): bool =
   for rel in pkg.relationships(sourcePart):
     if rel.mode == tmInternal and rel.kind.endsWith(kind) and
        rel.target == target:
+      return true
+
+proc hasRelationshipSuffix(path, sourcePart, kind, target: string): bool =
+  let pkg = openPackage(path)
+  defer: pkg.close()
+  for rel in pkg.relationships(sourcePart):
+    if rel.mode == tmInternal and rel.kind.endsWith(kind) and
+       rel.target.endsWith(target):
       return true
 
 proc partContentType(path, part: string): string =
@@ -291,6 +301,81 @@ proc testLegacyNotePreservation(root: string) =
     reader.close()
   removeFile(path)
 
+const
+  ThreadedCommentsXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<threadedComments xmlns="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><threadedComment ref="A1" d="2026-01-01T00:00:00Z" personId="1"><comment><t>Threaded note</t></comment></threadedComment></threadedComments>"""
+  PersonXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<person xmlns="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><name>Reviewer</name></person>"""
+  ThreadedExtensionXml = """<extLst><ext uri="{140A7094-0E35-4892-8432-C4D2E57EDEB5}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:comments><x14:comment id="{00000000-0000-0000-0000-000000000001}" ref="A1"/></x14:comments></ext></extLst>"""
+  ThreadedContentTypesXml = """<Override PartName="/xl/threadedComments/threadedComment1.xml" ContentType="application/vnd.ms-excel.threadedcomments+xml"/><Override PartName="/xl/persons/person1.xml" ContentType="application/vnd.ms-excel.person+xml"/>"""
+  ThreadedRelationshipsXml = """<Relationship Id="rId3" Type="http://schemas.microsoft.com/office/2011/relationships/threadedComment" Target="../threadedComments/threadedComment1.xml"/><Relationship Id="rId4" Type="http://schemas.microsoft.com/office/2011/relationships/person" Target="../persons/person1.xml"/>"""
+
+proc makeThreadedCommentsSource(root: string): string =
+  ## Add synthetic threaded-comment parts to the licensed fixture at test time.
+  let source = root / CommentFixture
+  result = tempPath("threaded-source")
+  let zip = openZip(source)
+  defer: zip.close()
+  var writer = openZipWriter(result)
+  for entry in zip.entries:
+    if entry.kind != zkFile: continue
+    var content = zip.readEntry(entry.name)
+    case entry.name
+    of "[Content_Types].xml":
+      doAssert content.find("</Types>") > 0
+      content = content.replace("</Types>", ThreadedContentTypesXml & "</Types>")
+    of "xl/worksheets/_rels/sheet1.xml.rels":
+      doAssert content.find("</Relationships>") > 0
+      content = content.replace("</Relationships>",
+        ThreadedRelationshipsXml & "</Relationships>")
+    of "xl/worksheets/sheet1.xml":
+      doAssert content.find("</worksheet>") > 0
+      content = content.replace("</worksheet>",
+        ThreadedExtensionXml & "</worksheet>")
+    else: discard
+    writer.addEntry(entry.name, content, stored = true)
+  writer.addEntry("xl/threadedComments/threadedComment1.xml",
+                  ThreadedCommentsXml, stored = true)
+  writer.addEntry("xl/persons/person1.xml", PersonXml, stored = true)
+  writer.close()
+
+proc testThreadedCommentPreservation(root: string) =
+  let source = makeThreadedCommentsSource(root)
+  let parts = @["xl/threadedComments/threadedComment1.xml",
+                "xl/persons/person1.xml"]
+  var before: seq[string] = @[]
+  for part in parts:
+    before.add partText(source, part)
+  let extensionBefore = childFragment(source, "xl/worksheets/sheet1.xml",
+                                      "extLst")
+  doAssert extensionBefore.len > 0
+
+  let path = tempPath("threaded")
+  var workbook = xl.load(source)
+  workbook.sheet(0).cell("A1").value = "Changed"
+  workbook.save(path)
+
+  for i, part in parts:
+    doAssert partText(path, part) == before[i], "changed part: " & part
+  doAssert sameXml(parseXmlString(extensionBefore),
+    parseXmlString(childFragment(path, "xl/worksheets/sheet1.xml", "extLst")))
+  doAssert hasRelationshipSuffix(path, "xl/worksheets/sheet1.xml",
+    "/threadedComment", "xl/threadedComments/threadedComment1.xml")
+  doAssert hasRelationshipSuffix(path, "xl/worksheets/sheet1.xml", "/person",
+                                 "xl/persons/person1.xml")
+  for part in parts:
+    doAssert partContentType(path, part) == partContentType(source, part)
+
+  let reader = openReader(path)
+  try:
+    let sheet = reader.sheet(0)
+    doAssert sheet.comments.len == 6
+    doAssert sheet.comments[0].text.contains("First Comment")
+  finally:
+    reader.close()
+  removeFile(path)
+  removeFile(source)
+
 when isMainModule:
   let root = repoRoot()
   testTypedLegacyNotes(root)
@@ -300,4 +385,5 @@ when isMainModule:
   testWriterValidation(root)
   testCoexistenceWithTables(root)
   testLegacyNotePreservation(root)
+  testThreadedCommentPreservation(root)
   echo "tests/unit/tcomments.nim: OK"
