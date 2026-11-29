@@ -216,9 +216,11 @@ sub-tasks are merged.
   drawing geometry and OPC metadata against the licensed six-chart fixture,
   checks typed round-trip metadata and pins input validation. Vendor
   `creationId` extensions are preserved on read but are not authored.
-- [ ] **5.7d Bar/column, pie and scatter charts** — add the remaining chart
-  types with synthetic XML derived from the licensed fixture, validate inputs,
-  and test coexistence with images, tables and notes.
+- [x] **5.7d Bar/column, pie and scatter charts** — `setCharts` now writes all
+  four supported plot types with schema-ordered axes and series. Synthetic
+  records derived from the licensed line-chart fixture round-trip through
+  `sheet.charts`, input validation rejects unknown types, and a coexistence
+  test checks unique relationships with images, tables and notes.
 - [ ] **5.7e Documentation closeout** — update `docs/COMPAT.md`,
   `docs/DECISIONS.md`, `tests/PARITY.md`, `changelog.md`, `AGENTS.md` and
   `docs/TODO.md` only after the preceding tasks pass.

@@ -4,6 +4,20 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.7d remaining chart types
+
+- **Decision:** reuse one `XlChart` record for bar/column, line, pie and scatter
+  charts, emitting schema-ordered plot elements and axes per kind. Pie charts
+  omit category/value axes. `setCharts` and `setImages` now share the worksheet
+  `<drawing>` element regardless of call order.
+- **Discarded alternative:** separate writer types per chart kind and a second
+  drawing part for charts. Both would duplicate the relationship and element
+  bookkeeping already covered by the image writer and would complicate mixed
+  drawings.
+- **Reason:** the licensed fixture has only line charts, so deriving synthetic
+  records from it validates all four serializers without adding unlicensed
+  fixtures. The mixed-drawing test proves that relationship ids remain unique.
+
 ## 2026-11-29 — Phase 5.7c line chart writer
 
 - **Decision:** `setCharts` writes schema-ordered `c:chartSpace` line charts and

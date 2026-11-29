@@ -1,5 +1,7 @@
 Unreleased
 ----------
+* Extend `setCharts` with bar/column, pie and scatter charts and mixed-drawing
+  support alongside images, tables and notes.
 * Add `setCharts` to the streaming writer. Line charts are emitted with typed
   anchors, series references, chart/drawing relations and content types;
   parity and validation tests cover the licensed six-chart fixture.
