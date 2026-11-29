@@ -1,5 +1,10 @@
 Unreleased
 ----------
+* Add Phase 5.2e print areas and titles. The streaming reader exposes typed
+  `printArea` and `printTitles` views; the writer adds `setPrintArea`,
+  `setPrintTitles` and `setDefinedNames`, with built-in print names sharing the
+  workbook `<definedNames>` block with `_xlnm._FilterDatabase`. Tests are in
+  `tests/unit/tprintareas.nim`.
 * Add Phase 5.2d page setup, margins, headers and footers. The streaming reader
   exposes `XlPrintOptions`, `XlPageMargins`, `XlPageSetup` and `XlHeaderFooter`;
   the writer adds `setPrintOptions`, `setPageMargins`, `setPageSetup` and

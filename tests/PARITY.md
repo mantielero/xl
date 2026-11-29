@@ -42,7 +42,9 @@ documents onto the elements and attributes the writer owns:
 - **Package**: content types are projected to the parts the writer emits;
   relationship `Id` values are ignored; only `sheets` is kept from
   `workbook.xml`; core properties are compared structurally because the author
-  string is intentionally `xl` in generated files.
+  string is intentionally `xl` in generated files. Defined names are compared
+  separately in `tests/unit/tprintareas.nim`, where generated print names,
+  AutoFilter names and custom names share one `<definedNames>` block.
 
 ## Coverage matrix
 

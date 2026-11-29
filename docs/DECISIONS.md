@@ -4,6 +4,27 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.2e print areas and titles
+
+- **Decision:** expose `XlPrintArea` and `XlPrintTitles` on `XlStreamSheet`,
+  parsed from sheet-scoped built-in defined names while leaving
+  `reader.definedNames` unchanged. The writer replaces the single
+  `_xlnm._FilterDatabase` string with a deduplicated list of
+  `XlDefinedName` records and adds `setDefinedNames`, `setPrintArea` and
+  `setPrintTitles`. Sheet qualifiers double apostrophes before XML escaping,
+  and print ranges are normalised to absolute A1 refs.
+- **Discarded alternative:** add print-area/title fields to `XlSheet` in the
+  legacy API. That would require duplicating the typed views under different
+  public names and rewriting preserved workbook DOM on every save, which is
+  outside this task. A second alternative was separate `<definedName>` blocks
+  per built-in name; ECMA-376 allows only one `<definedNames>` container.
+- **Reason:** `openpyxl/hidden_sheets.xlsx` is licensed and already contains
+  two print ranges plus a full-row print title, so no new fixture is needed.
+  Full-row and full-column title references remain strings because
+  `parseCellRange` only understands cell references. Keeping one shared name
+  list lets AutoFilter, print settings and custom names coexist without
+  changing callers of `setAutoFilter`.
+
 ## 2026-11-29 — Phase 5.2d page setup, margins and headers/footers
 
 - **Decision:** add `XlPrintOptions`, `XlPageMargins`, `XlPageSetup` and

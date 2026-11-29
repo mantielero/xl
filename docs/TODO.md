@@ -64,6 +64,11 @@ sub-tasks are merged.
   licensed fixtures, typed round-trip, XML parity of margins/page setup and of
   header/footer text, validation of negative margins and control characters,
   and semantic preservation after a legacy cell edit.
-- [ ] **5.2e Print areas and titles** — workbook-level defined-name writing in
-  the streaming writer and typed `printArea`/`printTitles` readers, while
-  preserving unrelated names.
+- [x] **5.2e Print areas and titles** — typed `XlPrintArea` and
+  `XlPrintTitles` views in the streaming reader, plus `setPrintArea`,
+  `setPrintTitles` and `setDefinedNames` in the writer. Built-in print names
+  share the workbook `<definedNames>` block with `_xlnm._FilterDatabase` and
+  custom names, deduplicated by name and sheet scope. Tests in
+  `tests/unit/tprintareas.nim` cover the licensed openpyxl fixture, a sheet
+  name with apostrophe and ampersand, XML parity of generated defined names,
+  coexistence with AutoFilter, validation and legacy preservation.

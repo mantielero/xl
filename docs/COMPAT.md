@@ -1,6 +1,6 @@
 # Compatibility and feature matrix
 
-Status: 2026-11-29, after Phases 0–4, Phase 5.1a–5.1d and Phase 5.2a–5.2d. This document describes what the current
+Status: 2026-11-29, after Phases 0–4, Phase 5.1a–5.1d and Phase 5.2a–5.2e. This document describes what the current
 repository actually supports; items planned for Phases 5–7 are listed as gaps,
 not as available functionality. The matrix follows the feature list in
 `AGENTS.md` section 2 and the baseline findings in `docs/AUDIT.md`.
@@ -64,7 +64,7 @@ limits or only as raw XML; **No** = no API; **N/A** = not a read/write feature.
 | Images and drawing anchors | No | No | Yes (OPC) | Parts and relationships survive an OPC edit; `XlSheet.copy` deletes drawings. PNG/JPEG header parsing is not implemented yet. |
 | Charts | No | No | Yes (OPC) | Chart XML is opaque; creation is a Phase 5 item. |
 | Comments and threaded comments | No | No | Yes (OPC) | Legacy notes and VML survive as raw parts; `XlSheet.copy` deletes `legacyDrawing`. |
-| Defined names | Yes | Partial | Yes (OPC) | `reader.definedNames` and `definedNamesFor`; no typed writer API, and names are not rewritten on sheet rename. |
+| Defined names | Yes | Partial | Yes (OPC) | `reader.definedNames`, `definedNamesFor` and typed `printArea`/`printTitles` views; the writer adds `setDefinedNames`, `setPrintArea` and `setPrintTitles`, sharing the block with `_xlnm._FilterDatabase`. Names are not rewritten on sheet rename. |
 | Macros (`.xlsm`, `vbaProject.bin`) | No | No | Partial | Binary parts are opaque; legacy `save` does not select the macro-enabled content type reliably. |
 | Document properties (`core.xml`, `app.xml`, `custom.xml`) | Partial | Partial | Partial (OPC) | Legacy exposes 13 core fields; `custom.xml` is opaque. |
 | Sheet and workbook protection | Partial | Partial | Partial | Legacy hash works; SHA-512 parameters are not generated. |
