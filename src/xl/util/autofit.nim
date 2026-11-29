@@ -172,7 +172,7 @@ proc textLineCount*(text: string): int =
 proc displayText*(cell: writestream.XlWriteCell): string =
   ## Text used by autofit for a streaming write cell.
   case cell.kind
-  of writestream.wckText, writestream.wckError:
+  of writestream.wckText, writestream.wckRichText, writestream.wckError:
     cell.text
   of writestream.wckNumber:
     if cell.hasInteger:

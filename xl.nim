@@ -18,5 +18,7 @@ import src/xl/typemap
 export typemap
 import src/xl/util/autofit
 export autofit
+import src/xl/richtext
+export richtext
 import src/xl/styles
 export styles

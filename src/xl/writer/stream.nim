@@ -25,6 +25,7 @@
 ## the legacy save path, which preserves parts that are not understood.
 
 import std/[os, strutils, syncio, times]
+import ../richtext
 import ../zipwriter
 import ./styles
 import ./limits
@@ -152,6 +153,8 @@ type
     ## Value type of a cell passed to the streaming writer.
     wckNumber
     wckText
+    wckRichText
+      ## Text cell with per-run fonts.
     wckBoolean
     wckError
     wckEmpty
@@ -172,6 +175,8 @@ type
       ## Exact decimal value for unsigned integers above `high(int64)`.
     boolean*: bool = false
       ## Value for boolean cells.
+    riches*: XlRiches = @[]
+      ## Runs of a `wckRichText` cell; empty for other cell kinds.
     style*: int = 0
       ## Id returned by `XlFormatRegistry.registerFormat`; 0 is the default.
     formula*: string = ""
@@ -241,6 +246,15 @@ proc textCell*(value: string, style = 0, formula = ""): XlWriteCell =
   ## Construct a text cell, stored according to the writer's string mode.
   result = XlWriteCell(kind: wckText, text: value, style: style,
                        formula: formula)
+
+proc richTextCell*(runs: XlRiches, style = 0, formula = ""): XlWriteCell =
+  ## Construct a string cell with one `<r>` per run, including its `<rPr>` fonts.
+  ##
+  ## `text` holds the concatenated run text and is used as the cached value of
+  ## a formula cell. The writer stores the runs as `<is>` or `<si>` according
+  ## to `XlWriteOptions.stringMode`.
+  result = XlWriteCell(kind: wckRichText, text: richTextValue(runs),
+                       riches: runs, style: style, formula: formula)
 
 proc boolCell*(value: bool, style = 0): XlWriteCell =
   ## Construct a boolean cell.
@@ -500,6 +514,15 @@ proc appendSharedString(writer: XlStreamingWriter, value: string): int =
   result = writer.stringCount
   inc writer.stringCount
 
+proc appendSharedString(writer: XlStreamingWriter, runs: XlRiches): int =
+  var fragment = serializeRichText(runs, "si")
+  try:
+    writer.stringFile.write(fragment)
+  except IOError as ex:
+    failWrite("cannot write shared strings file: " & ex.msg)
+  result = writer.stringCount
+  inc writer.stringCount
+
 proc isLargeInteger(cell: XlWriteCell): bool {.inline.} =
   if not cell.hasInteger:
     return false
@@ -531,8 +554,11 @@ proc writeCell*(writer: XlStreamingWriter, column: int, cell: XlWriteCell) =
     failWrite("style id cannot be negative")
   if cell.kind == wckEmpty and cell.formula.len > 0:
     failWrite("empty cells cannot have formulas")
-  if cell.kind in {wckText, wckError}:
+  if cell.kind in {wckText, wckRichText, wckError}:
     validateCellText(cell.text, cellLocation(writer, column))
+  if cell.kind == wckRichText:
+    for run in cell.riches:
+      validateCellText(run.text, cellLocation(writer, column))
   let storeAsText = isLargeInteger(cell) and writer.options.largeIntegersAsText
   var digits = ""
   if storeAsText:
@@ -562,7 +588,7 @@ proc writeCell*(writer: XlStreamingWriter, column: int, cell: XlWriteCell) =
     xml.add(" t=\"b\"")
   of wckError:
     xml.add(" t=\"e\"")
-  of wckText:
+  of wckText, wckRichText:
     if hasFormula:
       xml.add(" t=\"str\"")
     elif writer.options.stringMode == wsmInline:
@@ -630,6 +656,17 @@ proc writeCell*(writer: XlStreamingWriter, column: int, cell: XlWriteCell) =
     else:
       xml.add("<v>")
       xml.add($writer.appendSharedString(cell.text))
+      xml.add("</v>")
+  of wckRichText:
+    if hasFormula:
+      xml.add("<v>")
+      addEscapedText(xml, cell.text)
+      xml.add("</v>")
+    elif writer.options.stringMode == wsmInline:
+      xml.add serializeRichText(cell.riches, "is")
+    else:
+      xml.add("<v>")
+      xml.add($writer.appendSharedString(cell.riches))
       xml.add("</v>")
   of wckEmpty:
     discard

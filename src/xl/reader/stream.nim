@@ -18,6 +18,7 @@
 import std/[math, memfiles, os, strutils, tables, tempfiles, times]
 import ../opc
 import ../private/fastfloat
+import ../richtext
 import ../xmlio/tokenizer
 
 const
@@ -127,6 +128,8 @@ type
       ## `si` of a shared formula, or -1 when the cell has none.
     style*: int
       ## Style index, or -1 when not set.
+    riches*: XlRiches
+      ## Font runs of a string cell; empty for plain strings.
     date1904*: bool
       ## Date system of the workbook; used by `dateTimeValue` for serial dates.
 
@@ -159,14 +162,11 @@ type
       ## Column definitions from `<cols>`.
     reader: XlReader
 
-  SharedStringSpan = tuple[start, length: int]
+  SharedStringSpan = tuple[start, length: int, hasRuns: bool]
 
   SpanIndexState = object
     start: int
-
-  SharedTextState = object
-    inText: bool
-    phoneticDepth: int
+    hasRuns: bool
 
   XlReader* = ref object
     ## Open streaming reader. Call `close` when finished.
@@ -178,6 +178,7 @@ type
       ## All workbook and sheet-scoped defined names in workbook order.
     styleIsDate: seq[bool]
     sharedValues: seq[string]
+    sharedRiches: seq[XlRiches]
     sharedData: string
     sharedSpans: seq[SharedStringSpan]
     sharedMemFile: MemFile
@@ -726,36 +727,17 @@ proc collectSpans(tokenizer: XlXmlTokenizer, state: var SpanIndexState,
     of xtStart:
       if token.localIs("si"):
         state.start = tokenizer.tagStartOffset(token.name)
+        state.hasRuns = false
         if token.selfClosing:
-          spans.add (state.start, tokenizer.absolutePosition - state.start)
+          spans.add (state.start, tokenizer.absolutePosition - state.start, false)
           state.start = -1
+      elif state.start >= 0 and token.localIs("r"):
+        state.hasRuns = true
     of xtEnd:
       if token.localIs("si") and state.start >= 0 and not token.syntheticEnd:
-        spans.add (state.start, tokenizer.absolutePosition - state.start)
+        spans.add (state.start, tokenizer.absolutePosition - state.start,
+                   state.hasRuns)
         state.start = -1
-    else:
-      discard
-
-proc collectSharedText(tokenizer: XlXmlTokenizer, state: var SharedTextState,
-                       output: var string) =
-  while true:
-    let token = tokenizer.next()
-    case token.kind
-    of xtEof, xtNeedMore:
-      break
-    of xtStart:
-      if token.localIs("rPh"):
-        inc state.phoneticDepth
-      elif state.phoneticDepth == 0 and token.localIs("t"):
-        state.inText = true
-    of xtEnd:
-      if token.localIs("rPh"):
-        dec state.phoneticDepth
-      elif token.localIs("t"):
-        state.inText = false
-    of xtText, xtCData:
-      if state.inText and state.phoneticDepth == 0:
-        output.add token.text.sliceString
     else:
       discard
 
@@ -786,23 +768,31 @@ proc indexSharedStringsFromMemory(data: ptr UncheckedArray[byte], length: int,
     pos += count
     tokenizer.collectSpans(state, spans)
 
-proc decodeSharedString(xml: string, span: SharedStringSpan): string =
+proc decodeSharedString(xml: string, span: SharedStringSpan,
+                        riches: var XlRiches): string =
+  riches = @[]
   if span.length <= 0:
     return ""
   var
     tokenizer = newXmlTokenizer()
-    state: SharedTextState
+    state = newRichTextState()
   tokenizer.addChunk(xml.toOpenArrayByte(span.start, span.start + span.length - 1),
-                     final = true)
-  tokenizer.collectSharedText(state, result)
+                      final = true)
+  tokenizer.collectRichText(state, result)
+  riches = state.runs
+
+proc decodeSharedString(xml: string, span: SharedStringSpan): string =
+  var ignored: XlRiches
+  decodeSharedString(xml, span, ignored)
 
 proc decodeSharedString(data: ptr UncheckedArray[byte],
-                        span: SharedStringSpan): string =
+                         span: SharedStringSpan, riches: var XlRiches): string =
+  riches = @[]
   if span.length <= 0:
     return ""
   var
     tokenizer = newXmlTokenizer()
-    state: SharedTextState
+    state = newRichTextState()
     pos = 0
   while pos < span.length:
     let count = min(ChunkSize, span.length - pos)
@@ -811,7 +801,13 @@ proc decodeSharedString(data: ptr UncheckedArray[byte],
     tokenizer.addChunk(buffer.toOpenArray(0, count - 1),
                        final = pos + count == span.length)
     pos += count
-    tokenizer.collectSharedText(state, result)
+    tokenizer.collectRichText(state, result)
+  riches = state.runs
+
+proc decodeSharedString(data: ptr UncheckedArray[byte],
+                         span: SharedStringSpan): string =
+  var ignored: XlRiches
+  decodeSharedString(data, span, ignored)
 
 proc cleanupSharedStrings(reader: XlReader) =
   if reader.hasSharedMemFile:
@@ -917,7 +913,9 @@ proc loadSharedStrings(reader: XlReader, workbookPart: string) =
     var spans: seq[SharedStringSpan] = @[]
     indexSharedStringsFromString(xml, spans)
     for span in spans:
-      reader.sharedValues.add decodeSharedString(xml, span)
+      var riches: XlRiches
+      reader.sharedValues.add decodeSharedString(xml, span, riches)
+      reader.sharedRiches.add riches
   of ssmLazy:
     reader.sharedData = reader.pkg.readPart(part)
     indexSharedStringsFromString(reader.sharedData, reader.sharedSpans)
@@ -947,6 +945,35 @@ proc sharedStringAt(reader: XlReader, index: int): string =
   of ssmMmap:
     let data = cast[ptr UncheckedArray[byte]](reader.sharedMemFile.mem)
     decodeSharedString(data, reader.sharedSpans[index])
+
+proc hasSharedStringRuns*(reader: XlReader, index: int): bool =
+  ## Whether shared string `index` contains formatted runs.
+  if index < 0 or index >= reader.sharedStringCount:
+    failStream("shared string index out of range: " & $index)
+  case reader.options.sharedStrings
+  of ssmMemory: reader.sharedRiches[index].len > 0
+  of ssmLazy, ssmMmap: reader.sharedSpans[index].hasRuns
+
+proc sharedStringRiches*(reader: XlReader, index: int): XlRiches =
+  ## Run-level text and fonts of shared string `index`.
+  ##
+  ## Plain strings return an empty sequence. In memory mode the runs are
+  ## decoded once at open time; in lazy and mmap modes they are decoded on
+  ## demand only when the span actually contains runs.
+  if index < 0 or index >= reader.sharedStringCount:
+    failStream("shared string index out of range: " & $index)
+  case reader.options.sharedStrings
+  of ssmMemory:
+    return reader.sharedRiches[index]
+  of ssmLazy:
+    if not reader.sharedSpans[index].hasRuns: return @[]
+    # `decodeSharedString` writes the runs into `result` and returns the text.
+    discard decodeSharedString(reader.sharedData, reader.sharedSpans[index],
+                               result)
+  of ssmMmap:
+    if not reader.sharedSpans[index].hasRuns: return @[]
+    let data = cast[ptr UncheckedArray[byte]](reader.sharedMemFile.mem)
+    discard decodeSharedString(data, reader.sharedSpans[index], result)
 
 proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
   ## Read `<dimension>`, `<cols>` and `<mergeCells>` in one bounded pass. The
@@ -1136,11 +1163,14 @@ proc buildRow(index: int, cells: Table[int, XlStreamCell],
 proc storeCell(sheet: XlStreamSheet, cells: var Table[int, XlStreamCell],
                col: int, refText: string, kind: XlStreamCellType,
                value, formula: string, formulaType: XlStreamFormulaType,
-               formulaRef: string, sharedIndex, style: int) =
+               formulaRef: string, sharedIndex, style: int,
+               inlineRiches: XlRiches) =
   var finalKind = kind
   var finalValue = value
+  var finalRiches = inlineRiches
   if value.len == 0 and formulaType == sftNone:
     finalKind = sctEmpty
+    finalRiches = @[]
   elif finalKind == sctSharedString and value.len > 0:
     let index = try:
       parseInt(value)
@@ -1149,6 +1179,7 @@ proc storeCell(sheet: XlStreamSheet, cells: var Table[int, XlStreamCell],
     if index < 0 or index >= sheet.reader.sharedStringCount:
       failStream("shared string index out of range in " & refText & ": " & value)
     finalValue = sheet.reader.sharedStringAt(index)
+    finalRiches = sheet.reader.sharedStringRiches(index)
   elif finalKind == sctNumber and finalValue.len > 0 and style >= 0 and
        style < sheet.reader.styleIsDate.len and sheet.reader.styleIsDate[style]:
     finalKind = sctDate
@@ -1162,6 +1193,7 @@ proc storeCell(sheet: XlStreamSheet, cells: var Table[int, XlStreamCell],
     formulaRef: formulaRef,
     sharedIndex: sharedIndex,
     style: style,
+    riches: finalRiches,
     date1904: sheet.reader.date1904
   )
 
@@ -1180,7 +1212,7 @@ iterator rows*(sheet: XlStreamSheet): XlStreamRow =
     inValue = false
     inFormula = false
     inInline = false
-    inInlineText = false
+    inlineState = newRichTextState()
     rowIndex = 0
     nextRow = 0
     rowHidden = false
@@ -1216,6 +1248,9 @@ iterator rows*(sheet: XlStreamSheet): XlStreamRow =
       if not running:
         break
 
+      if inInline:
+        token.observeRichToken(inlineState, inlineText)
+
       case token.kind
       of xtStart:
         if token.localIs("sheetData"):
@@ -1242,6 +1277,7 @@ iterator rows*(sheet: XlStreamSheet): XlStreamRow =
           formulaRef = ""
           sharedIndex = -1
           inlineText = ""
+          inlineState = newRichTextState()
           style = token.attrInt("s", -1)
           kind = parseCellKind(token.attrString("t"))
           if refText.len > 0:
@@ -1270,12 +1306,9 @@ iterator rows*(sheet: XlStreamSheet): XlStreamRow =
         elif inCell and token.localIs("is"):
           inInline = true
           inlineText = ""
-        elif inCell and inInline and token.localIs("t"):
-          inInlineText = true
+          inlineState = newRichTextState()
       of xtEnd:
-        if token.localIs("t") and inInlineText:
-          inInlineText = false
-        elif token.localIs("is") and inInline:
+        if token.localIs("is") and inInline:
           inInline = false
         elif token.localIs("v") and inValue:
           inValue = false
@@ -1305,7 +1338,7 @@ iterator rows*(sheet: XlStreamSheet): XlStreamRow =
           let effectiveRef = if refText.len > 0: refText else: cellRef(rowIndex, col)
           sheet.storeCell(cells, col, effectiveRef, kind,
             (if kind == sctInlineStr: inlineText else: value), formula,
-            formulaType, formulaRef, sharedIndex, style)
+            formulaType, formulaRef, sharedIndex, style, inlineState.runs)
           inCell = false
         elif token.localIs("row") and inRow:
           yield buildRow(rowIndex, cells, rowHidden, rowOutline)
@@ -1317,8 +1350,6 @@ iterator rows*(sheet: XlStreamSheet): XlStreamRow =
           value.add token.text.sliceString
         elif inFormula:
           formula.add token.text.sliceString
-        elif inInlineText:
-          inlineText.add token.text.sliceString
       else:
         discard
 

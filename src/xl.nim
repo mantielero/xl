@@ -21,6 +21,8 @@ import xl/typemap
 export typemap
 import xl/util/autofit
 export autofit
+import xl/richtext
+export richtext
 import xl/styles
 export styles
 

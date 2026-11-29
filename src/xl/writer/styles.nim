@@ -257,9 +257,9 @@ proc addValuedChild[T](result: var string, name: string, value: Option[T]) =
     addAttr(result, "val", value.get)
     result.add("/>")
 
-proc addFont(result: var string, font: XlFont) =
-  result.add("<font>")
-  addValuedChild(result, "name", font.name)
+proc addFontProperties(result: var string, font: XlFont, forRun = false) =
+  ## Append the child elements shared by `<font>` and `<rPr>`.
+  addValuedChild(result, if forRun: "rFont" else: "name", font.name)
   addValuedChild(result, "charset", font.charset)
   addValuedChild(result, "family", font.family)
   addValuedChild(result, "sz", font.size)
@@ -277,6 +277,10 @@ proc addFont(result: var string, font: XlFont) =
     if font.underline.get notin ["", "single"]:
       addAttr(result, "val", font.underline.get)
     result.add("/>")
+
+proc addFont(result: var string, font: XlFont) =
+  result.add("<font>")
+  result.addFontProperties(font)
   result.add("</font>")
 
 proc addFill(result: var string, fill: XlFill) =
@@ -451,6 +455,11 @@ proc serialize*(registry: XlFormatRegistry): string =
 proc serializeFont*(font: XlFont): string =
   ## Serialize one `<font>` record for use by style editors.
   addFont(result, font)
+
+proc serializeFontProperties*(font: XlFont, forRun = false): string =
+  ## Serialize the child elements of a `<font>` or `<rPr>` record.
+  ## `forRun` selects the `rFont` element used by rich-string runs.
+  result.addFontProperties(font, forRun)
 
 proc serializeFill*(fill: XlFill): string =
   ## Serialize one `<fill>` record for use by style editors.
