@@ -4,6 +4,67 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.8 closeout
+
+- **Decision:** close Phase 5.8 as preserve-only. External links, macros, pivot
+  chains, slicers, controls and OLE objects are opaque parts whose bytes,
+  relationships and content types survive a legacy edit. `docs/COMPAT.md` and
+  `tests/PARITY.md` describe the supported fidelity, and `tests/unit/tpreserve.nim`
+  is the executable contract.
+- **Discarded alternative:** expose typed readers/writers for these parts or
+  introduce a dedicated fixture for each one.
+- **Reason:** preservation is already guaranteed by the OPC layer, and adding
+  typed APIs here would suggest write support that this phase explicitly does
+  not provide. Licensed fixtures plus synthetic OPC parts give repeatable
+  coverage without redistributing files with unclear licences.
+
+## 2026-11-29 — Phase 5.8d slicer, control and OLE preservation
+
+- **Decision:** synthesize a slicer plus cache chain, form-control properties,
+  an ActiveX binary and an OLE embedding from the licensed empty workbook, and
+  pin all parts and relationships in `tests/unit/tpreserve.nim`. No library
+  change was needed.
+- **Discarded alternative:** download a workbook with real controls or OLE
+  objects, or expose typed APIs for these parts in this phase.
+- **Reason:** these features are preserve-only by design. The synthetic parts
+  exercise the same OPC paths as real files without adding a fixture or an API
+  that would imply write support.
+
+## 2026-11-29 — Phase 5.8c pivot preservation
+
+- **Decision:** synthesize a pivot table, cache definition, cache records and
+  their relationship chain from the licensed `calamine/empty_sheet.xlsx` fixture
+  and pin them in `tests/unit/tpreserve.nim`. No library change was needed.
+- **Discarded alternative:** download a pivot workbook or add a typed pivot
+  reader in this phase.
+- **Reason:** the legacy editor already copies opaque parts and relationships
+  byte for byte, so a synthetic chain proves preservation without a new fixture
+  or new API surface.
+
+## 2026-11-29 — Phase 5.8b macro-enabled MIME type
+
+- **Decision:** legacy `save` maps `.xlsm` paths to
+  `application/vnd.ms-excel.sheet.macroEnabled.main+xml`; `.xlsx` and `.xltx`
+  keep their previous MIME types. The VBA project remains opaque: its bytes,
+  relationship and content type are copied unchanged.
+- **Discarded alternative:** change the workbook MIME whenever a
+  `vbaProject.bin` part is present, regardless of the output extension.
+- **Reason:** the macro MIME describes the output package. Saving a
+  macro-enabled workbook to `.xlsx` is a valid conversion that must not claim to
+  be macro-enabled, and keying on the extension matches Excel's behaviour while
+  preserving the existing `.xlsx`/`.xltx` contract.
+
+## 2026-11-29 — Phase 5.8a external links baseline
+
+- **Decision:** pin the licensed `calamine/errors.xlsx` external-link part, its
+  external relationship and its content type in `tests/unit/tpreserve.nim`.
+  No library change was needed because opaque parts and relationships already
+  survive a legacy edit byte for byte.
+- **Discarded alternative:** add a typed external-link API in Phase 5.8.
+- **Reason:** the phase is explicitly preserve-only. Typed access belongs with
+  the formula and link work in Phase 7, and adding it here would risk changing
+  parts that must remain byte-identical.
+
 ## 2026-11-29 — Phase 5.7 closeout
 
 - **Decision:** close Phase 5.7 with preservation, typed reading and writing of

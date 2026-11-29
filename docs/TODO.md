@@ -225,3 +225,28 @@ sub-tasks are merged.
   write and preservation support with an executable example, `tests/PARITY.md`
   lists preservation, typed reading, line-chart and remaining-type parity, and
   `AGENTS.md` marks Phase 5.7 complete.
+
+### Phase 5.8 — Preserve-only features
+
+- [x] **5.8a External links baseline** — `tests/unit/tpreserve.nim` pins the
+  licensed `calamine/errors.xlsx` external-link part, its external
+  relationship and content type across a legacy cell edit. The parts already
+  survive byte for byte; no library change was needed.
+- [x] **5.8b Macro-enabled workbooks** — `tests/unit/tpreserve.nim` synthesizes
+  a binary `vbaProject.bin` with its relationship and content types from a
+  licensed fixture. The bytes survive a legacy edit; `save` now selects
+  `macroEnabled.main+xml` for `.xlsm` paths while `.xlsx` and `.xltx` keep their
+  existing MIME types.
+- [x] **5.8c Pivot tables and caches** — `tests/unit/tpreserve.nim` synthesizes
+  a full pivot table/cache/records chain from the licensed empty workbook and
+  pins all five parts, four relationships and three content types across a
+  legacy edit. No library change was needed.
+- [x] **5.8d Slicers, controls and embedded objects** — `tests/unit/tpreserve.nim`
+  synthesizes slicers with their cache chain, form-control properties, an
+  ActiveX binary and an OLE embedding from the licensed empty workbook. All
+  parts, their relationships (including the drawing relationship) and content
+  types survive a legacy edit byte for byte. No library change was needed.
+- [x] **5.8e Documentation closeout** — `docs/COMPAT.md` records macro-enabled
+  and preserve-only support, `tests/PARITY.md` lists external-link, macro, pivot
+  and slicer/control/OLE preservation, `docs/DECISIONS.md` and `changelog.md`
+  capture the decisions and changes, and `AGENTS.md` marks Phase 5.8 complete.

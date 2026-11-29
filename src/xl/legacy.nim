@@ -53,6 +53,7 @@ const
   MimeCoreProperties = "application/vnd.openxmlformats-package.core-properties+xml"
   MimeExtendedProperties = "application/vnd.openxmlformats-officedocument.extended-properties+xml"
   MimeSheetMain = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"
+  MimeMacroMain = "application/vnd.ms-excel.sheet.macroEnabled.main+xml"
   MimeTemplateMain = "application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml"
   MimeCalcChain = "application/vnd.openxmlformats-officedocument.spreadsheetml.calcChain+xml"
 
@@ -2209,11 +2210,14 @@ proc saveContents(xw: XlWorkbook, mime = MimeSheetMain): Table[string, XlObject]
   result[DocPropsApp] = newXlObject(app)
 
 proc save*(xw: XlWorkbook, path: string) =
-  ## Save XlWorkbook object into a xlsx or xltx file.
+  ## Save XlWorkbook object into an xlsx, xlsm or xltx file.
   if xw.sheets.len == 0:
     raise newException(XlError, "No sheet in this workbook.")
 
-  let mime = if path.splitFile.ext.toLowerAscii == ".xltx": MimeTemplateMain
+  let extension = path.splitFile.ext.toLowerAscii
+  let mime = case extension
+    of ".xlsm": MimeMacroMain
+    of ".xltx": MimeTemplateMain
     else: MimeSheetMain
 
   let

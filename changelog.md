@@ -1,5 +1,20 @@
 Unreleased
 ----------
+* Close Phase 5.8 preserve-only features. `docs/COMPAT.md` and `tests/PARITY.md`
+  document macro-enabled and opaque OPC part preservation, with tests in
+  `tests/unit/tpreserve.nim`.
+* Pin Phase 5.8d preservation of slicers, form controls, ActiveX binaries and
+  OLE embeddings, including their worksheet, drawing and workbook
+  relationships.
+* Pin Phase 5.8c pivot preservation: pivot table, cache definition, cache
+  records and their relationship chain survive a legacy cell edit byte for
+  byte.
+* Preserve macro-enabled workbooks on edit: `vbaProject.bin` bytes,
+  relationships and content types are kept, and legacy `save` now selects the
+  macro-enabled workbook MIME for `.xlsm` paths.
+* Pin Phase 5.8a external-link preservation: the licensed `calamine/errors.xlsx`
+  parts, relationships and content types survive a legacy cell edit byte for
+  byte.
 * Close Phase 5.7 charts. Preservation, typed reading, streaming writing of
   bar/column, line, pie and scatter charts, and documentation are complete;
   `docs/COMPAT.md` includes an executable chart example.
