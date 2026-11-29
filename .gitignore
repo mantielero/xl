@@ -43,6 +43,7 @@ nimcache/
 /tests/unit/tcharts
 /tests/unit/tpreserve
 /tests/unit/tdocprops
+/tests/unit/tsparklines
 /tests/integration/tcli
 /tests/integration/tdifferential
 /tests/integration/tdifferential_stream
