@@ -4,6 +4,25 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.6c typed image reader
+
+- **Decision:** parse small `drawingN.xml` parts with the span DOM into
+  `XlImage` and `XlImageAnchor` records. `a:blip r:embed` is resolved through
+  the drawing's relationships to the OPC media part and content type. Geometry
+  is reported in EMU, two-cell pictures also expose the `<a:ext>` from their
+  shape, and the full anchor subtree stays available as `rawXml` for unknown
+  extensions. `readSheetMetadata: false` skips the pass.
+- **Discarded alternative:** always copy media bytes into each image. Large
+  embedded photos would defeat bounded-memory reads, so `XlReaderOptions.readImageData`
+  defaults to false and callers opt in only when bytes are needed. Another
+  alternative was to thread drawing coordinates through the row tokenizer, but
+  drawings are small separate parts and are already handled by the span DOM.
+- **Reason:** the licensed BMP fixture supplies a real `twoCellAnchor`, while
+  the synthetic fixture covers `oneCellAnchor`, `absoluteAnchor` and PNG/JPEG/GIF
+  targets. Tests also verify that empty drawings and chart-only `graphicFrame`
+  anchors do not create false images and that malformed drawings raise
+  `XlXmlFormatError`.
+
 ## 2026-11-29 — Phase 5.6b synthetic anchor and header cases
 
 - **Decision:** extend the licensed BMP fixture at test time with a synthetic

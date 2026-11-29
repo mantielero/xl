@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Add Phase 5.6c typed image reading. `sheet.images` exposes anchor kinds, EMU
+  geometry, relationship-resolved media parts and raw anchor XML; image bytes
+  are opt-in via `readImageData`. Tests are in `tests/unit/timages.nim`.
 * Verify Phase 5.6b synthetic image anchor preservation. `oneCellAnchor`,
   `absoluteAnchor` and PNG/JPEG/GIF media headers derived from the licensed BMP
   fixture survive a legacy cell edit byte for byte. Tests are in

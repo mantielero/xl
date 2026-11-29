@@ -77,6 +77,7 @@ documents onto the elements and attributes the writer owns:
 | Empty drawing | `calamine/empty_sheet.xlsx` | `drawing1.xml`, `<drawing>`, worksheet relationships, content types | empty `wsDr` part unchanged after edit; XML fragment and OPC metadata preserved semantically |
 | Chart drawing | `openpyxl/sample.xlsx` | `drawing1.xml`, drawing relationships, `chart1..6.xml`, `<drawing>`, content types | drawing, relationships and chart bytes unchanged after edit; XML fragment and OPC metadata preserved semantically |
 | Synthetic anchors and headers | synthetic parts based on `libxlsxwriter/image04.xlsx` | `drawing1.xml`, drawing relationships, BMP/PNG/JPEG/GIF media, content types | `twoCellAnchor`, `oneCellAnchor` and `absoluteAnchor` parts and media bytes unchanged after edit; OPC metadata preserved semantically |
+| Typed image geometry | `libxlsxwriter/image04.xlsx` and synthetic anchors | `drawing1.xml`, drawing relationships, media parts | `XlImage` geometry, anchor kind, media part/content type and raw XML match the source anchors; media bytes match when `readImageData` is enabled |
 
 Raw worksheet fragments (`mergeCells`, `tableParts`) are written verbatim by
 `writeSheetElement`; typed setters additionally emit `dataValidations` and core

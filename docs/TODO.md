@@ -166,9 +166,12 @@ sub-tasks are merged.
   drawing relationships and content types from the licensed BMP fixture. A
   legacy edit keeps every synthetic part byte-identical. No new binary fixture
   was committed because the corpus only has a BMP `twoCellAnchor` image.
-- [ ] **5.6c Typed image reader** — expose image records, anchor kind, extents,
-  relationship-resolved media data and opaque anchor XML in the streaming
-  reader, honour `readSheetMetadata` and reject malformed drawings.
+- [x] **5.6c Typed image reader** — `XlImage`, `XlImageAnchor` and
+  `sheet.images` expose anchor kinds, from/to cells, offsets, EMU extents,
+  resolved media parts and content types plus raw anchor XML. Image bytes are
+  opt-in via `readImageData` so metadata stays bounded by default.
+  `tests/unit/timages.nim` checks licensed and synthetic anchors, the metadata
+  option, empty and chart-only drawings, malformed parts and media bytes.
 - [ ] **5.6d Image dimension helpers** — read PNG IHDR, JPEG SOF, GIF logical
   screen and BMP DIB dimensions with strict bounds and synthetic-byte tests.
 - [ ] **5.6e Streaming image writer** — add `setImages` using the shared
