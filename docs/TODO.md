@@ -195,3 +195,24 @@ sub-tasks are merged.
   and preservation support for images, `tests/PARITY.md` lists the parity
   checks, and the phase is marked complete in `AGENTS.md`. Chart creation and
   deep drawing clones remain separate tasks.
+
+### Phase 5.7 — Charts
+
+- [ ] **5.7a Chart preservation baseline** — move the chart assertions out of
+  `timages.nim` into `tests/unit/tcharts.nim` and pin every `chartN.xml`,
+  drawing relationship, chart relationship, external-data part and content
+  type across a legacy cell edit in the licensed `openpyxl/sample.xlsx`.
+- [ ] **5.7b Typed chart reader** — expose chart type, title, series, category
+  and value references, anchor geometry and raw chart XML through
+  `sheet.charts`, honour `readSheetMetadata`, and reject malformed parts
+  without touching unknown chart extensions.
+- [ ] **5.7c Streaming line chart writer** — add `setCharts` with a typed
+  `XlChart` record, emit `graphicFrame` anchors, chart parts, drawing and
+  worksheet relationships and content types, and prove XML parity against the
+  licensed six-chart fixture.
+- [ ] **5.7d Bar/column, pie and scatter charts** — add the remaining chart
+  types with synthetic XML derived from the licensed fixture, validate inputs,
+  and test coexistence with images, tables and notes.
+- [ ] **5.7e Documentation closeout** — update `docs/COMPAT.md`,
+  `docs/DECISIONS.md`, `tests/PARITY.md`, `changelog.md`, `AGENTS.md` and
+  `docs/TODO.md` only after the preceding tasks pass.
