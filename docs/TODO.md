@@ -18,9 +18,12 @@ sub-tasks are merged.
   stable by replacing records instead of shifting them. Tests in
   `tests/unit/tstylesformats.nim` round-trip all 164 `dxfs` of the
   conditional-formatting fixture and check raw subtrees and other parts.
-- [ ] **5.1c Rich strings** — expose run-level `rich text` (`rPr` + `t`) for
-  shared strings and inline strings in the streaming reader and writer, with
-  round-trip tests for the calamine and ClosedXML fixtures.
+- [x] **5.1c Rich strings** — `src/xl/richtext.nim` parses `<r><rPr>...<t>` runs
+  from tokenizer events into the legacy `XlRiches` type. `XlStreamCell.riches`
+  exposes runs for shared and inline strings in all three `sharedStrings` modes;
+  `richTextCell` writes runs as `<is>` or `<si>` with the shared font serializer.
+  Tests in `tests/unit/trichtext.nim` cover chunk boundaries, Strict prefixes,
+  phonetic runs, both reader fixtures and writer round-trips.
 - [ ] **5.1d Writer integration and parity** — let `openStreamingWriter`
   import an `XlStylesDocument` (or a registry produced from it) so new files
   can reuse named styles, `dxfs` and theme colors; add XML parity tests against

@@ -1,5 +1,10 @@
 Unreleased
 ----------
+* Add Phase 5.1c rich strings. `src/xl/richtext.nim` parses `<rPr>` + `<t>` runs
+  into `XlRiches`; `XlStreamCell.riches` exposes them for shared and inline
+  strings in all reader modes and `richTextCell` writes them in inline or
+  shared-string mode. Font serialization is shared with the style writer.
+  Tests are in `tests/unit/trichtext.nim`.
 * Add Phase 5.1b typed style formats. `xl/styles` resolves `cellXfs` and `dxfs`
   to `XlStyle`, interns number formats/fonts/fills/borders and supports
   add/update/clear operations that preserve record ids. The streaming writer's

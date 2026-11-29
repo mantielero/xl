@@ -1,6 +1,6 @@
 # Compatibility and feature matrix
 
-Status: 2026-11-28, after Phases 0–4. This document describes what the current
+Status: 2026-11-29, after Phases 0–4 and Phase 5.1a–5.1c. This document describes what the current
 repository actually supports; items planned for Phases 5–7 are listed as gaps,
 not as available functionality. The matrix follows the feature list in
 `AGENTS.md` section 2 and the baseline findings in `docs/AUDIT.md`.
@@ -16,6 +16,7 @@ not as available functionality. The matrix follows the feature list in
 | Autofit | `xl/util/autofit` | Embedded Calibri/Arial metrics, ECMA-376 column widths and line-break row heights. |
 | OPC and XML core | `xl/opc`, `xl/zipio`, `xl/xmlio` | Raw parts, dirty tracking, ZIP64/deflate, pull tokenizer and small-part DOM. |
 | Style document | `xl/styles` | Span-based access to `cellXfs`, named styles, `dxfs`, indexed colors and theme colors of an existing workbook. |
+| Rich strings | `xl/richtext` | Run-level `rPr` + `t` parsing into `XlRiches` and serialization for inline/shared strings. |
 | CLI | `tools/xl_cli.nim` | `info`, `dump`, `to-csv`, `diff` and `validate`, also available as pure functions. |
 
 There are three ways to handle a file:
@@ -44,7 +45,7 @@ limits or only as raw XML; **No** = no API; **N/A** = not a read/write feature.
 | XML tokenizer / small-part DOM | Yes | Yes | Yes | Prefixes, Strict OOXML, BOM, CDATA, entities and chunk boundaries covered by tests. |
 | Cell kinds `s`, `str`, `inlineStr`, `b`, `e`, `d`, `n`, empty cells and gaps | Yes | Yes | Yes | Streaming cells are `XlStreamCell`; writer cells are `XlWriteCell`. |
 | Shared strings | Yes | Yes | Yes (OPC) | Eager, lazy offset and mmap read modes; writer appends `<si>` to a temporary file. |
-| Rich strings | Partial | Partial | Partial (OPC) | Legacy exposes a limited `rPr` subset; the streaming reader decodes text only. OPC keeps the original part. |
+| Rich strings | Yes | Yes | Partial (OPC) | `xl/richtext` exposes `XlRiches` on `XlStreamCell` for shared and inline strings; `richTextCell` writes runs with `<rPr>` fonts. Legacy keeps its limited `rPr` subset; OPC keeps the original part byte-for-byte. |
 | Formulas: normal, shared, array, cached value | Yes | Partial | Partial (OPC) | Reader expands shared formulas and reports `formulaType`, `formulaRef`, `sharedIndex` and `cachedValue`. Writer emits plain formula text only. |
 | Dates: built-in/custom formats, 1900 and 1904, ISO `t="d"` | Yes | Partial | Partial | `dateTimeValue` / `timeValue`; typed mapping serializes `DateTime` and `Time` as UTC serials. |
 | Styles: fonts, fills, borders, alignment, protection, number formats | Yes | Yes | Partial | Legacy exposes the full `XlStyle`; the streaming registry deduplicates the same public type. |

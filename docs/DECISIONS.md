@@ -4,6 +4,30 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.1c rich strings
+
+- **Decision:** add `src/xl/richtext.nim`. A tokenizer-driven collector turns
+  `<r><rPr>...<t>` runs into the existing `XlRiches` type, so `XlStreamCell`
+  gains a `riches` field and `richTextCell` writes runs as `<is>` or `<si>`
+  according to the writer's string mode. Font properties are parsed directly
+  from `<rPr>` child attributes and serialized through a shared
+  `serializeFontProperties` helper in `xl/writer/styles`, which uses `rFont`
+  for runs and `name` for style fonts. Shared strings index a `hasRuns` flag
+  per span, so lazy and mmap modes decode run fonts only for strings that
+  actually contain runs. Phonetic `<rPh>` text is ignored from both the plain
+  value and the runs.
+- **Discarded alternative:** introduce a separate run type and serializer only
+  for the streaming API, or reparse rich strings with the legacy DOM. The
+  former would duplicate the public `XlRiches` type; the latter would load whole
+  parts into a DOM and break bounded-memory reads. Keeping one serializer for
+  `<font>` and `<rPr>` also preserves explicit false flags such as
+  `<b val="0"/>` on both paths.
+- **Reason:** run parsing on tokenizer events works for complete `<si>`
+  fragments and for worksheet chunks with the same result, including 1-byte
+  chunks and prefixed namespaces. Tests use the Calamine shared-string and
+  ClosedXML inline-rich-text fixtures in all three reader modes and round-trip
+  the writer output without a new dependency.
+
 ## 2026-11-28 — Writer numbers use Dragonbox round-trip and exact integers
 
 - **Decision:** add `src/xl/writer/numbers.nim`. Floats are appended with
