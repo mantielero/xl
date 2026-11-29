@@ -57,6 +57,13 @@ proc partContentType(path, part: string): string =
   defer: pkg.close()
   pkg.part(part).contentType
 
+proc expectReadError(body: proc()) =
+  try:
+    body()
+    doAssert false, "expected XlXmlFormatError"
+  except XlXmlFormatError:
+    discard
+
 proc preserveParts(root, fixture, name: string, parts: openArray[string],
                    drawingPart, drawingRelTarget: string) =
   let source = root / fixture
@@ -132,6 +139,78 @@ proc testGraphicFramePreservation(root: string) =
       "/chart", "xl/charts/chart" & $i & ".xml")
   removeFile(path)
 
+proc testTypedImages(root: string) =
+  let path = root / ImageFixture
+  let reader = openReader(path, XlReaderOptions(readImageData: true))
+  try:
+    let sheet = reader.sheet(0)
+    doAssert sheet.images.len == 1
+    let image = sheet.images[0]
+    doAssert image.id == 2
+    doAssert image.name == "Picture 1"
+    doAssert image.description == "red.bmp"
+    doAssert image.drawingPart == "xl/drawings/drawing1.xml"
+    doAssert image.mediaPart == "xl/media/image1.bmp"
+    doAssert image.mediaType == "image/bmp"
+    doAssert image.data.startsWith("BM")
+    doAssert image.anchor.kind == xiakTwoCell
+    doAssert image.anchor.editAs == "oneCell"
+    doAssert image.anchor.fromCol == 4
+    doAssert image.anchor.fromRow == 8
+    doAssert image.anchor.fromColOffset == 0
+    doAssert image.anchor.fromRowOffset == 0
+    doAssert image.anchor.toCol == 4
+    doAssert image.anchor.toRow == 9
+    doAssert image.anchor.toColOffset == 304800
+    doAssert image.anchor.toRowOffset == 114300
+    doAssert image.anchor.width == 304800
+    doAssert image.anchor.height == 304800
+    doAssert image.rawXml.contains("<xdr:twoCellAnchor")
+  finally:
+    reader.close()
+
+proc testImageReaderOptions(root: string) =
+  let path = root / ImageFixture
+  let defaultReader = openReader(path)
+  try:
+    let image = defaultReader.sheet(0).images[0]
+    doAssert image.data.len == 0
+    doAssert image.mediaPart == "xl/media/image1.bmp"
+  finally:
+    defaultReader.close()
+
+  let noMetadata = openReader(path,
+    XlReaderOptions(readSheetMetadata: false, readImageData: true))
+  try:
+    doAssert noMetadata.sheet(0).images.len == 0
+  finally:
+    noMetadata.close()
+
+proc testNonPictureDrawings(root: string) =
+  let emptyReader = openReader(root / EmptyDrawingFixture)
+  try:
+    doAssert emptyReader.sheet(0).images.len == 0
+  finally:
+    emptyReader.close()
+  let chartReader = openReader(root / GraphicFrameFixture)
+  try:
+    doAssert chartReader.sheet(0).images.len == 0
+  finally:
+    chartReader.close()
+
+proc testMalformedDrawing(root: string) =
+  let source = root / ImageFixture
+  let path = tempPath("malformed-drawing")
+  let pkg = openPackage(source)
+  pkg.markDirty("xl/drawings/drawing1.xml", "<notDrawing/>")
+  pkg.save(path)
+  pkg.close()
+  expectReadError(proc() =
+    let reader = openReader(path)
+    defer: reader.close()
+    discard reader.sheet(0).images.len)
+  removeFile(path)
+
 proc makeSyntheticImageSource(root: string): string =
   ## Add synthetic anchors and media headers to the licensed BMP fixture.
   let source = root / ImageFixture
@@ -194,10 +273,44 @@ proc testSyntheticAnchorPreservation(root: string) =
   removeFile(path)
   removeFile(source)
 
+proc testSyntheticImageReading(root: string) =
+  let source = makeSyntheticImageSource(root)
+  let reader = openReader(source, XlReaderOptions(readImageData: true))
+  try:
+    let images = reader.sheet(0).images
+    doAssert images.len == 4
+    doAssert images[0].anchor.kind == xiakTwoCell
+    doAssert images[1].anchor.kind == xiakOneCell
+    doAssert images[1].name == "Picture 2"
+    doAssert images[1].anchor.fromCol == 0
+    doAssert images[1].anchor.fromRow == 0
+    doAssert images[1].anchor.width == 914400
+    doAssert images[1].anchor.height == 914400
+    doAssert images[2].anchor.kind == xiakAbsolute
+    doAssert images[2].anchor.posX == 0
+    doAssert images[2].anchor.posY == 0
+    doAssert images[3].anchor.kind == xiakAbsolute
+    doAssert images[3].name == "Picture 4"
+    doAssert images[3].anchor.posX == 914400
+    doAssert images[1].mediaType == "image/png"
+    doAssert images[2].mediaType == "image/jpeg"
+    doAssert images[3].mediaType == "image/gif"
+    doAssert images[1].data == SyntheticPngBytes
+    doAssert images[2].data == SyntheticJpegBytes
+    doAssert images[3].data == SyntheticGifBytes
+  finally:
+    reader.close()
+  removeFile(source)
+
 when isMainModule:
   let root = repoRoot()
   testBmpImagePreservation(root)
   testEmptyDrawingPreservation(root)
   testGraphicFramePreservation(root)
   testSyntheticAnchorPreservation(root)
+  testTypedImages(root)
+  testImageReaderOptions(root)
+  testNonPictureDrawings(root)
+  testMalformedDrawing(root)
+  testSyntheticImageReading(root)
   echo "tests/unit/timages.nim: OK"

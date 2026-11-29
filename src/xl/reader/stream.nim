@@ -14,7 +14,7 @@
 ## temporary file with `XlReaderOptions`. Worksheets also expose workbook and
 ## worksheet metadata (visibility, dimension, merges, hidden rows and columns,
 ## outlines, sheet views, panes, autoFilters, page settings, print areas,
-## defined names, tables and legacy notes),
+## defined names, tables, legacy notes and image geometry),
 ## collected in bounded passes without building a worksheet DOM.
 
 import std/[math, memfiles, options, os, strutils, tables, tempfiles, times]
@@ -49,6 +49,9 @@ type
     readSheetMetadata*: bool = true
       ## Collect dimension, column and merge metadata in an initial bounded pass.
       ## Set to false when only rows are consumed.
+    readImageData*: bool = false
+      ## Load related image bytes into `XlImage.data`. Metadata is always read;
+      ## bytes are opt-in so image-heavy workbooks stay bounded by default.
 
   XlStreamCellType* = enum
     ## Typed value of a streamed cell.
@@ -557,6 +560,57 @@ type
     partName*: string
       ## OPC part that supplied this note.
 
+  XlImageAnchorKind* = enum
+    ## Anchor model used by a worksheet picture.
+    xiakUnknown
+      ## Unrecognised anchor element; raw XML is still available.
+    xiakTwoCell
+      ## `<xdr:twoCellAnchor>` with from and to cells.
+    xiakOneCell
+      ## `<xdr:oneCellAnchor>` with a from cell and an extent.
+    xiakAbsolute
+      ## `<xdr:absoluteAnchor>` with an absolute position and extent.
+
+  XlImageAnchor* = object
+    ## Geometry of one worksheet picture. All lengths are EMU units.
+    kind*: XlImageAnchorKind
+      ## Anchor model declared by the drawing.
+    editAs*: string
+      ## `editAs` value of a two-cell anchor.
+    fromCol*: int = -1
+    fromRow*: int = -1
+    fromColOffset*: int64 = -1
+    fromRowOffset*: int64 = -1
+    toCol*: int = -1
+    toRow*: int = -1
+    toColOffset*: int64 = -1
+    toRowOffset*: int64 = -1
+    posX*: int64 = -1
+    posY*: int64 = -1
+    width*: int64 = -1
+    height*: int64 = -1
+
+  XlImage* = object
+    ## One picture read from a related `drawingN.xml` part.
+    id*: int = -1
+      ## `cNvPr id`, or -1 when absent.
+    name*: string
+      ## `cNvPr name`.
+    description*: string
+      ## `cNvPr descr`.
+    anchor*: XlImageAnchor
+      ## Parsed anchor geometry.
+    drawingPart*: string
+      ## OPC part that supplied this picture.
+    mediaPart*: string
+      ## OPC part resolved through `a:blip r:embed`.
+    mediaType*: string
+      ## Content type of `mediaPart`.
+    data*: string
+      ## Raw image bytes when `readImageData` is enabled.
+    rawXml*: string
+      ## Raw anchor subtree, including unknown extensions.
+
   XlDefinedName* = object
     ## A workbook-scoped or sheet-scoped defined name.
     name*: string
@@ -638,6 +692,8 @@ type
       ## Tables from the worksheet's table relationships.
     comments*: seq[XlComment]
       ## Legacy notes from the worksheet's comments relationships.
+    images*: seq[XlImage]
+      ## Pictures from the worksheet's drawing relationships.
     hasExtensions*: bool = false
       ## Whether a worksheet-level `<extLst>` was present in the source sheet.
     extensionXml*: string
@@ -2009,6 +2065,159 @@ proc loadComments(reader: XlReader, sheet: XlStreamSheet) =
     for comment in partComments:
       sheet.comments.add comment
 
+proc imageChildInt64(node: XlSpandomNode, name, part: string): int64 =
+  ## Parse an integer child such as `<xdr:colOff>` into EMU units.
+  let child = node.findChild(name)
+  if child == nil: return -1
+  let value = commentTextOf(child).strip()
+  if value.len == 0: return -1
+  try:
+    result = int64(parseInt(value))
+  except ValueError:
+    failStream("invalid image child " & name & " in " & part)
+
+proc imagePoint(node: XlSpandomNode, part: string): tuple[col, row: int,
+                                                          colOff, rowOff: int64] =
+  ## Parse a direct `<xdr:from>` or `<xdr:to>` child of an anchor.
+  if node == nil:
+    failStream("image anchor is missing a cell position in " & part)
+  result.col = int(imageChildInt64(node, "col", part))
+  result.row = int(imageChildInt64(node, "row", part))
+  result.colOff = imageChildInt64(node, "colOff", part)
+  result.rowOff = imageChildInt64(node, "rowOff", part)
+  if result.col < 0 or result.row < 0:
+    failStream("image anchor has an invalid cell position in " & part)
+
+proc imageAttrInt64(node: XlSpandomNode, name, part: string): int64 =
+  let value = node.attrValue(name)
+  if value.len == 0: return -1
+  try:
+    result = int64(parseInt(value))
+  except ValueError:
+    failStream("invalid image attribute " & name & " in " & part)
+
+proc imageExtent(node: XlSpandomNode, part: string): tuple[width, height: int64] =
+  if node == nil:
+    failStream("image anchor is missing an extent in " & part)
+  result.width = imageAttrInt64(node, "cx", part)
+  result.height = imageAttrInt64(node, "cy", part)
+  if result.width < 0 or result.height < 0:
+    failStream("image anchor has an invalid extent in " & part)
+
+proc parseImageAnchor(node: XlSpandomNode, part: string): XlImageAnchor =
+  ## Convert one `xdr:*Anchor` element into typed geometry.
+  result.kind = xiakUnknown
+  case node.localName
+  of "twoCellAnchor":
+    result.kind = xiakTwoCell
+    result.editAs = node.attrValue("editAs")
+    let fromPoint = imagePoint(node.findChild("from"), part)
+    let toPoint = imagePoint(node.findChild("to"), part)
+    result.fromCol = fromPoint.col
+    result.fromRow = fromPoint.row
+    result.fromColOffset = fromPoint.colOff
+    result.fromRowOffset = fromPoint.rowOff
+    result.toCol = toPoint.col
+    result.toRow = toPoint.row
+    result.toColOffset = toPoint.colOff
+    result.toRowOffset = toPoint.rowOff
+    let extentNode = findDescendant(node, "ext")
+    if extentNode != nil:
+      let extent = imageExtent(extentNode, part)
+      result.width = extent.width
+      result.height = extent.height
+  of "oneCellAnchor":
+    result.kind = xiakOneCell
+    let fromPoint = imagePoint(node.findChild("from"), part)
+    let extent = imageExtent(node.findChild("ext"), part)
+    result.fromCol = fromPoint.col
+    result.fromRow = fromPoint.row
+    result.fromColOffset = fromPoint.colOff
+    result.fromRowOffset = fromPoint.rowOff
+    result.width = extent.width
+    result.height = extent.height
+  of "absoluteAnchor":
+    result.kind = xiakAbsolute
+    let position = node.findChild("pos")
+    result.posX = imageAttrInt64(position, "x", part)
+    result.posY = imageAttrInt64(position, "y", part)
+    if position == nil or result.posX < 0 or result.posY < 0:
+      failStream("image anchor has an invalid position in " & part)
+    let extent = imageExtent(node.findChild("ext"), part)
+    result.width = extent.width
+    result.height = extent.height
+  else: discard
+
+proc parseDrawingPart(reader: XlReader, partName, xml: string): seq[XlImage] =
+  ## Parse one small `drawingN.xml` part and resolve its image relationships.
+  var doc: XlXmlSpanDom
+  try:
+    doc = parseSpandom(xml)
+  except CatchableError:
+    failStream("invalid drawing XML in " & partName)
+  if doc.root.localName != "wsDr":
+    failStream("drawing part root is not <wsDr> in " & partName)
+  let rels = reader.pkg.relationships(partName)
+  for node in doc.root.children:
+    if node.name.len == 0:
+      continue
+    if node.localName != "twoCellAnchor" and
+       node.localName != "oneCellAnchor" and
+       node.localName != "absoluteAnchor":
+      continue
+    let pic = findDescendant(node, "pic")
+    if pic == nil: continue
+    let blip = findDescendant(pic, "blip")
+    if blip == nil:
+      failStream("image anchor has no <a:blip> in " & partName)
+    let embed = blip.attrValue("embed")
+    if embed.len == 0:
+      failStream("image blip has no r:embed in " & partName)
+    var mediaRel: XlRelationship
+    var found = false
+    for rel in rels:
+      if rel.id == embed:
+        mediaRel = rel
+        found = true
+        break
+    if not found:
+      failStream("image relationship not found in " & partName & ": " & embed)
+    if mediaRel.mode != tmInternal or not mediaRel.kind.endsWith("/image"):
+      failStream("image relationship target is not internal in " & partName)
+    if not reader.pkg.hasPart(mediaRel.target):
+      failStream("image relationship target not found: " & mediaRel.target)
+    let properties = findDescendant(pic, "cNvPr")
+    var id = -1
+    if properties != nil:
+      let idValue = properties.attrValue("id")
+      if idValue.len > 0:
+        try:
+          id = parseInt(idValue)
+        except ValueError:
+          failStream("invalid image id in " & partName)
+    result.add XlImage(
+      id: id,
+      name: (if properties == nil: "" else: properties.attrValue("name")),
+      description: (if properties == nil: "" else: properties.attrValue("descr")),
+      anchor: parseImageAnchor(node, partName),
+      drawingPart: partName,
+      mediaPart: mediaRel.target,
+      mediaType: reader.pkg.part(mediaRel.target).contentType,
+      data: (if reader.options.readImageData:
+               reader.pkg.readPart(mediaRel.target) else: ""),
+      rawXml: doc.serializeNode(node))
+
+proc loadImages(reader: XlReader, sheet: XlStreamSheet) =
+  ## Read picture metadata from small drawing parts related to `sheet`.
+  for rel in reader.pkg.relationships(sheet.part):
+    if rel.mode != tmInternal or not rel.kind.endsWith("/drawing"):
+      continue
+    if not reader.pkg.hasPart(rel.target):
+      failStream("drawing relationship target not found: " & rel.target)
+    for image in parseDrawingPart(reader, rel.target,
+                                  reader.pkg.readPart(rel.target)):
+      sheet.images.add image
+
 proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
   ## Read `<dimension>`, `<sheetPr>`, `<sheetFormatPr>`, `<cols>`,
   ## `<sheetViews>`, `<autoFilter>`, `<mergeCells>`, `<dataValidations>`,
@@ -2388,6 +2597,7 @@ proc openReader*(path: string, options = defaultReaderOptions()): XlReader =
       for sheet in result.sheets:
         result.loadTables(sheet)
         result.loadComments(sheet)
+        result.loadImages(sheet)
         result.loadSheetMetadata(sheet)
   except CatchableError:
     result.cleanupSharedStrings()
