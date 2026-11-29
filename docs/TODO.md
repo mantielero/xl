@@ -153,3 +153,29 @@ sub-tasks are merged.
   edit keeps both new parts byte-identical, keeps the `<extLst>` fragment and
   relationships semantically, and the reader still exposes only legacy notes.
   Threaded-comment creation is intentionally out of scope.
+
+### Phase 5.6 — Images
+
+- [ ] **5.6a Image preservation baseline** — `tests/unit/timages.nim` will pin
+  `drawingN.xml`, drawing relationships and media bytes across a legacy cell
+  edit in the licensed `libxlsxwriter/image04.xlsx`, `calamine/empty_sheet.xlsx`
+  and `openpyxl/sample.xlsx` fixtures. `<drawing>`, relationships and content
+  types are compared semantically.
+- [ ] **5.6b License-clean anchor and header cases** — synthesize `oneCellAnchor`,
+  `absoluteAnchor` and PNG/JPEG/GIF/BMP media parts at test time, without
+  committing new binary fixtures, because the corpus only has a BMP
+  `twoCellAnchor` image.
+- [ ] **5.6c Typed image reader** — expose image records, anchor kind, extents,
+  relationship-resolved media data and opaque anchor XML in the streaming
+  reader, honour `readSheetMetadata` and reject malformed drawings.
+- [ ] **5.6d Image dimension helpers** — read PNG IHDR, JPEG SOF, GIF logical
+  screen and BMP DIB dimensions with strict bounds and synthetic-byte tests.
+- [ ] **5.6e Streaming image writer** — add `setImages` using the shared
+  relationship allocator, `sekDrawing`, media parts, content types and XML
+  parity against the licensed fixture, with coexistence tests.
+- [ ] **5.6f `XlSheet.copy` decision** — either copy drawing relationships and
+  media safely or keep and explicitly test the documented drop behaviour; do
+  not bundle this riskier legacy change with the writer.
+- [ ] **5.6g Documentation closeout** — update `docs/COMPAT.md`,
+  `docs/DECISIONS.md`, `changelog.md`, `AGENTS.md` and `docs/TODO.md` only after
+  the preceding tasks pass.
