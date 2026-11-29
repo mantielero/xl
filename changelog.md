@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Verify Phase 5.6a image preservation. Drawing XML, relationships, BMP media,
+  chart parts and content types survive a legacy cell edit in three licensed
+  fixtures. Tests are in `tests/unit/timages.nim`.
 * Verify Phase 5.5d threaded comment preservation. Synthetic threaded-comment,
   person and extension parts survive a legacy edit byte for byte or
   semantically; creation remains intentionally out of scope. Tests are in

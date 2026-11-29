@@ -156,11 +156,11 @@ sub-tasks are merged.
 
 ### Phase 5.6 — Images
 
-- [ ] **5.6a Image preservation baseline** — `tests/unit/timages.nim` will pin
-  `drawingN.xml`, drawing relationships and media bytes across a legacy cell
-  edit in the licensed `libxlsxwriter/image04.xlsx`, `calamine/empty_sheet.xlsx`
-  and `openpyxl/sample.xlsx` fixtures. `<drawing>`, relationships and content
-  types are compared semantically.
+- [x] **5.6a Image preservation baseline** — `tests/unit/timages.nim` pins
+  `drawingN.xml`, drawing relationships, media and chart bytes across a legacy
+  cell edit in the licensed `libxlsxwriter/image04.xlsx`,
+  `calamine/empty_sheet.xlsx` and `openpyxl/sample.xlsx` fixtures. `<drawing>`,
+  relationships and content types are compared semantically.
 - [ ] **5.6b License-clean anchor and header cases** — synthesize `oneCellAnchor`,
   `absoluteAnchor` and PNG/JPEG/GIF/BMP media parts at test time, without
   committing new binary fixtures, because the corpus only has a BMP

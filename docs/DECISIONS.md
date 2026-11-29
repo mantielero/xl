@@ -4,6 +4,21 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.6a image preservation baseline
+
+- **Decision:** pin preservation before adding typed image APIs.
+  `tests/unit/timages.nim` edits a cell in three licensed fixtures and checks
+  drawing XML, drawing relationships, BMP media, chart parts and content types
+  after a legacy save. `<drawing>` is compared as XML; opaque parts are compared
+  byte for byte.
+- **Discarded alternative:** add a new binary PNG/JPEG image fixture. The corpus
+  already has a FreeBSD-licensed BMP image, an MIT-licensed empty drawing and an
+  MIT-licensed chart drawing that covers `xdr:graphicFrame`; extra anchor kinds
+  and headers will be synthesized at test time in 5.6b.
+- **Reason:** drawing and media parts are currently preserved only because the
+  OPC layer treats them as opaque. This test makes that contract explicit
+  before any writer starts emitting `drawingN.xml` and media parts.
+
 ## 2026-11-29 — Phase 5.5d threaded comment preservation
 
 - **Decision:** keep threaded comments preserve-only. `tests/unit/tcomments.nim`

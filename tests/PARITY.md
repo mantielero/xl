@@ -73,6 +73,9 @@ documents onto the elements and attributes the writer owns:
 | Content types and relationships | `libxlsxwriter/types02.xlsx` | `[Content_Types].xml`, `.rels`, `workbook.xml`, `workbook.xml.rels`, `core.xml` | writer-owned entries only |
 | Legacy notes and VML | `openpyxl/comments.xlsx` | `comments1.xml`, `comments2.xml`, `vmlDrawing1.vml`, `vmlDrawing2.vml`, `legacyDrawing`, worksheet relationships, content types | typed author/reference/text; comment and VML bytes unchanged after edit; writer XML parity for comments, VML, `legacyDrawing`, relationships and content types |
 | Threaded comments | synthetic parts based on `openpyxl/comments.xlsx` | `threadedComment1.xml`, `person1.xml`, worksheet `<extLst>`, worksheet relationships, content types | new parts byte-identical after edit; extension and OPC metadata preserved semantically; no creation API |
+| Bitmap image | `libxlsxwriter/image04.xlsx` | `drawing1.xml`, drawing relationships, `image1.bmp`, `<drawing>`, content types | drawing, relationship and media bytes unchanged after edit; `<drawing>` and OPC metadata preserved semantically |
+| Empty drawing | `calamine/empty_sheet.xlsx` | `drawing1.xml`, `<drawing>`, worksheet relationships, content types | empty `wsDr` part unchanged after edit; XML fragment and OPC metadata preserved semantically |
+| Chart drawing | `openpyxl/sample.xlsx` | `drawing1.xml`, drawing relationships, `chart1..6.xml`, `<drawing>`, content types | drawing, relationships and chart bytes unchanged after edit; XML fragment and OPC metadata preserved semantically |
 
 Raw worksheet fragments (`mergeCells`, `tableParts`) are written verbatim by
 `writeSheetElement`; typed setters additionally emit `dataValidations` and core
