@@ -63,6 +63,7 @@ documents onto the elements and attributes the writer owns:
 | Numeric formula cells | `rust_xlsxwriter/array_formula01.xlsx` | `sheet1.xml` | dimension, cells, `<f>` text |
 | Shared strings | `rust_xlsxwriter/table01.xlsx` | `sheet1.xml`, `sharedStrings.xml` | resolved `<si>` values and list order |
 | `tableParts` | `rust_xlsxwriter/table01.xlsx` | `sheet1.xml` | raw fragment and schema position |
+| Table metadata | `rust_xlsxwriter/table01.xlsx` | `xl/tables/table1.xml`, worksheet relationships, content types | typed id, names, reference, columns and style; source bytes preserved on legacy edit |
 | Numbers and shared strings at scale | `calamine/strict_iso_paths.xlsx` | `sheet1.xml` | 76 rows × 18 columns, canonical numbers |
 | Styled string cell and `cellXfs` | `apache_poi/SampleSS.strict.xlsx` | `sheet1.xml`, `styles.xml` | red font, selected `xf`, `s` reference |
 | `dataValidations` | `libxlsxwriter/data_validation01.xlsx` | `sheet1.xml` | raw fragment and schema position |

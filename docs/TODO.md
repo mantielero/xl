@@ -104,3 +104,18 @@ sub-tasks are merged.
   block, duplicate names are replaced in place, and validation and conditional
   formatting fragments remain intact on a legacy edit. Reference rewriting
   stays in Phase 7.
+
+### Phase 5.4 — Tables
+
+- [x] **5.4a Table reading and preservation** — typed `XlTable`,
+  `XlTableColumn` and `XlTableStyleInfo` records in the streaming reader,
+  resolved from worksheet table relationships. `tests/unit/ttables.nim` checks
+  the licensed rust_xlsxwriter fixture, the `readSheetMetadata` option,
+  malformed table parts and byte-identical preservation of the table part on a
+  legacy edit.
+- [ ] **5.4b Streaming table writer** — `setTables` must emit `tableN.xml`
+  parts, worksheet `<tableParts>`, relationships and content types with XML
+  parity against the licensed fixture.
+- [ ] **5.4c Structured references and coexistence** — verify table formulas,
+  multiple tables, name validation and coexistence with AutoFilter, data
+  validation, conditional formatting and defined names.

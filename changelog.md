@@ -1,5 +1,9 @@
 Unreleased
 ----------
+* Add Phase 5.4a table reading and preservation. The streaming reader exposes
+  typed `XlTable`, `XlTableColumn` and `XlTableStyleInfo` records resolved from
+  worksheet table relationships, and legacy edits keep table parts unchanged.
+  Tests are in `tests/unit/ttables.nim`.
 * Add Phase 5.3d defined names and rule coexistence tests. Custom and built-in
   names share one deduplicated block with data validation and conditional
   formatting, preserved across a legacy edit. Tests are in

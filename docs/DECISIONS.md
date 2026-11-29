@@ -4,6 +4,24 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.4a table reading and preservation
+
+- **Decision:** resolve worksheet table relationships during metadata loading
+  and parse each related `tableN.xml` with the existing span-based DOM into
+  `XlTable`, `XlTableColumn` and `XlTableStyleInfo` records. The reader keeps
+  raw A1 references for the table and its nested autoFilter, validates them and
+  records the part name, so a caller can find the source part. Table metadata
+  is skipped when `readSheetMetadata` is false. No table parts are rewritten by
+  this task: legacy saves keep their bytes, relationships and content types.
+- **Discarded alternative:** parse table parts with the streaming tokenizer
+  used for worksheets. Table parts are small and already have a span-based DOM
+  that gives decoded attributes and raw subtrees; adding a second parser here
+  would duplicate logic without improving bounded memory use.
+- **Reason:** `rust_xlsxwriter/table01.xlsx` is Apache-2.0/MIT dual licensed and
+  already documented in the corpus, so it supplies a typed reading reference
+  and a preservation check without a new fixture or dependency. Writing tables
+  and structured references remain separate tasks in `docs/TODO.md`.
+
 ## 2026-11-29 — Phase 5.3d defined names and rules coexistence
 
 - **Decision:** close Phase 5.3 with a verification-only task. The existing
