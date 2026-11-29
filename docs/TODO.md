@@ -253,10 +253,12 @@ sub-tasks are merged.
 
 ### Phase 5.9 — Document properties
 
-- [ ] **5.9a Lossless property preservation** — pin that a legacy cell edit
-  leaves `core.xml`, `app.xml` and `custom.xml` byte-identical for transitional
-  and Strict fixtures, including fields outside the legacy 13-field typed view,
-  and fix any loss.
+- [x] **5.9a Lossless property preservation** — `tests/unit/tdocprops.nim` pins
+  byte-identical core/extended/custom parts after a legacy cell edit, and
+  checks that changing one typed field keeps unknown fields and empty elements.
+  Legacy `save` now reuses the original part bytes whenever properties are
+  untouched and leaves untouched fields alone otherwise. Strict packages keep
+  their parts verbatim through the OPC save path.
 - [ ] **5.9b Typed property reading** — expose core, extended and custom
   document properties from the streaming reader without loading worksheet DOMs,
   covering Strict namespaces and missing parts.

@@ -4,6 +4,20 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.9a lossless document properties
+
+- **Decision:** legacy `load` snapshots the typed properties and the raw
+  `core.xml`/`app.xml` bytes. `save` copies the original bytes when the typed
+  values are unchanged; when a field changes, only that field is rewritten and
+  all other elements (including empty ones and unknown fields such as
+  `dc:language`, `cp:revision` or `TitlesOfParts`) are left intact.
+- **Discarded alternative:** continue serialising both parts from the 13-field
+  typed view on every save, or add typed fields for every known property.
+- **Reason:** the previous behaviour dropped empty known elements and changed
+  the XML declaration and namespace order on every edit, violating the
+  lossless default. Snapshotting the raw parts gives byte-for-byte fidelity
+  for untouched properties without expanding the typed API.
+
 ## 2026-11-29 — Phase 5.8 closeout
 
 - **Decision:** close Phase 5.8 as preserve-only. External links, macros, pivot

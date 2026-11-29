@@ -1,5 +1,9 @@
 Unreleased
 ----------
+* Fix: legacy `save` no longer rewrites `docProps/core.xml` and
+  `docProps/app.xml` when document properties were not changed, preserving
+  unknown fields, empty elements and the original XML declaration.
+* Pin Phase 5.9a document-property preservation in `tests/unit/tdocprops.nim`.
 * Close Phase 5.8 preserve-only features. `docs/COMPAT.md` and `tests/PARITY.md`
   document macro-enabled and opaque OPC part preservation, with tests in
   `tests/unit/tpreserve.nim`.
