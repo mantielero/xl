@@ -25,6 +25,8 @@ import xl/richtext
 export richtext
 import xl/styles
 export styles
+import xl/features/imagedims
+export imagedims
 
 runnableExamples:
   import std/os

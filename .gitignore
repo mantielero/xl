@@ -39,6 +39,7 @@ nimcache/
 /tests/unit/ttables
 /tests/unit/tcomments
 /tests/unit/timages
+/tests/unit/timagedims
 /tests/integration/tcli
 /tests/integration/tdifferential
 /tests/integration/tdifferential_stream

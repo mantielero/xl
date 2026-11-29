@@ -22,3 +22,5 @@ import src/xl/richtext
 export richtext
 import src/xl/styles
 export styles
+import src/xl/features/imagedims
+export imagedims
