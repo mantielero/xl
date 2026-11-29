@@ -210,10 +210,12 @@ sub-tasks are merged.
   into raw chart XML and `readSheetMetadata: false` skips chart parsing.
   `tests/unit/tcharts.nim` covers the six licensed line charts, both option
   values, chart-only drawings and malformed chart XML.
-- [ ] **5.7c Streaming line chart writer** — add `setCharts` with a typed
-  `XlChart` record, emit `graphicFrame` anchors, chart parts, drawing and
-  worksheet relationships and content types, and prove XML parity against the
-  licensed six-chart fixture.
+- [x] **5.7c Streaming line chart writer** — `setCharts` emits line charts with
+  `graphicFrame` anchors, chart parts, shared drawing and worksheet
+  relationships, and content types. `tests/unit/tcharts.nim` proves parity of
+  drawing geometry and OPC metadata against the licensed six-chart fixture,
+  checks typed round-trip metadata and pins input validation. Vendor
+  `creationId` extensions are preserved on read but are not authored.
 - [ ] **5.7d Bar/column, pie and scatter charts** — add the remaining chart
   types with synthetic XML derived from the licensed fixture, validate inputs,
   and test coexistence with images, tables and notes.

@@ -4,6 +4,23 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.7c line chart writer
+
+- **Decision:** `setCharts` writes schema-ordered `c:chartSpace` line charts and
+  shares one `drawing1.xml` with `setImages`. The worksheet `<drawing>` element
+  and relationship are allocated only once, whichever setter is called first.
+  Vendor `a:extLst/creationId` elements are treated as opaque source data: they
+  are preserved by the legacy editor and exposed through `rawXml`, but a new
+  workbook does not invent them. Drawing relationship order is semantic-free,
+  so parity tests compare the relationship set rather than element order.
+- **Discarded alternative:** one drawing part per chart or retaining the raw
+  fixture chart XML verbatim. Per-chart drawings would add relationships and
+  content types not present in the reference file; copying unknown XML would
+  carry fixture-specific sheet names and cache values into new workbooks.
+- **Reason:** one shared drawing matches the licensed reference and the
+  existing image writer, keeps relationship ids stable, and avoids fabricating
+  vendor metadata while still preserving it on edit.
+
 ## 2026-11-29 — Phase 5.7b typed chart reader
 
 - **Decision:** always parse small `chartN.xml` parts for metadata when sheet

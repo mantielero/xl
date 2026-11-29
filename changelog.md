@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Add `setCharts` to the streaming writer. Line charts are emitted with typed
+  anchors, series references, chart/drawing relations and content types;
+  parity and validation tests cover the licensed six-chart fixture.
 * Add a typed chart reader. `sheet.charts` exposes chart type, title, series,
   references, anchor geometry and raw XML; `readChartData` makes chart part
   bytes opt-in. Tests cover the licensed six-chart fixture, option handling,
