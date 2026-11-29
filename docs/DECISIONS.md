@@ -4,6 +4,24 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.5a legacy note preservation baseline
+
+- **Decision:** pin preservation with tests only before adding a typed comment
+  API. `tests/unit/tcomments.nim` edits two sheets of the licensed
+  `openpyxl/comments.xlsx` fixture and compares comment and VML parts as raw
+  bytes, `<legacyDrawing>` fragments as XML, and relationships and content
+  types through OPC metadata.
+- **Discarded alternative:** compare the whole `.rels` and `[Content_Types].xml`
+  files byte for byte. The legacy writer normalises relationship targets and
+  attribute order, so that would fail without indicating lost user data. A
+  second alternative was to add a new binary fixture, but `comments.xlsx`
+  already contains two comment parts, two VML drawings and two authors under
+  the documented MIT licence.
+- **Reason:** this establishes the preservation contract before any new writer
+  touches these parts. `XlSheet.copy` remains a known limitation because it
+  deliberately drops drawing links; changing it needs its own relationship
+  bookkeeping and is not part of a cell-edit round-trip.
+
 ## 2026-11-29 — Phase 5.4c table coexistence verification
 
 - **Decision:** verify multi-table output through the public API only. The test

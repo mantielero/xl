@@ -1,5 +1,9 @@
 Unreleased
 ----------
+* Verify Phase 5.5a legacy note preservation. Comment and VML parts,
+  `<legacyDrawing>` fragments, relationships and content types survive a cell
+  edit in the licensed openpyxl fixture. Tests are in
+  `tests/unit/tcomments.nim`.
 * Verify Phase 5.4c table coexistence. Two tables coexist with AutoFilter,
   validation, conditional formatting, defined names and structured-reference
   formulas, with correct schema order, OPC parts and legacy preservation.

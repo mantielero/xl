@@ -127,3 +127,22 @@ sub-tasks are merged.
   Generated files round-trip through the streaming reader and a legacy edit
   copies both table parts byte for byte. Reference rewriting after
   insert/delete remains in Phase 7.
+
+### Phase 5.5 — Comments
+
+- [x] **5.5a Legacy note preservation baseline** — `tests/unit/tcomments.nim`
+  verifies with the licensed `openpyxl/comments.xlsx` fixture that a legacy
+  cell edit keeps every `commentsN.xml` and `vmlDrawingN.vml` part
+  byte-identical and keeps both `<legacyDrawing>` fragments, relationships and
+  content types semantically. `XlSheet.copy` still drops drawing links and is
+  tracked separately.
+- [ ] **5.5b Typed legacy note reader** — expose authors, cell references and
+  decoded note text from `.../comments` relationships through the streaming
+  reader, honour `readSheetMetadata` and reject malformed parts.
+- [ ] **5.5c Legacy note writer** — add a setter that emits `commentsN.xml`,
+  VML shapes, `legacyDrawing`, relationships and content types with XML parity
+  against the licensed fixture and coexistence with the other sheet rules.
+- [ ] **5.5d Threaded comments preserve only** — synthesize temporary
+  threaded-comment, person and comments-extension parts at test time, verify
+  byte-for-byte preservation on a legacy edit and document that creation is
+  intentionally out of scope.
