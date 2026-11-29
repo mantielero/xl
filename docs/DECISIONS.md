@@ -4,6 +4,19 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.10a lossless sparkline preservation
+
+- **Decision:** legacy `load` snapshots the raw bytes of the worksheet-level
+  `<extLst>` element using a lightweight element-depth scan, and `$` restores
+  those bytes after the worksheet DOM is serialised. Nested `<extLst>` blocks
+  inside conditional formatting rules are explicitly skipped.
+- **Discarded alternative:** let the XML DOM re-serialise the extension, or add
+  a typed sparkline model to the legacy editor. The DOM reorders attributes and
+  normalises empty tags, changing user bytes on every unrelated cell edit.
+- **Reason:** x14 sparklines and future worksheet extensions are opaque to the
+  legacy path. Restoring the original span keeps the lossless default without
+  parsing or expanding those extensions.
+
 ## 2026-11-29 — Phase 5.9 closeout
 
 - **Decision:** close Phase 5.9 with lossless preservation, typed reading and

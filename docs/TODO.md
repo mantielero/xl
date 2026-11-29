@@ -277,9 +277,12 @@ sub-tasks are merged.
 
 ### Phase 5.10 — Sparklines
 
-- [ ] **5.10a Lossless sparkline preservation** — pin that a legacy cell edit
-  leaves a worksheet-level x14 `<sparklineGroups>` extension byte-identical,
-  including its namespace declarations, and fix any loss.
+- [x] **5.10a Lossless sparkline preservation** — `tests/unit/tsparklines.nim`
+  synthesises an Excel-shaped x14 sparkline extension and pins it byte for byte
+  after a legacy cell edit. A conditional-formatting fixture verifies that
+  nested rule-level `<extLst>` blocks are not mistaken for the worksheet one.
+  Legacy `load` now snapshots the worksheet-level extension bytes and restores
+  them after DOM serialisation.
 - [ ] **5.10b Typed sparkline reading** — expose sparkline groups, their
   options, colors, cell references and formulas from the streaming reader
   without loading worksheet DOMs.

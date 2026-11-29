@@ -1,5 +1,9 @@
 Unreleased
 ----------
+* Fix: legacy `save` now restores the original worksheet-level `<extLst>` bytes
+  after a cell edit, so x14 sparklines and other opaque extensions survive
+  byte for byte; nested rule-level extension lists are not affected.
+* Pin Phase 5.10a sparkline preservation in `tests/unit/tsparklines.nim`.
 * Close Phase 5.9 document properties. `docs/COMPAT.md` and `tests/PARITY.md`
   document read, write and preservation support, with tests in
   `tests/unit/tdocprops.nim`.
