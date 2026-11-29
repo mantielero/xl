@@ -864,3 +864,23 @@ the code.
   for untouched subtrees, and the OPC dirty tracking leaves every other part
   untouched. The split recorded in `docs/TODO.md` keeps typed format parsing
   (5.1b), rich strings (5.1c) and writer integration (5.1d) as separate tasks.
+
+## 2026-11-29 — Phase 5.1b typed formats
+
+- **Decision:** `xl/styles` now resolves `cellXfs` and `dxfs` to the existing
+  `XlStyle` / `XlColor` types and exposes `internNumFmt`, `internFont`,
+  `internFill`, `internBorder`, `addCellXf`, `updateCellXf`, `clearCellXf`,
+  `addDxfStyle`, `updateDxfStyle` and `clearDxf`. Removing a record replaces it
+  with a default one instead of shrinking the table, so ids used by cells and
+  formatting rules remain valid. Serialization is shared with the streaming
+  writer through new public `serializeFont`, `serializeFill`, `serializeBorder`,
+  `serializeAlignment`, `serializeProtection` and `serializeNumFmt` helpers.
+  Explicit false flags such as `<b val="0"/>` are preserved in both paths.
+- **Discarded alternative:** renumber the tables after a removal, or rebuild
+  `xl/styles.xml` from the format registry. Renumbering would silently retarget
+  cells and conditional-formatting rules; rebuilding would drop unknown
+  extensions and change unmodified subtrees.
+- **Reason:** stable ids match how OOXML references style records, and sharing
+  serializers keeps the editor and the new-file writer consistent. The full
+  164-record `dxfs` round-trip over the conditional-formatting fixture verifies
+  parity without introducing a dependency.

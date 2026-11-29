@@ -12,10 +12,12 @@ sub-tasks are merged.
   raw `dxfs`, indexed colors and theme color slots; edits use the span-based
   DOM so unmodified subtrees and unmodified package parts stay byte-identical.
   Tests: `tests/unit/tstyles.nim`.
-- [ ] **5.1b Typed differential and cell formats** — parse `numFmts`, `fonts`,
-  `fills`, `borders`, `cellXfs` and `dxfs` into the existing `XlStyle` /
-  `XlColor` types; expose add/update/remove operations with stable ids and
-  parity tests against the fixture style sheets.
+- [x] **5.1b Typed differential and cell formats** — `numFmts`, `fonts`,
+  `fills`, `borders`, `cellXfs` and `dxfs` parse into the existing `XlStyle` /
+  `XlColor` types. Interning deduplicates records; add/update/clear keep ids
+  stable by replacing records instead of shifting them. Tests in
+  `tests/unit/tstylesformats.nim` round-trip all 164 `dxfs` of the
+  conditional-formatting fixture and check raw subtrees and other parts.
 - [ ] **5.1c Rich strings** — expose run-level `rich text` (`rPr` + `t`) for
   shared strings and inline strings in the streaming reader and writer, with
   round-trip tests for the calamine and ClosedXML fixtures.

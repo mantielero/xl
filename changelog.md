@@ -1,5 +1,10 @@
 Unreleased
 ----------
+* Add Phase 5.1b typed style formats. `xl/styles` resolves `cellXfs` and `dxfs`
+  to `XlStyle`, interns number formats/fonts/fills/borders and supports
+  add/update/clear operations that preserve record ids. The streaming writer's
+  format serializers are now public and preserve explicit false flags such as
+  `<b val="0"/>`. Tests are in `tests/unit/tstylesformats.nim`.
 * Add Phase 5.1a style and theme document support in `src/xl/styles.nim`:
   typed access to `cellXfs`, `cellStyleXfs`, named styles, `dxfs`, indexed
   colors and theme color slots, with edits that preserve unmodified XML
