@@ -290,9 +290,13 @@ sub-tasks are merged.
   Raw attribute text is kept for unrecognised values; `readSheetMetadata: false`
   skips the pass. Tests in `tests/unit/tsparklines.nim` cover three group types,
   all colour roles, custom axes, boolean options and the no-metadata option.
-- [ ] **5.10c Typed sparkline writing** — let the streaming writer emit x14
-  sparkline groups with escaped references/formulas, merged into any existing
-  raw worksheet `<extLst>`, with XML parity and round-trip tests.
+- [x] **5.10c Typed sparkline writing** — `setSparklines` serializes
+  `XlSparklineGroup` values into the reserved x14 extension, escaping formulas
+  and destination cells and omitting schema-default attributes. Raw
+  `<extLst>` fragments supplied through `setWorksheetExtensions` are now held
+  until close so typed sparklines can be merged without losing other x14
+  extensions. Tests in `tests/unit/tsparklines.nim` cover XML parity, a typed
+  round-trip, merging with the conditional-formatting fixture and validation.
 - [ ] **5.10d Documentation closeout** — update `docs/COMPAT.md`,
   `tests/PARITY.md`, `docs/DECISIONS.md`, `changelog.md`, `AGENTS.md` and
   `docs/TODO.md` after the preceding tasks pass.

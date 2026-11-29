@@ -4,6 +4,22 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.10c typed sparkline writing
+
+- **Decision:** `setSparklines` serializes only non-default group attributes and
+  defers both typed and raw worksheet `<extLst>` fragments until `close`, where
+  the sparkline extension is merged into the raw list. An earlier sparkline
+  extension with the reserved uri is replaced; every other `<ext>` is copied
+  verbatim.
+- **Discarded alternative:** write the typed extension immediately through a
+  second `sekExtLst` element, or rebuild the whole extension list from a DOM.
+  Duplicate `<extLst>` elements violate the worksheet schema, and a DOM would
+  reorder attributes and whitespace in extensions the writer does not own.
+- **Reason:** the merge keeps the final schema slot unique and preserves opaque
+  x14 conditional formatting supplied by `setWorksheetExtensions`. Emitting
+  only non-default attributes lets generated XML match a real Excel-shaped
+  extension fragment under the parity harness.
+
 ## 2026-11-29 — Phase 5.10b typed sparkline reading
 
 - **Decision:** parse `x14:sparklineGroups` inside the existing bounded

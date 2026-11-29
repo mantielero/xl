@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Add `setSparklines` to the streaming writer. Typed x14 sparkline groups are
+  emitted with escaped formulas and cell references, merged into any raw
+  worksheet `<extLst>` and validated before writing.
 * Add typed sparkline reading to the streaming reader. `XlStreamSheet.sparklines`
   exposes groups, axis modes, colours, source formulas and destination cells
   parsed from worksheet x14 extensions without building a worksheet DOM.
