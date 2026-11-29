@@ -4,6 +4,23 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.6d image dimension helpers
+
+- **Decision:** add a byte-only `imageSize` helper that reads PNG IHDR, JPEG SOF,
+  GIF logical screen and BMP DIB headers. It returns `xifUnknown` with zero
+  dimensions for unrecognised signatures and raises `XlImageFormatError` for
+  recognised but truncated or inconsistent headers. BMP uses byte 14 as the DIB
+  start and validates that the DIB fits before the pixel-data offset from byte 10.
+- **Discarded alternative:** decode pixels with a generic image library or infer
+  sizes from worksheet anchor extents. Both add dependencies or wrong answers:
+  an anchor extent is a display size, not the source image resolution, and the
+  core must stay dependency-free.
+- **Reason:** the writer needs pixel dimensions to emit default EMU extents, and
+  readers need them without loading the whole image decoder stack. Strict
+  bounds prevent hostile media parts from causing out-of-bounds reads. Tests use
+  synthetic headers for PNG/JPEG/GIF, the licensed 32×32 BMP, top-down BMP height
+  and several malformed cases.
+
 ## 2026-11-29 — Phase 5.6c typed image reader
 
 - **Decision:** parse small `drawingN.xml` parts with the span DOM into

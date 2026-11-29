@@ -172,8 +172,12 @@ sub-tasks are merged.
   opt-in via `readImageData` so metadata stays bounded by default.
   `tests/unit/timages.nim` checks licensed and synthetic anchors, the metadata
   option, empty and chart-only drawings, malformed parts and media bytes.
-- [ ] **5.6d Image dimension helpers** — read PNG IHDR, JPEG SOF, GIF logical
-  screen and BMP DIB dimensions with strict bounds and synthetic-byte tests.
+- [x] **5.6d Image dimension helpers** — `imageSize` reads PNG IHDR, JPEG SOF,
+  GIF logical screen and BMP DIB dimensions without decoding image data.
+  Unknown signatures return `xifUnknown` and zero dimensions; recognised but
+  malformed headers raise `XlImageFormatError`. Tests in
+  `tests/unit/timagedims.nim` cover synthetic headers, top-down BMP height,
+  truncated/inconsistent fields and the licensed 32×32 BMP.
 - [ ] **5.6e Streaming image writer** — add `setImages` using the shared
   relationship allocator, `sekDrawing`, media parts, content types and XML
   parity against the licensed fixture, with coexistence tests.

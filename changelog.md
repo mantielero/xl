@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Add Phase 5.6d image dimension helpers. `imageSize` reads PNG, JPEG, GIF and
+  BMP headers with strict bounds and dedicated errors. Tests are in
+  `tests/unit/timagedims.nim`.
 * Add Phase 5.6c typed image reading. `sheet.images` exposes anchor kinds, EMU
   geometry, relationship-resolved media parts and raw anchor XML; image bytes
   are opt-in via `readImageData`. Tests are in `tests/unit/timages.nim`.
