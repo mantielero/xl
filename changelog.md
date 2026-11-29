@@ -1,5 +1,9 @@
 Unreleased
 ----------
+* Add Phase 5.3a data validation. The streaming reader exposes typed
+  `XlDataValidation` rules; the writer adds `setDataValidations`. Decoded XML
+  attribute values now have stable per-attribute storage in the tokenizer.
+  Tests are in `tests/unit/tdataValidations.nim` and `tests/unit/txmlio.nim`.
 * Add Phase 5.2e print areas and titles. The streaming reader exposes typed
   `printArea` and `printTitles` views; the writer adds `setPrintArea`,
   `setPrintTitles` and `setDefinedNames`, with built-in print names sharing the

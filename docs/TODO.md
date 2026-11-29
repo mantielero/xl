@@ -72,3 +72,24 @@ sub-tasks are merged.
   `tests/unit/tprintareas.nim` cover the licensed openpyxl fixture, a sheet
   name with apostrophe and ampersand, XML parity of generated defined names,
   coexistence with AutoFilter, validation and legacy preservation.
+
+### Phase 5.3 — Rules
+
+- [x] **5.3a Data validation** — typed `XlDataValidation`, `XlDataValidationType`,
+  `XlDataValidationOperator` and `XlDataValidationErrorStyle` in the streaming
+  reader; `setDataValidations` in the writer emits one schema-ordered
+  `<dataValidations>` container with decoded formulas and escaped prompt/error
+  text. Tests in `tests/unit/tdataValidations.nim` cover the licensed
+  libxlsxwriter fixture, XML parity, all eight validation types and nine
+  operators, extension passthrough, validation errors and legacy preservation.
+  The tokenizer now gives decoded attribute values stable storage so several
+  escaped attributes on one element can be read independently.
+- [ ] **5.3b Conditional formatting core** — typed `cellIs`, `expression`,
+  `colorScale`, `dataBar` and `iconSet` rules, with x14 `<extLst>` preserved as
+  an opaque fragment.
+- [ ] **5.3c Conditional formatting compatibility** — keep `containsText`,
+  `top10`, `aboveAverage`, `duplicateValues` and `uniqueValues` rules from the
+  licensed openpyxl fixture without loss.
+- [ ] **5.3d Defined names and rules coexistence** — verify that custom and
+  built-in names share one `<definedNames>` block with rule features; reference
+  rewriting stays in Phase 7.

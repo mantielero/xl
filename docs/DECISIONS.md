@@ -4,6 +4,28 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.3a data validation
+
+- **Decision:** add typed `XlDataValidation` records to the streaming reader and
+  `setDataValidations` to the writer. The writer emits one `<dataValidations
+  count="N">` element in the existing ECMA-376 slot, omits schema defaults,
+  and escapes formula and prompt/error text once. As with autoFilter, a reader
+  only reports `hasExtensions`; callers who need to rewrite a typed workbook
+  can supply a verbatim `<extLst>` through `extensionXml`. The XML tokenizer
+  now owns decoded attribute values in each `XlXmlAttr` instead of pointing
+  all of them at one reusable decode buffer.
+- **Discarded alternative:** keep data validation as a raw `writeSheetElement`
+  fragment only and let callers build XML strings. That would leave no typed
+  read path and repeat escaping mistakes. A second alternative was to reuse
+  the shared decode buffer and document that callers must copy attributes
+  before asking for the next one; that would silently corrupt elements with
+  several escaped attributes, which data validation rules require.
+- **Reason:** `libxlsxwriter/data_validation01.xlsx` is licensed and already
+  provides a list rule for XML parity, so no new fixture or dependency is
+  needed. Missing validation types are generated in tests. The tokenizer fix
+  is small, covered by `tests/unit/txmlio.nim`, and preserves the existing
+  slice-based API while making decoded attribute reads order-independent.
+
 ## 2026-11-29 — Phase 5.2e print areas and titles
 
 - **Decision:** expose `XlPrintArea` and `XlPrintTitles` on `XlStreamSheet`,

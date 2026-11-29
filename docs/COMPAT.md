@@ -1,6 +1,6 @@
 # Compatibility and feature matrix
 
-Status: 2026-11-29, after Phases 0–4, Phase 5.1a–5.1d and Phase 5.2a–5.2e. This document describes what the current
+Status: 2026-11-29, after Phases 0–4, Phase 5.1a–5.1d, Phase 5.2a–5.2e and Phase 5.3a. This document describes what the current
 repository actually supports; items planned for Phases 5–7 are listed as gaps,
 not as available functionality. The matrix follows the feature list in
 `AGENTS.md` section 2 and the baseline findings in `docs/AUDIT.md`.
@@ -58,7 +58,7 @@ limits or only as raw XML; **No** = no API; **N/A** = not a read/write feature.
 | Freeze and split panes | Yes | Yes | Yes (OPC) | `XlSheetView`, `XlPane` and `XlSelection` expose typed read data; `writeSheetViews` and `freezePanes` emit schema-ordered fragments. OPC preserves unknown view attributes and children. |
 | AutoFilter | Partial | Yes | Yes (OPC) | `XlAutoFilter` and `XlFilterColumn` expose range, value filters, custom filters and extension presence; `setAutoFilter` writes the fragment, its hidden `_xlnm._FilterDatabase` name and a verbatim x14 `<extLst>`. Legacy read remains raw XML. |
 | Page setup, margins, headers and footers | Yes | Yes | Yes (OPC) | `XlPrintOptions`, `XlPageMargins`, `XlPageSetup` and `XlHeaderFooter` expose typed read data; the writer adds `setPrintOptions`, `setPageMargins`, `setPageSetup` and `setHeaderFooter`, including once-only escaping of header/footer codes and a scoped `r:id` for printer settings. Legacy preserves the fragments semantically on edit. |
-| Data validation | Partial | Partial | Yes (OPC) | Preserved as raw XML; ranges are not adjusted on insert/delete. |
+| Data validation | Yes | Yes | Yes (OPC) | `XlDataValidation` exposes type, operator, prompts, errors, decoded formulas and extension presence; `setDataValidations` writes the schema-ordered container. Legacy preserves the raw fragment on edit; ranges are not adjusted on insert/delete (Phase 7). |
 | Conditional formatting, including x14 extensions | Partial | Partial | Yes (OPC) | Raw `sekConditionalFormatting` can be emitted; extension subtrees survive OPC edits. |
 | Tables and structured references | Partial | Partial | Yes (OPC) | `tableParts` is recognized and table parts are opaque; no structured-reference API. |
 | Images and drawing anchors | No | No | Yes (OPC) | Parts and relationships survive an OPC edit; `XlSheet.copy` deletes drawings. PNG/JPEG header parsing is not implemented yet. |
