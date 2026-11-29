@@ -85,6 +85,10 @@ const
     "application/vnd.openxmlformats-officedocument.vmlDrawing"
   MimeDrawing =
     "application/vnd.openxmlformats-officedocument.drawing+xml"
+  MimeChart =
+    "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"
+  ChartNamespace =
+    "http://schemas.openxmlformats.org/drawingml/2006/chart"
   DrawingNamespace =
     "http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"
   DrawingMlNamespace =
@@ -263,6 +267,8 @@ type
       ## Media file extensions, parallel to `images`.
     imageMediaTypes: seq[string]
       ## Content types, parallel to `images`.
+    charts: seq[readerTypes.XlChart]
+      ## Charts emitted as `xl/charts/chartN.xml` and a drawing on close.
     rels: seq[XlSheetRelationship]
       ## Relationships from the worksheet to its added parts.
     relCount: int = 0
@@ -1859,63 +1865,6 @@ proc addImagePicture(result: var string, image: readerTypes.XlImage, id: int,
              "\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/>" &
              "</a:prstGeom></xdr:spPr></xdr:pic>")
 
-proc drawingXml(images: openArray[readerTypes.XlImage]): string =
-  ## Serialize all pictures into one schema-ordered `drawingN.xml` part.
-  result = newStringOfCap(512 + 1024 * images.len)
-  result.add(XmlHeader & "<xdr:wsDr xmlns:xdr=\"" & DrawingNamespace &
-             "\" xmlns:a=\"" & DrawingMlNamespace & "\" xmlns:r=\"" &
-             DocumentRelationships & "\">")
-  for i, image in images:
-    let relId = "rId" & $(i + 1)
-    let extent = imageExtentFor(image)
-    let origin = imageOrigin(image)
-    let id = if image.id > 0: image.id else: i + 2
-    case image.anchor.kind
-    of readerTypes.xiakTwoCell:
-      result.add("<xdr:twoCellAnchor")
-      if image.anchor.editAs.len > 0:
-        result.add(" editAs=\"")
-        addEscapedAttr(result, image.anchor.editAs)
-        result.add('"')
-      result.add('>')
-      result.addImagePoint("from", image.anchor.fromCol,
-        image.anchor.fromRow, image.anchor.fromColOffset,
-        image.anchor.fromRowOffset)
-      result.addImagePoint("to", image.anchor.toCol,
-        image.anchor.toRow, image.anchor.toColOffset,
-        image.anchor.toRowOffset)
-      addImagePicture(result, image, id, relId, origin, extent)
-      result.add("<xdr:clientData/></xdr:twoCellAnchor>")
-    of readerTypes.xiakOneCell:
-      result.add("<xdr:oneCellAnchor>")
-      result.addImagePoint("from", image.anchor.fromCol,
-        image.anchor.fromRow, image.anchor.fromColOffset,
-        image.anchor.fromRowOffset)
-      result.add("<xdr:ext cx=\"" & $extent.width & "\" cy=\"" &
-                 $extent.height & "\"/>")
-      addImagePicture(result, image, id, relId, origin, extent)
-      result.add("<xdr:clientData/></xdr:oneCellAnchor>")
-    of readerTypes.xiakAbsolute:
-      result.add("<xdr:absoluteAnchor><xdr:pos x=\"" & $origin.x &
-                 "\" y=\"" & $origin.y & "\"/><xdr:ext cx=\"" &
-                 $extent.width & "\" cy=\"" & $extent.height & "\"/>")
-      addImagePicture(result, image, id, relId, origin, extent)
-      result.add("<xdr:clientData/></xdr:absoluteAnchor>")
-    else:
-      failWrite("unsupported image anchor kind")
-  result.add("</xdr:wsDr>")
-
-proc drawingRelsXml(extensions: openArray[string]): string =
-  ## Relate each drawing picture to its emitted media part.
-  result = newStringOfCap(128 + 160 * extensions.len)
-  result.add(XmlHeader & "<Relationships xmlns=\"" & RelationshipsNamespace &
-             "\">")
-  for i, extension in extensions:
-    result.add("<Relationship Id=\"rId" & $(i + 1) & "\" Type=\"" &
-               DocumentRelationships & "/image\" Target=\"../media/image" &
-               $(i + 1) & "." & extension & "\"/>")
-  result.add("</Relationships>")
-
 proc setImages*(writer: XlStreamingWriter,
                 images: openArray[readerTypes.XlImage]) =
   ## Write pictures, their drawing part and the package bookkeeping.
@@ -1953,6 +1902,208 @@ proc setImages*(writer: XlStreamingWriter,
     writer.images.add image
     writer.imageExtensions.add extensions[i]
     writer.imageMediaTypes.add mediaTypes[i]
+
+proc addChartTitle(result: var string, chart: readerTypes.XlChart) =
+  result.add("<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p>" &
+             "<a:pPr><a:defRPr/></a:pPr><a:r><a:rPr lang=\"en-US\"/><a:t>")
+  addEscapedText(result, chart.title)
+  result.add("</a:t></a:r></a:p></c:rich></c:tx><c:layout/>" &
+             "<c:overlay val=\"0\"/></c:title><c:autoTitleDeleted val=\"0\"/>")
+
+proc addChartSeries(result: var string, series: readerTypes.XlChartSeries,
+                    index: int) =
+  result.add("<c:ser><c:idx val=\"" & $index & "\"/><c:order val=\"" &
+             $index & "\"/>")
+  if series.name.len > 0 or series.nameRef.len > 0:
+    result.add("<c:tx><c:strRef><c:f>")
+    addEscapedText(result, series.nameRef)
+    result.add("</c:f>")
+    if series.name.len > 0:
+      result.add("<c:strCache><c:ptCount val=\"1\"/><c:pt idx=\"0\"><c:v>")
+      addEscapedText(result, series.name)
+      result.add("</c:v></c:pt></c:strCache>")
+    result.add("</c:strRef></c:tx>")
+  result.add("<c:cat><c:strRef><c:f>")
+  addEscapedText(result, series.categoryRef)
+  result.add("</c:f></c:strRef></c:val><c:val><c:numRef><c:f>")
+  addEscapedText(result, series.valueRef)
+  result.add("</c:f></c:numRef></c:val></c:ser>")
+
+proc lineChartXml(chart: readerTypes.XlChart): string =
+  ## Serialize one line chart with the schema-ordered elements Excel expects.
+  result = newStringOfCap(512 + 512 * chart.series.len)
+  result.add(XmlHeader & "<c:chartSpace xmlns:c=\"" & ChartNamespace &
+             "\" xmlns:a=\"" & DrawingMlNamespace & "\" xmlns:r=\"" &
+             DocumentRelationships & "\"><c:lang val=\"en-US\"/>" &
+             "<c:roundedCorners val=\"0\"/><c:chart>")
+  result.addChartTitle(chart)
+  result.add("<c:plotArea><c:layout/><c:lineChart>" &
+             "<c:grouping val=\"standard\"/><c:varyColors val=\"0\"/>")
+  for i, series in chart.series:
+    result.addChartSeries(series, i)
+  result.add("<c:marker val=\"1\"/><c:smooth val=\"0\"/>" &
+             "<c:axId val=\"1\"/><c:axId val=\"2\"/></c:lineChart>" &
+             "<c:catAx><c:axId val=\"1\"/><c:scaling><c:orientation " &
+             "val=\"minMax\"/></c:scaling><c:delete val=\"0\"/>" &
+             "<c:axPos val=\"b\"/><c:crossAx val=\"2\"/></c:catAx>" &
+             "<c:valAx><c:axId val=\"2\"/><c:scaling><c:orientation " &
+             "val=\"minMax\"/></c:scaling><c:delete val=\"0\"/>" &
+             "<c:axPos val=\"l\"/><c:crossAx val=\"1\"/></c:valAx>" &
+             "</c:plotArea><c:legend><c:legendPos val=\"r\"/>" &
+             "<c:layout/><c:overlay val=\"0\"/></c:legend>" &
+             "<c:plotVisOnly val=\"1\"/><c:dispBlanksAs val=\"gap\"/>" &
+             "</c:chart></c:chartSpace>")
+
+proc chartDrawingXml(charts: openArray[readerTypes.XlChart],
+                     images: openArray[readerTypes.XlImage]): string =
+  ## Serialize pictures and chart frames into one schema-ordered drawing part.
+  result = newStringOfCap(512 + 1024 * (charts.len + images.len))
+  result.add(XmlHeader & "<xdr:wsDr xmlns:xdr=\"" & DrawingNamespace &
+             "\" xmlns:a=\"" & DrawingMlNamespace & "\" xmlns:r=\"" &
+             DocumentRelationships & "\">")
+  for i, image in images:
+    let id = if image.id > 0: image.id else: i + 2
+    let relId = "rId" & $(i + 1)
+    let extent = imageExtentFor(image)
+    let origin = imageOrigin(image)
+    case image.anchor.kind
+    of readerTypes.xiakTwoCell:
+      result.add("<xdr:twoCellAnchor")
+      if image.anchor.editAs.len > 0:
+        result.add(" editAs=\"")
+        addEscapedAttr(result, image.anchor.editAs)
+        result.add('"')
+      result.add('>')
+      result.addImagePoint("from", image.anchor.fromCol,
+        image.anchor.fromRow, image.anchor.fromColOffset,
+        image.anchor.fromRowOffset)
+      result.addImagePoint("to", image.anchor.toCol,
+        image.anchor.toRow, image.anchor.toColOffset,
+        image.anchor.toRowOffset)
+      addImagePicture(result, image, id, relId, origin, extent)
+      result.add("<xdr:clientData/></xdr:twoCellAnchor>")
+    of readerTypes.xiakOneCell:
+      result.add("<xdr:oneCellAnchor>")
+      result.addImagePoint("from", image.anchor.fromCol,
+        image.anchor.fromRow, image.anchor.fromColOffset,
+        image.anchor.fromRowOffset)
+      result.add("<xdr:ext cx=\"" & $extent.width & "\" cy=\"" &
+                 $extent.height & "\"/>")
+      addImagePicture(result, image, id, relId, origin, extent)
+      result.add("<xdr:clientData/></xdr:oneCellAnchor>")
+    of readerTypes.xiakAbsolute:
+      result.add("<xdr:absoluteAnchor><xdr:pos x=\"" & $origin.x &
+                 "\" y=\"" & $origin.y & "\"/><xdr:ext cx=\"" &
+                 $extent.width & "\" cy=\"" & $extent.height & "\"/>")
+      addImagePicture(result, image, id, relId, origin, extent)
+      result.add("<xdr:clientData/></xdr:absoluteAnchor>")
+    else:
+      failWrite("unsupported image anchor kind")
+  for i, chart in charts:
+    let id = if chart.id > 0: chart.id else: images.len + i + 2
+    let name = if chart.name.len > 0: chart.name else: "Chart " & $(i + 1)
+    let relId = "rId" & $(images.len + i + 1)
+    case chart.anchor.kind
+    of readerTypes.xiakTwoCell:
+      result.add("<xdr:twoCellAnchor>")
+      result.addImagePoint("from", chart.anchor.fromCol,
+        chart.anchor.fromRow, chart.anchor.fromColOffset,
+        chart.anchor.fromRowOffset)
+      result.addImagePoint("to", chart.anchor.toCol,
+        chart.anchor.toRow, chart.anchor.toColOffset,
+        chart.anchor.toRowOffset)
+    of readerTypes.xiakOneCell:
+      result.add("<xdr:oneCellAnchor>")
+      result.addImagePoint("from", chart.anchor.fromCol,
+        chart.anchor.fromRow, chart.anchor.fromColOffset,
+        chart.anchor.fromRowOffset)
+      result.add("<xdr:ext cx=\"" & $chart.anchor.width & "\" cy=\"" &
+                 $chart.anchor.height & "\"/>")
+    of readerTypes.xiakAbsolute:
+      result.add("<xdr:absoluteAnchor><xdr:pos x=\"" &
+                 $chart.anchor.posX & "\" y=\"" & $chart.anchor.posY &
+                 "\"/><xdr:ext cx=\"" & $chart.anchor.width & "\" cy=\"" &
+                 $chart.anchor.height & "\"/>")
+    else:
+      failWrite("unsupported chart anchor kind")
+    result.add("<xdr:graphicFrame macro=\"\">" &
+               "<xdr:nvGraphicFramePr><xdr:cNvPr id=\"" & $id & "\" name=\"")
+    addEscapedAttr(result, name)
+    result.add('"')
+    if chart.description.len > 0:
+      result.add(" descr=\"")
+      addEscapedAttr(result, chart.description)
+      result.add('"')
+    result.add("/><xdr:cNvGraphicFramePr><a:graphicFrameLocks/>" &
+               "</xdr:cNvGraphicFramePr></xdr:nvGraphicFramePr>" &
+               "<xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/>" &
+               "</xdr:xfrm><a:graphic><a:graphicData uri=\"" &
+               ChartNamespace & "\"><c:chart xmlns:c=\"" & ChartNamespace &
+               "\" xmlns:r=\"" & DocumentRelationships & "\" r:id=\"" &
+               relId & "\"/></a:graphicData></a:graphic>" &
+               "</xdr:graphicFrame><xdr:clientData/>")
+    case chart.anchor.kind
+    of readerTypes.xiakTwoCell:
+      result.add("</xdr:twoCellAnchor>")
+    of readerTypes.xiakOneCell:
+      result.add("</xdr:oneCellAnchor>")
+    of readerTypes.xiakAbsolute:
+      result.add("</xdr:absoluteAnchor>")
+    else: discard
+  result.add("</xdr:wsDr>")
+
+proc chartDrawingRelsXml(images: openArray[readerTypes.XlImage],
+                         extensions: openArray[string],
+                         chartCount: int): string =
+  result = newStringOfCap(128 + 160 * (images.len + chartCount))
+  result.add(XmlHeader & "<Relationships xmlns=\"" & RelationshipsNamespace &
+             "\">")
+  for i, extension in extensions:
+    result.add("<Relationship Id=\"rId" & $(i + 1) & "\" Type=\"" &
+               DocumentRelationships & "/image\" Target=\"../media/image" &
+               $(i + 1) & "." & extension & "\"/>")
+  for i in 0 ..< chartCount:
+    result.add("<Relationship Id=\"rId" & $(images.len + i + 1) &
+               "\" Type=\"" & DocumentRelationships & "/chart\" " &
+               "Target=\"../charts/chart" & $(i + 1) & ".xml\"/>")
+  result.add("</Relationships>")
+
+proc setCharts*(writer: XlStreamingWriter,
+                charts: openArray[readerTypes.XlChart]) =
+  ## Write line charts with their drawing part and package bookkeeping.
+  ##
+  ## Charts and images share `xl/drawings/drawing1.xml` and one schema-ordered
+  ## `<drawing>` worksheet element. Call this and `setImages` before `close`;
+  ## relationships are allocated once in that order. Every chart needs a
+  ## supported two-cell, one-cell or absolute anchor and at least one series.
+  if writer.closed:
+    failWrite("writer is closed")
+  if writer.charts.len > 0:
+    failWrite("charts have already been set")
+  if charts.len == 0:
+    failWrite("setCharts needs at least one chart")
+  for chart in charts:
+    if chart.chartType != readerTypes.xctLine:
+      failWrite("only line charts can be written")
+    if chart.series.len == 0:
+      failWrite("chart needs at least one series")
+    case chart.anchor.kind
+    of readerTypes.xiakTwoCell, readerTypes.xiakOneCell,
+       readerTypes.xiakAbsolute:
+      discard
+    else:
+      failWrite("unsupported chart anchor kind")
+
+  if writer.images.len == 0 and writer.charts.len == 0:
+    let drawingId = writer.allocRelId()
+    writer.rels.add XlSheetRelationship(
+      id: drawingId, kind: DocumentRelationships & "/drawing",
+      target: "../drawings/drawing1.xml")
+    writer.writeSheetElement(sekDrawing,
+      "<drawing r:id=\"" & drawingId & "\" xmlns:r=\"" &
+      DocumentRelationships & "\"/>")
+  for chart in charts:
+    writer.charts.add chart
 
 proc writeSheetChunk(writer: XlStreamingWriter, chunk: string) =
   if writer.options.compression:
@@ -2298,7 +2449,7 @@ proc writeSharedStringsPart(writer: XlStreamingWriter) =
   removeFile(writer.stringPath)
   writer.stringPath = ""
 
-proc contentTypesXml(sharedStrings, theme: bool, tableCount: int,
+proc contentTypesXml(sharedStrings, theme: bool, tableCount, chartCount: int,
                      hasComments: bool, imageExtensions,
                      imageMediaTypes: openArray[string]): string =
   result = newStringOfCap(1024)
@@ -2348,9 +2499,15 @@ proc contentTypesXml(sharedStrings, theme: bool, tableCount: int,
     result.add("<Override PartName=\"/xl/theme/theme1.xml\" ContentType=\"")
     result.add(MimeTheme)
     result.add("\"/>")
-  if imageExtensions.len > 0:
+  if imageExtensions.len > 0 or chartCount > 0:
     result.add("<Override PartName=\"/xl/drawings/drawing1.xml\" ContentType=\"")
     result.add(MimeDrawing)
+    result.add("\"/>")
+  for i in 0 ..< chartCount:
+    result.add("<Override PartName=\"/xl/charts/chart")
+    result.add($(i + 1))
+    result.add(".xml\" ContentType=\"")
+    result.add(MimeChart)
     result.add("\"/>")
   for i in 0 ..< tableCount:
     result.add("<Override PartName=\"/xl/tables/table")
@@ -2443,7 +2600,7 @@ proc appPropertiesXml(): string =
 proc writePackageParts(writer: XlStreamingWriter, theme: bool) =
   let shared = writer.options.stringMode == wsmSharedTemp
   writer.zip.addEntry("[Content_Types].xml",
-    contentTypesXml(shared, theme, writer.tables.len,
+    contentTypesXml(shared, theme, writer.tables.len, writer.charts.len,
                     writer.comments.len > 0, writer.imageExtensions,
                     writer.imageMediaTypes))
   writer.zip.addEntry("_rels/.rels", packageRelsXml())
@@ -2457,13 +2614,18 @@ proc writePackageParts(writer: XlStreamingWriter, theme: bool) =
     writer.zip.addEntry("xl/comments1.xml", commentsXml(writer.comments))
     writer.zip.addEntry("xl/drawings/vmlDrawing1.vml",
       vmlDrawingXml(writer.comments))
-  if writer.images.len > 0:
-    writer.zip.addEntry("xl/drawings/drawing1.xml", drawingXml(writer.images))
+  if writer.images.len > 0 or writer.charts.len > 0:
+    writer.zip.addEntry("xl/drawings/drawing1.xml",
+      chartDrawingXml(writer.charts, writer.images))
     writer.zip.addEntry("xl/drawings/_rels/drawing1.xml.rels",
-      drawingRelsXml(writer.imageExtensions))
-    for i, image in writer.images:
-      writer.zip.addEntry("xl/media/image" & $(i + 1) & "." &
-        writer.imageExtensions[i], image.data)
+      chartDrawingRelsXml(writer.images, writer.imageExtensions,
+                          writer.charts.len))
+  for i, image in writer.images:
+    writer.zip.addEntry("xl/media/image" & $(i + 1) & "." &
+      writer.imageExtensions[i], image.data)
+  for i, chart in writer.charts:
+    writer.zip.addEntry("xl/charts/chart" & $(i + 1) & ".xml",
+      lineChartXml(chart))
   for i, table in writer.tables:
     writer.zip.addEntry("xl/tables/table" & $(i + 1) & ".xml",
       tableXml(table))

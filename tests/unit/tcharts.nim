@@ -151,6 +151,91 @@ proc expectReadError(body: proc()) =
   except XlXmlFormatError:
     discard
 
+proc expectWriteError(body: proc()) =
+  try:
+    body()
+    doAssert false, "expected XlWriteError"
+  except XlWriteError:
+    discard
+
+proc stripExtensionLists(xml: string): string =
+  ## Remove vendor `<a:extLst>` blocks; creation ids are preserved, not authored.
+  result = xml
+  while true:
+    let start = result.find("<a:extLst")
+    if start < 0: break
+    let finish = result.find("</a:extLst>", start)
+    if finish < 0: break
+    result = result[0 ..< start] & result[finish + "</a:extLst>".len .. ^1]
+
+proc chartsFromFixture(path: string): seq[XlChart] =
+  let reader = openReader(path)
+  defer: reader.close()
+  result = reader.sheet(0).charts
+
+proc testLineChartWriter(root: string) =
+  let source = root / ChartFixture
+  let expectedCharts = chartsFromFixture(source)
+  doAssert expectedCharts.len == 6
+  let path = tempPath("written-line-charts")
+  var writer = openStreamingWriter(path, "Sheet1",
+    XlWriteOptions(compression: false))
+  writer.setCharts(expectedCharts)
+  writer.close()
+
+  doAssert sameXml(
+    parseXmlString(stripExtensionLists(partText(source, "xl/drawings/drawing1.xml"))),
+    parseXmlString(partText(path, "xl/drawings/drawing1.xml")))
+  for i in 1 .. 6:
+    doAssert hasRelationshipSuffix(path, "xl/drawings/drawing1.xml", "/chart",
+      "xl/charts/chart" & $i & ".xml")
+    doAssert hasRelationshipSuffix(source, "xl/drawings/drawing1.xml", "/chart",
+      "xl/charts/chart" & $i & ".xml")
+  doAssert sameXml(
+    parseXmlString(childFragment(source, "xl/worksheets/sheet1.xml", "drawing")),
+    parseXmlString(childFragment(path, "xl/worksheets/sheet1.xml", "drawing")))
+  for i in 1 .. 6:
+    doAssert partContentType(path, "xl/charts/chart" & $i & ".xml") ==
+      partContentType(source, "xl/charts/chart" & $i & ".xml")
+  doAssert hasRelationshipSuffix(path, "xl/worksheets/sheet1.xml", "/drawing",
+    "xl/drawings/drawing1.xml")
+  for i in 1 .. 6:
+    doAssert hasRelationshipSuffix(path, "xl/drawings/drawing1.xml", "/chart",
+      "xl/charts/chart" & $i & ".xml")
+
+  let written = chartsFromFixture(path)
+  doAssert written.len == 6
+  for i, chart in written:
+    doAssert chart.chartType == xctLine
+    doAssert chart.title == expectedCharts[i].title
+    doAssert chart.series.len == expectedCharts[i].series.len
+    doAssert chart.series[0].nameRef == expectedCharts[i].series[0].nameRef
+    doAssert chart.series[0].categoryRef == expectedCharts[i].series[0].categoryRef
+    doAssert chart.series[0].valueRef == expectedCharts[i].series[0].valueRef
+    doAssert chart.anchor.kind == expectedCharts[i].anchor.kind
+    doAssert chart.anchor.fromCol == expectedCharts[i].anchor.fromCol
+    doAssert chart.anchor.fromRow == expectedCharts[i].anchor.fromRow
+  removeFile(path)
+
+proc testLineChartWriterValidation(root: string) =
+  var chart = chartsFromFixture(root / ChartFixture)[0]
+  let path = tempPath("written-chart-validation")
+  var writer = openStreamingWriter(path, "Sheet1",
+    XlWriteOptions(compression: false))
+  expectWriteError(proc() = writer.setCharts(@[]))
+  chart.series = @[]
+  expectWriteError(proc() = writer.setCharts(@[chart]))
+  chart = chartsFromFixture(root / ChartFixture)[0]
+  chart.chartType = xctBar
+  expectWriteError(proc() = writer.setCharts(@[chart]))
+  chart = chartsFromFixture(root / ChartFixture)[0]
+  chart.anchor.kind = xiakUnknown
+  expectWriteError(proc() = writer.setCharts(@[chart]))
+  writer.setCharts(@[chartsFromFixture(root / ChartFixture)[0]])
+  expectWriteError(proc() = writer.setCharts(@[chart]))
+  writer.close()
+  removeFile(path)
+
 proc testTypedCharts(root: string) =
   let path = root / ChartFixture
   let reader = openReader(path)
@@ -248,6 +333,8 @@ when isMainModule:
   testExternalDataPreservation(root)
   testTypedCharts(root)
   testChartDataOption(root)
+  testLineChartWriter(root)
+  testLineChartWriterValidation(root)
   testMalformedChart(root)
   testChartOnlyDrawing(root)
   echo "tests/unit/tcharts.nim: OK"
