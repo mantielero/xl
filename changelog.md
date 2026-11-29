@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Close Phase 5.8 preserve-only features. `docs/COMPAT.md` and `tests/PARITY.md`
+  document macro-enabled and opaque OPC part preservation, with tests in
+  `tests/unit/tpreserve.nim`.
 * Pin Phase 5.8d preservation of slicers, form controls, ActiveX binaries and
   OLE embeddings, including their worksheet, drawing and workbook
   relationships.

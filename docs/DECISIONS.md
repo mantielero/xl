@@ -4,6 +4,20 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.8 closeout
+
+- **Decision:** close Phase 5.8 as preserve-only. External links, macros, pivot
+  chains, slicers, controls and OLE objects are opaque parts whose bytes,
+  relationships and content types survive a legacy edit. `docs/COMPAT.md` and
+  `tests/PARITY.md` describe the supported fidelity, and `tests/unit/tpreserve.nim`
+  is the executable contract.
+- **Discarded alternative:** expose typed readers/writers for these parts or
+  introduce a dedicated fixture for each one.
+- **Reason:** preservation is already guaranteed by the OPC layer, and adding
+  typed APIs here would suggest write support that this phase explicitly does
+  not provide. Licensed fixtures plus synthetic OPC parts give repeatable
+  coverage without redistributing files with unclear licences.
+
 ## 2026-11-29 — Phase 5.8d slicer, control and OLE preservation
 
 - **Decision:** synthesize a slicer plus cache chain, form-control properties,

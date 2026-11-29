@@ -246,6 +246,7 @@ sub-tasks are merged.
   ActiveX binary and an OLE embedding from the licensed empty workbook. All
   parts, their relationships (including the drawing relationship) and content
   types survive a legacy edit byte for byte. No library change was needed.
-- [ ] **5.8e Documentation closeout** — update `docs/COMPAT.md`,
-  `docs/DECISIONS.md`, `tests/PARITY.md`, `changelog.md`, `AGENTS.md` and
-  `docs/TODO.md` after the preceding tasks pass.
+- [x] **5.8e Documentation closeout** — `docs/COMPAT.md` records macro-enabled
+  and preserve-only support, `tests/PARITY.md` lists external-link, macro, pivot
+  and slicer/control/OLE preservation, `docs/DECISIONS.md` and `changelog.md`
+  capture the decisions and changes, and `AGENTS.md` marks Phase 5.8 complete.
