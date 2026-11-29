@@ -164,8 +164,8 @@ marked done only when all of its sub-tasks are merged.
 
 - [x] **5.1 Full styles:** `cellXfs`, `dxfs`, named styles, theme and indexed colors, rich strings.
 - [x] **5.2 View and page:** freeze and split panes, autofilter with filtered columns, hidden rows/columns, outline/grouping, page setup, headers/footers, print areas and titles.
-- [ ] **5.3 Rules:** data validation (list, range, numeric, date, custom), conditional formatting (`cellIs`, expression, `colorScale`, `dataBar`, `iconSet`; x14 extensions are **preserved**), defined names.
-- [ ] **5.4 Tables** (`tableN.xml`), including structured references.
+- [x] **5.3 Rules:** data validation (list, range, numeric, date, custom), conditional formatting (`cellIs`, expression, `colorScale`, `dataBar`, `iconSet`; x14 extensions are **preserved**), defined names.
+- [x] **5.4 Tables** (`tableN.xml`), including structured references.
 - [ ] **5.5 Comments:** legacy notes (comments + VML). Threaded comments: preserve only.
 - [ ] **5.6 Images:** `drawingN.xml` with oneCell/twoCell/absolute anchors; dimensions read from the PNG/JPEG/GIF/BMP header.
 - [ ] **5.7 Charts:** **first preserve them on edit**; afterwards, create bar/column, line, pie and scatter charts.
