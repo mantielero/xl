@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Close Phase 5.7 charts. Preservation, typed reading, streaming writing of
+  bar/column, line, pie and scatter charts, and documentation are complete;
+  `docs/COMPAT.md` includes an executable chart example.
 * Extend `setCharts` with bar/column, pie and scatter charts and mixed-drawing
   support alongside images, tables and notes.
 * Add `setCharts` to the streaming writer. Line charts are emitted with typed

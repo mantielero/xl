@@ -4,6 +4,18 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.7 closeout
+
+- **Decision:** close Phase 5.7 with preservation, typed reading and writing of
+  bar/column, line, pie and scatter charts, documented with an executable
+  example in `examples/compat.nim`.
+- **Discarded alternative:** leave chart creation as a later phase or add a
+  second generic XML dependency for chart parts. Preservation and the span DOM
+  already covered the required fidelity without new dependencies.
+- **Reason:** the licensed corpus, parity harness and streaming writer already
+  provide the tests and structure needed; the documented API is verified by
+  `nimble example` on every CI job.
+
 ## 2026-11-29 — Phase 5.7d remaining chart types
 
 - **Decision:** reuse one `XlChart` record for bar/column, line, pie and scatter

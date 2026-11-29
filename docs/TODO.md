@@ -221,6 +221,7 @@ sub-tasks are merged.
   records derived from the licensed line-chart fixture round-trip through
   `sheet.charts`, input validation rejects unknown types, and a coexistence
   test checks unique relationships with images, tables and notes.
-- [ ] **5.7e Documentation closeout** — update `docs/COMPAT.md`,
-  `docs/DECISIONS.md`, `tests/PARITY.md`, `changelog.md`, `AGENTS.md` and
-  `docs/TODO.md` only after the preceding tasks pass.
+- [x] **5.7e Documentation closeout** — `docs/COMPAT.md` records chart read,
+  write and preservation support with an executable example, `tests/PARITY.md`
+  lists preservation, typed reading, line-chart and remaining-type parity, and
+  `AGENTS.md` marks Phase 5.7 complete.
