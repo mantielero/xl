@@ -4,6 +4,23 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.6b synthetic anchor and header cases
+
+- **Decision:** extend the licensed BMP fixture at test time with a synthetic
+  drawing containing `twoCellAnchor`, `oneCellAnchor` and `absoluteAnchor`, plus
+  PNG/JPEG/GIF media headers, drawing relationships and content-type defaults.
+  `tests/unit/timages.nim` verifies that a legacy edit keeps all of them
+  byte-identical.
+- **Discarded alternative:** commit a new binary fixture with PNG/JPEG/GIF
+  images. No redistributable fixture in the corpus has those anchor kinds or
+  headers, and a synthesized ZIP stays license-clean and deterministic. Content
+  types and relationships are compared through OPC metadata, not raw bytes,
+  because `.rels` is not an OPC part.
+- **Reason:** this closes the corpus coverage gap before implementing header
+  parsing and a writer. Synthetic bytes are only used to prove opaque
+  preservation here; real dimension decoding gets its own strict unit tests in
+  5.6d.
+
 ## 2026-11-29 — Phase 5.6a image preservation baseline
 
 - **Decision:** pin preservation before adding typed image APIs.

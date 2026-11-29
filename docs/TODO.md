@@ -161,10 +161,11 @@ sub-tasks are merged.
   cell edit in the licensed `libxlsxwriter/image04.xlsx`,
   `calamine/empty_sheet.xlsx` and `openpyxl/sample.xlsx` fixtures. `<drawing>`,
   relationships and content types are compared semantically.
-- [ ] **5.6b License-clean anchor and header cases** — synthesize `oneCellAnchor`,
-  `absoluteAnchor` and PNG/JPEG/GIF/BMP media parts at test time, without
-  committing new binary fixtures, because the corpus only has a BMP
-  `twoCellAnchor` image.
+- [x] **5.6b License-clean anchor and header cases** — `tests/unit/timages.nim`
+  synthesizes `oneCellAnchor`, `absoluteAnchor`, PNG/JPEG/GIF header bytes,
+  drawing relationships and content types from the licensed BMP fixture. A
+  legacy edit keeps every synthetic part byte-identical. No new binary fixture
+  was committed because the corpus only has a BMP `twoCellAnchor` image.
 - [ ] **5.6c Typed image reader** — expose image records, anchor kind, extents,
   relationship-resolved media data and opaque anchor XML in the streaming
   reader, honour `readSheetMetadata` and reject malformed drawings.

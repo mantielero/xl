@@ -1,5 +1,9 @@
 Unreleased
 ----------
+* Verify Phase 5.6b synthetic image anchor preservation. `oneCellAnchor`,
+  `absoluteAnchor` and PNG/JPEG/GIF media headers derived from the licensed BMP
+  fixture survive a legacy cell edit byte for byte. Tests are in
+  `tests/unit/timages.nim`.
 * Verify Phase 5.6a image preservation. Drawing XML, relationships, BMP media,
   chart parts and content types survive a legacy cell edit in three licensed
   fixtures. Tests are in `tests/unit/timages.nim`.
