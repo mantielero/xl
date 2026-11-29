@@ -1,4 +1,4 @@
-## Unit tests for Phase 5.7a chart preservation.
+## Unit tests for Phase 5.7 chart preservation and typed reading.
 ##
 ## A legacy cell edit must keep chart XML, drawing relationships and embedded
 ## workbook data byte for byte. The licensed `openpyxl/sample.xlsx` fixture has
@@ -144,8 +144,110 @@ proc testExternalDataPreservation(root: string) =
   removeFile(source)
   removeFile(path)
 
+proc expectReadError(body: proc()) =
+  try:
+    body()
+    doAssert false, "expected XlXmlFormatError"
+  except XlXmlFormatError:
+    discard
+
+proc testTypedCharts(root: string) =
+  let path = root / ChartFixture
+  let reader = openReader(path)
+  defer: reader.close()
+  let sheet = reader.sheet(0)
+  doAssert sheet.charts.len == 6
+  doAssert sheet.images.len == 0
+  for i, chart in sheet.charts:
+    doAssert chart.chartType == xctLine
+    doAssert chart.drawingPart == "xl/drawings/drawing1.xml"
+    doAssert chart.chartPart == "xl/charts/chart" & $(i + 1) & ".xml"
+    doAssert chart.id == i + 2
+    doAssert chart.name == "Chart " & $(i + 1)
+    doAssert chart.title.len > 0
+    doAssert chart.series.len >= 1
+    doAssert chart.series[0].nameRef.len > 0
+    doAssert chart.series[0].categoryRef.contains("!")
+    doAssert chart.series[0].valueRef.contains("!")
+    doAssert chart.series[0].index == 0
+    doAssert chart.series[0].order == 0
+    doAssert chart.anchor.kind == xiakTwoCell
+    doAssert chart.anchor.fromCol >= 9
+    doAssert chart.anchor.fromRow >= 8
+    doAssert chart.data.len == 0
+    doAssert chart.rawXml.contains("<xdr:graphicFrame")
+  doAssert sheet.charts[0].series.len == 2
+  doAssert sheet.charts[0].series[1].index == 1
+  doAssert sheet.charts[0].title == "Earnest vs. Reported"
+
+proc testChartDataOption(root: string) =
+  let path = root / ChartFixture
+  let metadataOnly = openReader(path)
+  defer: metadataOnly.close()
+  doAssert metadataOnly.sheet(0).charts[0].data.len == 0
+  let reader = openReader(path, XlReaderOptions(readChartData: true))
+  defer: reader.close()
+  let chart = reader.sheet(0).charts[0]
+  doAssert chart.data == partText(path, chart.chartPart)
+  doAssert chart.data.contains("<c:lineChart")
+  doAssert chart.title == "Earnest vs. Reported"
+  let noMetadata = openReader(path, XlReaderOptions(readSheetMetadata: false))
+  defer: noMetadata.close()
+  doAssert noMetadata.sheet(0).charts.len == 0
+
+proc makeMalformedChartSource(root: string): string =
+  ## Keep the drawing but replace one chart part with an invalid XML root.
+  let source = root / ChartFixture
+  result = tempPath("malformed-chart")
+  let zip = openZip(source)
+  defer: zip.close()
+  var writer = openZipWriter(result)
+  for entry in zip.entries:
+    if entry.kind != zkFile: continue
+    let content = (if entry.name == "xl/charts/chart1.xml":
+                     "<notChart/>" else: zip.readEntry(entry.name))
+    writer.addEntry(entry.name, content, stored = true)
+  writer.close()
+
+proc testMalformedChart(root: string) =
+  let path = makeMalformedChartSource(root)
+  expectReadError(proc() =
+    let reader = openReader(path)
+    defer: reader.close()
+    discard reader.sheet(0).charts.len)
+  removeFile(path)
+
+proc makeChartOnlySource(root: string): string =
+  ## Drop every picture from the drawing, leaving only graphic frames.
+  let source = root / ChartFixture
+  result = tempPath("chart-only")
+  let zip = openZip(source)
+  defer: zip.close()
+  var writer = openZipWriter(result)
+  for entry in zip.entries:
+    if entry.kind != zkFile: continue
+    var content = zip.readEntry(entry.name)
+    if entry.name == "xl/drawings/drawing1.xml":
+      content = content.replace("<xdr:pic>", "<xdr:notPic>")
+                     .replace("</xdr:pic>", "</xdr:notPic>")
+    writer.addEntry(entry.name, content, stored = true)
+  writer.close()
+
+proc testChartOnlyDrawing(root: string) =
+  ## The fixture has no pictures; unknown drawing shapes must not create images.
+  let path = makeChartOnlySource(root)
+  let reader = openReader(path)
+  defer: reader.close()
+  doAssert reader.sheet(0).charts.len == 6
+  doAssert reader.sheet(0).images.len == 0
+  removeFile(path)
+
 when isMainModule:
   let root = repoRoot()
   testChartPreservation(root)
   testExternalDataPreservation(root)
+  testTypedCharts(root)
+  testChartDataOption(root)
+  testMalformedChart(root)
+  testChartOnlyDrawing(root)
   echo "tests/unit/tcharts.nim: OK"
