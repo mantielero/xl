@@ -1,5 +1,9 @@
 Unreleased
 ----------
+* Add `setProperties` to the streaming writer. Core, extended and custom
+  document properties are emitted on close with escaped values, OPC metadata
+  and validation; XML parity and typed round-trip tests cover all four custom
+  value kinds.
 * Add typed document properties to the streaming reader:
   `XlReader.properties` exposes core, extended and custom values, with a
   `readDocumentProperties` option to skip them.

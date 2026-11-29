@@ -265,9 +265,11 @@ sub-tasks are merged.
   namespaces, and `readDocumentProperties: false` skips the small parts. Tests
   cover a Strict fixture, a synthetic custom-part fixture and a workbook with a
   dangling property relationship.
-- [ ] **5.9c Typed property writing** — let the streaming writer emit core,
-  extended and custom properties with escaped values, OPC relationships and
-  content types, with XML parity tests against licensed reference parts.
+- [x] **5.9c Typed property writing** — `setProperties` emits core, extended and
+  custom parts with escaped values, date `xsi:type`, OPC relationships and
+  content types. `tests/unit/tdocprops.nim` checks XML parity against
+  Excel-shaped reference parts, typed round-trip, the unchanged default output
+  and validation of custom property names/kinds.
 - [ ] **5.9d Documentation closeout** — update `docs/COMPAT.md`,
   `tests/PARITY.md`, `docs/DECISIONS.md`, `changelog.md`, `AGENTS.md` and
   `docs/TODO.md` after the preceding tasks pass.

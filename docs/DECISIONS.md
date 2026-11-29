@@ -4,6 +4,19 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.9c typed property writing
+
+- **Decision:** `XlStreamingWriter.setProperties` accepts the same
+  `XlDocumentProperties` object returned by the reader. Fields are emitted in
+  the ECMA-376 order used by the licensed Excel fixtures; `created`/`modified`
+  carry `xsi:type="dcterms:W3CDTF"`. Custom properties use the Excel format id,
+  sequential `pid` values starting at 2, and `vt` tags matching the typed kind.
+- **Discarded alternative:** reuse the legacy `XlProperties` serializer or
+  always emit a fixed property set as the writer did before.
+- **Reason:** the reader/writer share one type, so a property round-trip needs
+  no conversion. The fixed minimal parts remain the default for callers that
+  never call `setProperties`, keeping the existing output contract intact.
+
 ## 2026-11-29 — Phase 5.9b typed property reading
 
 - **Decision:** `XlReader.properties` is an `XlDocumentProperties` object with
