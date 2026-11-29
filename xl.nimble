@@ -42,6 +42,7 @@ task test, "Run unit and integration tests":
   exec "nim c -r --mm:orc tests/unit/tviews.nim"
   exec "nim c -r --mm:orc tests/unit/tautofilter.nim"
   exec "nim c -r --mm:orc tests/unit/thiddenoutline.nim"
+  exec "nim c -r --mm:orc tests/unit/tpagesetup.nim"
   exec "nim c -r --mm:orc tests/integration/tcli.nim"
   exec "nim c -r --mm:orc tests/integration/tdifferential.nim"
   exec "nim c -r --mm:orc tests/integration/tdifferential_stream.nim"

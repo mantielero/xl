@@ -673,6 +673,145 @@ proc setSheetFormatPr*(writer: XlStreamingWriter,
   fragment.add("/>")
   writer.writeSheetElement(sekSheetFormatPr, fragment)
 
+proc orientationXml(value: readerTypes.XlOrientation): string =
+  case value
+  of readerTypes.xoUnspecified: ""
+  of readerTypes.xoDefault: "default"
+  of readerTypes.xoPortrait: "portrait"
+  of readerTypes.xoLandscape: "landscape"
+
+proc pageOrderXml(value: readerTypes.XlPageOrder): string =
+  case value
+  of readerTypes.xpoUnspecified: ""
+  of readerTypes.xpoDownThenOver: "downThenOver"
+  of readerTypes.xpoOverThenDown: "overThenDown"
+
+proc setPrintOptions*(writer: XlStreamingWriter,
+                      value: readerTypes.XlPrintOptions) =
+  ## Write `<printOptions>` with the printable flags and centering.
+  ##
+  ## Attributes matching the ECMA-376 defaults are omitted. This element is
+  ## emitted after `sheetData`, so it may be supplied before or after rows.
+  if writer.closed:
+    failWrite("writer is closed")
+  var fragment = "<printOptions"
+  addBoolAttr(fragment, "headings", value.headings, false)
+  addBoolAttr(fragment, "gridLines", value.gridLines, false)
+  addBoolAttr(fragment, "gridLinesSet", value.gridLinesSet, true)
+  addBoolAttr(fragment, "horizontalCentered", value.horizontalCentered, false)
+  addBoolAttr(fragment, "verticalCentered", value.verticalCentered, false)
+  fragment.add("/>")
+  writer.writeSheetElement(sekPrintOptions, fragment)
+
+proc setPageMargins*(writer: XlStreamingWriter,
+                     value: readerTypes.XlPageMargins) =
+  ## Write `<pageMargins>` in inches. All six values must be non-negative.
+  if writer.closed:
+    failWrite("writer is closed")
+  let margins = [value.left, value.right, value.top, value.bottom,
+                 value.header, value.footer]
+  for margin in margins:
+    if margin < 0:
+      failWrite("page margins must be non-negative: " & $margin)
+  var fragment = newStringOfCap(160)
+  fragment.add("<pageMargins")
+  let names = ["left", "right", "top", "bottom", "header", "footer"]
+  for i, margin in margins:
+    fragment.add(' ')
+    fragment.add(names[i])
+    fragment.add("=\"")
+    appendNumber(fragment, margin)
+    fragment.add('"')
+  fragment.add("/>")
+  writer.writeSheetElement(sekPageMargins, fragment)
+
+proc setPageSetup*(writer: XlStreamingWriter,
+                   value: readerTypes.XlPageSetup) =
+  ## Write `<pageSetup>` settings.
+  ##
+  ## Negative integers and unspecified orientation or page order are omitted.
+  ## `cellComments` and `errors` are written as escaped strings so non-standard
+  ## values from existing files survive a typed round trip. A `relationshipId`
+  ## is emitted as a scoped `r:id` with its namespace declaration.
+  if writer.closed:
+    failWrite("writer is closed")
+  var fragment = newStringOfCap(320)
+  fragment.add("<pageSetup")
+  addIntAttr(fragment, "paperSize", value.paperSize)
+  addIntAttr(fragment, "scale", value.scale)
+  addIntAttr(fragment, "fitToWidth", value.fitToWidth)
+  addIntAttr(fragment, "fitToHeight", value.fitToHeight)
+  addIntAttr(fragment, "firstPageNumber", value.firstPageNumber)
+  addBoolAttr(fragment, "useFirstPageNumber", value.useFirstPageNumber, false)
+  addIntAttr(fragment, "horizontalDpi", value.horizontalDpi)
+  addIntAttr(fragment, "verticalDpi", value.verticalDpi)
+  addIntAttr(fragment, "copies", value.copies)
+  let orientation = orientationXml(value.orientation)
+  if orientation.len > 0:
+    fragment.add(" orientation=\"")
+    fragment.add(orientation)
+    fragment.add('"')
+  let pageOrder = pageOrderXml(value.pageOrder)
+  if pageOrder.len > 0:
+    fragment.add(" pageOrder=\"")
+    fragment.add(pageOrder)
+    fragment.add('"')
+  addBoolAttr(fragment, "blackAndWhite", value.blackAndWhite, false)
+  addBoolAttr(fragment, "draft", value.draft, false)
+  if value.cellComments.len > 0:
+    fragment.add(" cellComments=\"")
+    addEscapedAttr(fragment, value.cellComments)
+    fragment.add('"')
+  if value.errors.len > 0:
+    fragment.add(" errors=\"")
+    addEscapedAttr(fragment, value.errors)
+    fragment.add('"')
+  if value.relationshipId.len > 0:
+    fragment.add(" xmlns:r=\"")
+    fragment.add(DocumentRelationships)
+    fragment.add("\" r:id=\"")
+    addEscapedAttr(fragment, value.relationshipId)
+    fragment.add('"')
+  fragment.add("/>")
+  writer.writeSheetElement(sekPageSetup, fragment)
+
+proc setHeaderFooter*(writer: XlStreamingWriter,
+                      value: readerTypes.XlHeaderFooter) =
+  ## Write `<headerFooter>` with decoded header and footer formatting codes.
+  ##
+  ## The text is escaped once, so a string such as `&C&"Arial"&12Page &P` is
+  ## stored as `&amp;C&amp;&quot;Arial&quot;&amp;12Page &amp;P`. Empty strings
+  ## are skipped; attributes matching the ECMA-376 defaults are omitted.
+  if writer.closed:
+    failWrite("writer is closed")
+  var fragment = newStringOfCap(128 +
+    value.oddHeader.len + value.oddFooter.len + value.evenHeader.len +
+    value.evenFooter.len + value.firstHeader.len + value.firstFooter.len)
+  fragment.add("<headerFooter")
+  addBoolAttr(fragment, "differentFirst", value.differentFirst, false)
+  addBoolAttr(fragment, "differentOddEven", value.differentOddEven, false)
+  addBoolAttr(fragment, "alignWithMargins", value.alignWithMargins, true)
+  addBoolAttr(fragment, "scaleWithDoc", value.scaleWithDoc, true)
+  fragment.add('>')
+  let sections = [
+    ("oddHeader", value.oddHeader), ("oddFooter", value.oddFooter),
+    ("evenHeader", value.evenHeader), ("evenFooter", value.evenFooter),
+    ("firstHeader", value.firstHeader), ("firstFooter", value.firstFooter)]
+  for item in sections:
+    let name = item[0]
+    let text = item[1]
+    if text.len == 0:
+      continue
+    fragment.add('<')
+    fragment.add(name)
+    fragment.add('>')
+    addEscapedText(fragment, text)
+    fragment.add("</")
+    fragment.add(name)
+    fragment.add('>')
+  fragment.add("</headerFooter>")
+  writer.writeSheetElement(sekHeaderFooter, fragment)
+
 proc filterOperatorXml(value: readerTypes.XlFilterOperator): string =
   case value
   of readerTypes.xfoEqual: "equal"

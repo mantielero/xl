@@ -13,8 +13,8 @@
 ## memory, decoded lazily from indexed spans, or indexed from a memory-mapped
 ## temporary file with `XlReaderOptions`. Worksheets also expose workbook and
 ## worksheet metadata (visibility, dimension, merges, hidden rows and columns,
-## outlines, sheet views, panes, autoFilters and defined names), collected in
-## bounded passes without building a worksheet DOM.
+## outlines, sheet views, panes, autoFilters, page settings and defined names),
+## collected in bounded passes without building a worksheet DOM.
 
 import std/[math, memfiles, options, os, strutils, tables, tempfiles, times]
 import ../opc
@@ -117,6 +117,72 @@ type
       ## Maximum row outline level, or -1 when unspecified.
     outlineLevelCol*: int = -1
       ## Maximum column outline level, or -1 when unspecified.
+
+  XlPrintOptions* = object
+    ## Typed `<printOptions>` settings.
+    headings*: bool = false
+    gridLines*: bool = false
+    gridLinesSet*: bool = true
+    horizontalCentered*: bool = false
+    verticalCentered*: bool = false
+
+  XlPageMargins* = object
+    ## Typed `<pageMargins>` settings in inches; -1 means unspecified.
+    left*: float = -1
+    right*: float = -1
+    top*: float = -1
+    bottom*: float = -1
+    header*: float = -1
+    footer*: float = -1
+
+  XlOrientation* = enum
+    ## Page orientation. `xoUnspecified` means the attribute was absent.
+    xoUnspecified
+    xoDefault
+    xoPortrait
+    xoLandscape
+
+  XlPageOrder* = enum
+    ## Order in which pages are numbered. `xpoUnspecified` means the
+    ## attribute was absent.
+    xpoUnspecified
+    xpoDownThenOver
+    xpoOverThenDown
+
+  XlPageSetup* = object
+    ## Typed `<pageSetup>` settings; negative integers mean unspecified.
+    paperSize*: int = -1
+    scale*: int = -1
+    fitToWidth*: int = -1
+    fitToHeight*: int = -1
+    firstPageNumber*: int = -1
+    horizontalDpi*: int = -1
+    verticalDpi*: int = -1
+    copies*: int = -1
+    orientation*: XlOrientation = xoUnspecified
+    pageOrder*: XlPageOrder = xpoUnspecified
+    blackAndWhite*: bool = false
+    draft*: bool = false
+    useFirstPageNumber*: bool = false
+    cellComments*: string
+      ## Raw `cellComments` value, or empty when the attribute was absent.
+    errors*: string
+      ## Raw `errors` value, or empty when the attribute was absent.
+    relationshipId*: string
+      ## Opaque `r:id` pointing at printer settings, when present.
+
+  XlHeaderFooter* = object
+    ## Typed `<headerFooter>` settings and decoded header/footer codes.
+    differentFirst*: bool = false
+    differentOddEven*: bool = false
+    alignWithMargins*: bool = true
+    scaleWithDoc*: bool = true
+    oddHeader*: string
+    oddFooter*: string
+    evenHeader*: string
+    evenFooter*: string
+    firstHeader*: string
+    firstFooter*: string
 
   XlPaneState* = enum
     ## Value of the `<pane state>` attribute.
@@ -321,6 +387,14 @@ type
       ## Worksheet views from `<sheetViews>`.
     autoFilter*: Option[XlAutoFilter]
       ## Worksheet autoFilter, when `<autoFilter>` declares a range.
+    printOptions*: Option[XlPrintOptions]
+      ## Worksheet print options, when `<printOptions>` is present.
+    pageMargins*: Option[XlPageMargins]
+      ## Page margins in inches, when `<pageMargins>` is present.
+    pageSetup*: Option[XlPageSetup]
+      ## Page setup settings, when `<pageSetup>` is present.
+    headerFooter*: Option[XlHeaderFooter]
+      ## Header and footer codes, when `<headerFooter>` is present.
     reader: XlReader
 
   SharedStringSpan = tuple[start, length: int, hasRuns: bool]
@@ -591,6 +665,60 @@ proc parseSheetFormatPr(token: XlXmlToken, part: string): XlSheetFormatPr =
       failStream("invalid default row height in " & part & ": " & height)
   result.outlineLevelRow = token.attrInt("outlineLevelRow", -1)
   result.outlineLevelCol = token.attrInt("outlineLevelCol", -1)
+
+proc parseOrientation(value, part: string): XlOrientation =
+  case value.toLowerAscii
+  of "": xoUnspecified
+  of "default": xoDefault
+  of "portrait": xoPortrait
+  of "landscape": xoLandscape
+  else: failStream("invalid page orientation in " & part & ": " & value)
+
+proc parsePageOrder(value, part: string): XlPageOrder =
+  case value.toLowerAscii
+  of "": xpoUnspecified
+  of "downthenover": xpoDownThenOver
+  of "overthendown": xpoOverThenDown
+  else: failStream("invalid page order in " & part & ": " & value)
+
+proc parsePrintOptions(token: XlXmlToken): XlPrintOptions =
+  result.headings = token.attrBool("headings", false)
+  result.gridLines = token.attrBool("gridLines", false)
+  result.gridLinesSet = token.attrBool("gridLinesSet", true)
+  result.horizontalCentered = token.attrBool("horizontalCentered", false)
+  result.verticalCentered = token.attrBool("verticalCentered", false)
+
+proc parsePageMargins(token: XlXmlToken): XlPageMargins =
+  result.left = token.attrFloat("left", -1)
+  result.right = token.attrFloat("right", -1)
+  result.top = token.attrFloat("top", -1)
+  result.bottom = token.attrFloat("bottom", -1)
+  result.header = token.attrFloat("header", -1)
+  result.footer = token.attrFloat("footer", -1)
+
+proc parsePageSetup(token: XlXmlToken, part: string): XlPageSetup =
+  result.paperSize = token.attrInt("paperSize", -1)
+  result.scale = token.attrInt("scale", -1)
+  result.fitToWidth = token.attrInt("fitToWidth", -1)
+  result.fitToHeight = token.attrInt("fitToHeight", -1)
+  result.firstPageNumber = token.attrInt("firstPageNumber", -1)
+  result.horizontalDpi = token.attrInt("horizontalDpi", -1)
+  result.verticalDpi = token.attrInt("verticalDpi", -1)
+  result.copies = token.attrInt("copies", -1)
+  result.orientation = parseOrientation(token.attrString("orientation"), part)
+  result.pageOrder = parsePageOrder(token.attrString("pageOrder"), part)
+  result.blackAndWhite = token.attrBool("blackAndWhite", false)
+  result.draft = token.attrBool("draft", false)
+  result.useFirstPageNumber = token.attrBool("useFirstPageNumber", false)
+  result.cellComments = token.attrString("cellComments")
+  result.errors = token.attrString("errors")
+  result.relationshipId = token.attrString("id")
+
+proc parseHeaderFooter(token: XlXmlToken): XlHeaderFooter =
+  result.differentFirst = token.attrBool("differentFirst", false)
+  result.differentOddEven = token.attrBool("differentOddEven", false)
+  result.alignWithMargins = token.attrBool("alignWithMargins", true)
+  result.scaleWithDoc = token.attrBool("scaleWithDoc", true)
 
 proc parseFilterOperator(value, part: string): XlFilterOperator =
   case value.toLowerAscii
@@ -1238,9 +1366,9 @@ proc sharedStringRiches*(reader: XlReader, index: int): XlRiches =
 
 proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
   ## Read `<dimension>`, `<sheetPr>`, `<sheetFormatPr>`, `<cols>`,
-  ## `<sheetViews>`, `<autoFilter>` and `<mergeCells>` in one bounded pass.
-  ## The `sheetData` elements are ignored here, so memory use does not depend
-  ## on the number of cells.
+  ## `<sheetViews>`, `<autoFilter>`, `<mergeCells>` and page settings in one
+  ## bounded pass. The `sheetData` elements are ignored here, so memory use
+  ## does not depend on the number of cells.
   var
     stream = reader.pkg.openPartStream(sheet.part)
     tokenizer = newXmlTokenizer()
@@ -1257,6 +1385,9 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
     inCustomFilters = false
     filter: XlAutoFilter
     filterColumnIndex = -1
+    inHeaderFooter = false
+    headerFooter: XlHeaderFooter
+    headerField = ""
     running = true
 
   while running:
@@ -1367,6 +1498,28 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
           if reference.len == 0:
             failStream("mergeCell without a ref in " & sheet.part)
           sheet.mergedCells.add parseCellRange(reference)
+        elif token.localIs("printOptions"):
+          sheet.printOptions = some(parsePrintOptions(token))
+        elif token.localIs("pageMargins"):
+          sheet.pageMargins = some(parsePageMargins(token))
+        elif token.localIs("pageSetup"):
+          sheet.pageSetup = some(parsePageSetup(token, sheet.part))
+        elif token.localIs("headerFooter"):
+          inHeaderFooter = true
+          headerFooter = parseHeaderFooter(token)
+          headerField = ""
+        elif inHeaderFooter and token.localIs("oddHeader"):
+          headerField = "oddHeader"
+        elif inHeaderFooter and token.localIs("oddFooter"):
+          headerField = "oddFooter"
+        elif inHeaderFooter and token.localIs("evenHeader"):
+          headerField = "evenHeader"
+        elif inHeaderFooter and token.localIs("evenFooter"):
+          headerField = "evenFooter"
+        elif inHeaderFooter and token.localIs("firstHeader"):
+          headerField = "firstHeader"
+        elif inHeaderFooter and token.localIs("firstFooter"):
+          headerField = "firstFooter"
       of xtEnd:
         if token.localIs("sheetPr"):
           inSheetPr = false
@@ -1391,6 +1544,24 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
           if inAutoFilter:
             sheet.autoFilter = some(filter)
           inAutoFilter = false
+        elif inHeaderFooter:
+          if token.localIs("headerFooter"):
+            sheet.headerFooter = some(headerFooter)
+            inHeaderFooter = false
+            headerField = ""
+          elif headerField.len > 0 and token.localIs(headerField):
+            headerField = ""
+      of xtText, xtCData:
+        if headerField.len > 0 and token.text.len > 0:
+          let text = token.text.sliceString
+          case headerField
+          of "oddHeader": headerFooter.oddHeader.add text
+          of "oddFooter": headerFooter.oddFooter.add text
+          of "evenHeader": headerFooter.evenHeader.add text
+          of "evenFooter": headerFooter.evenFooter.add text
+          of "firstHeader": headerFooter.firstHeader.add text
+          of "firstFooter": headerFooter.firstFooter.add text
+          else: discard
       else:
         discard
 
