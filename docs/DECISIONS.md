@@ -4,6 +4,32 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.2d page setup, margins and headers/footers
+
+- **Decision:** add `XlPrintOptions`, `XlPageMargins`, `XlPageSetup` and
+  `XlHeaderFooter` to the streaming reader, plus `setPrintOptions`,
+  `setPageMargins`, `setPageSetup` and `setHeaderFooter` to the writer. The
+  reader decodes `oddHeader`/`oddFooter`/`even*`/`first*` text with the XML
+  tokenizer; the writer stores the decoded text and calls `addEscapedText`
+  once. `XlOrientation` and `XlPageOrder` include an unspecified value so an
+  absent attribute is not turned into an emitted schema default. A printer
+  settings `r:id` is written with a namespace declaration scoped to
+  `<pageSetup>` instead of changing every generated worksheet root.
+- **Discarded alternative:** keep the four elements as raw XML slots only.
+  That would not deliver typed read/write functionality and would force callers
+  to escape header/footer codes themselves, risking double escaping. A second
+  alternative was adding `xmlns:r` to every worksheet root; that would change
+  the output of all existing writer tests for an attribute used only by
+  printer settings.
+- **Reason:** the licensed corpus already covers prefixed tags, `0/1` booleans,
+  escaped Cyrillic header codes, `r:id`, Strict-style `paperSize="0"` and
+  absent optional attributes, so no new fixture or dependency is needed.
+  Writer checks omit schema defaults, matching the earlier 5.2a–5.2c policy;
+  XML parity is asserted where a reference fragment uses the same attributes
+  (Strict `pageMargins`/`pageSetup` and calamine header/footer text). Legacy
+  re-serialises attribute order, so preservation is checked semantically with
+  the XML harness rather than by byte equality of the fragment.
+
 ## 2026-11-29 — Phase 5.2c hidden rows/columns and outline
 
 - **Decision:** add `collapsed` to `XlStreamRow` and `XlColumnRange`, plus

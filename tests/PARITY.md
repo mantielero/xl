@@ -11,13 +11,15 @@ licensed in `fixtures/LICENSES.md`; no new binary is added by this task.
 ## Projection rules
 
 Excel writes optional parts that the writer does not create yet (themes, calc
-chains, custom sheet views, page margins, revision metadata). Comparing whole
-documents would therefore fail for reasons unrelated to the writer. Each test
-projects both documents onto the elements and attributes the writer owns:
+chains, custom sheet views, revision metadata). Comparing whole documents would
+therefore fail for reasons unrelated to the writer. Each test projects both
+documents onto the elements and attributes the writer owns:
 
 - **Worksheet**: only the selected root children (`dimension`, `sheetData` and,
   where relevant, `tableParts`, `mergeCells`, `dataValidations` or
-  `conditionalFormatting`) are kept.
+  `conditionalFormatting`) are kept. Page elements are compared separately in
+  `tests/unit/tpagesetup.nim`: Strict `pageMargins`/`pageSetup` fragments are
+  compared directly, and calamine header/footer text is compared after decoding.
 - **Rows**: only `r` is kept. Excel's `spans` and revision attributes are
   outside the writer surface. `hidden`, heights, outline levels and `collapsed`
   are covered by the typed `XlWriteRowOptions` path in

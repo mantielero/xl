@@ -55,10 +55,15 @@ sub-tasks are merged.
   `tests/unit/thiddenoutline.nim` cover three licensed fixtures, writer
   round-trip, backwards-compatible width/height calls, validation and a legacy
   edit/save/reload cycle.
-- [ ] **5.2d Page setup, margins, headers and footers** — typed wrappers over
-  `sekPrintOptions`, `sekPageMargins`, `sekPageSetup` and `sekHeaderFooter`,
-  including escaped `oddHeader`/`oddFooter` content; XML parity against
-  Excel/ClosedXML fixtures.
+- [x] **5.2d Page setup, margins, headers and footers** — typed `XlPrintOptions`,
+  `XlPageMargins`, `XlPageSetup` and `XlHeaderFooter` in the streaming reader;
+  `setPrintOptions`, `setPageMargins`, `setPageSetup` and `setHeaderFooter` in
+  the writer, emitting their schema slots and escaping decoded header/footer
+  codes once. `XlPageSetup` keeps a scoped `r:id` namespace when printer
+  settings are referenced. Tests in `tests/unit/tpagesetup.nim` cover four
+  licensed fixtures, typed round-trip, XML parity of margins/page setup and of
+  header/footer text, validation of negative margins and control characters,
+  and semantic preservation after a legacy cell edit.
 - [ ] **5.2e Print areas and titles** — workbook-level defined-name writing in
   the streaming writer and typed `printArea`/`printTitles` readers, while
   preserving unrelated names.

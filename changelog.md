@@ -1,5 +1,10 @@
 Unreleased
 ----------
+* Add Phase 5.2d page setup, margins, headers and footers. The streaming reader
+  exposes `XlPrintOptions`, `XlPageMargins`, `XlPageSetup` and `XlHeaderFooter`;
+  the writer adds `setPrintOptions`, `setPageMargins`, `setPageSetup` and
+  `setHeaderFooter` with once-only escaping of header/footer codes. Tests are
+  in `tests/unit/tpagesetup.nim`.
 * Add Phase 5.2c hidden rows/columns and outline. The streaming reader exposes
   `collapsed`, `XlOutlinePr` and `XlSheetFormatPr`; the writer adds
   `setColumns`, `setOutlinePr`, `setSheetFormatPr` and `XlWriteRowOptions`
