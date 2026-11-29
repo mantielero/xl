@@ -4,6 +4,30 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.8b macro-enabled MIME type
+
+- **Decision:** legacy `save` maps `.xlsm` paths to
+  `application/vnd.ms-excel.sheet.macroEnabled.main+xml`; `.xlsx` and `.xltx`
+  keep their previous MIME types. The VBA project remains opaque: its bytes,
+  relationship and content type are copied unchanged.
+- **Discarded alternative:** change the workbook MIME whenever a
+  `vbaProject.bin` part is present, regardless of the output extension.
+- **Reason:** the macro MIME describes the output package. Saving a
+  macro-enabled workbook to `.xlsx` is a valid conversion that must not claim to
+  be macro-enabled, and keying on the extension matches Excel's behaviour while
+  preserving the existing `.xlsx`/`.xltx` contract.
+
+## 2026-11-29 — Phase 5.8a external links baseline
+
+- **Decision:** pin the licensed `calamine/errors.xlsx` external-link part, its
+  external relationship and its content type in `tests/unit/tpreserve.nim`.
+  No library change was needed because opaque parts and relationships already
+  survive a legacy edit byte for byte.
+- **Discarded alternative:** add a typed external-link API in Phase 5.8.
+- **Reason:** the phase is explicitly preserve-only. Typed access belongs with
+  the formula and link work in Phase 7, and adding it here would risk changing
+  parts that must remain byte-identical.
+
 ## 2026-11-29 — Phase 5.7 closeout
 
 - **Decision:** close Phase 5.7 with preservation, typed reading and writing of

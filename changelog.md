@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Preserve macro-enabled workbooks on edit: `vbaProject.bin` bytes,
+  relationships and content types are kept, and legacy `save` now selects the
+  macro-enabled workbook MIME for `.xlsm` paths.
 * Pin Phase 5.8a external-link preservation: the licensed `calamine/errors.xlsx`
   parts, relationships and content types survive a legacy cell edit byte for
   byte.

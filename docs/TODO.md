@@ -232,10 +232,11 @@ sub-tasks are merged.
   licensed `calamine/errors.xlsx` external-link part, its external
   relationship and content type across a legacy cell edit. The parts already
   survive byte for byte; no library change was needed.
-- [ ] **5.8b Macro-enabled workbooks** — synthesize `vbaProject.bin` with its
-  relationships and content types from a licensed fixture, verify byte-for-byte
-  preservation and make legacy `save` select the macro-enabled workbook MIME
-  type for `.xlsm` paths.
+- [x] **5.8b Macro-enabled workbooks** — `tests/unit/tpreserve.nim` synthesizes
+  a binary `vbaProject.bin` with its relationship and content types from a
+  licensed fixture. The bytes survive a legacy edit; `save` now selects
+  `macroEnabled.main+xml` for `.xlsm` paths while `.xlsx` and `.xltx` keep their
+  existing MIME types.
 - [ ] **5.8c Pivot tables and caches** — synthesize pivot table/cache parts and
   relationships from a licensed fixture, and pin preservation across a legacy
   edit.
