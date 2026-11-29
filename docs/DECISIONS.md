@@ -4,6 +4,23 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.5b typed legacy note reader
+
+- **Decision:** resolve `.../comments` worksheet relationships beside tables and
+  parse each small `commentsN.xml` with the span-based DOM into `XlComment`
+  records. The reader concatenates decoded text from `<text>` descendants,
+  resolves `authorId` through `<authors>`, validates A1 references and records
+  the source part. `readSheetMetadata: false` skips this pass.
+- **Discarded alternative:** reuse the streaming tokenizer over `commentsN.xml`.
+  These parts are small, need nested run text and author lookup, and are already
+  handled by the span-based DOM used for workbook metadata; a second parser
+  would duplicate code. Rich formatting is intentionally not exposed yet: the
+  text is decoded once and `XlRiches` is reserved for cells.
+- **Reason:** `openpyxl/comments.xlsx` supplies two comment parts with two
+  authors and both single-run and multi-run notes under the documented MIT
+  licence, so typed reading and malformed-input tests need no new fixture or
+  dependency.
+
 ## 2026-11-29 — Phase 5.5a legacy note preservation baseline
 
 - **Decision:** pin preservation with tests only before adding a typed comment

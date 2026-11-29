@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Add Phase 5.5b typed legacy note reading. `sheet.comments` exposes authors,
+  references, author ids, shape ids, part names and decoded run text from
+  related comment parts. Tests are in `tests/unit/tcomments.nim`.
 * Verify Phase 5.5a legacy note preservation. Comment and VML parts,
   `<legacyDrawing>` fragments, relationships and content types survive a cell
   edit in the licensed openpyxl fixture. Tests are in

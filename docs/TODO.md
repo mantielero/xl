@@ -136,9 +136,11 @@ sub-tasks are merged.
   byte-identical and keeps both `<legacyDrawing>` fragments, relationships and
   content types semantically. `XlSheet.copy` still drops drawing links and is
   tracked separately.
-- [ ] **5.5b Typed legacy note reader** — expose authors, cell references and
-  decoded note text from `.../comments` relationships through the streaming
-  reader, honour `readSheetMetadata` and reject malformed parts.
+- [x] **5.5b Typed legacy note reader** — `XlComment` and `sheet.comments`
+  expose authors, cell references, author ids, shape ids, part names and decoded
+  run text from `.../comments` relationships. `tests/unit/tcomments.nim` checks
+  both licensed comment parts, the `readSheetMetadata` option and malformed
+  parts.
 - [ ] **5.5c Legacy note writer** — add a setter that emits `commentsN.xml`,
   VML shapes, `legacyDrawing`, relationships and content types with XML parity
   against the licensed fixture and coexistence with the other sheet rules.
