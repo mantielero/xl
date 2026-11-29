@@ -18,8 +18,11 @@ projects both documents onto the elements and attributes the writer owns:
 - **Worksheet**: only the selected root children (`dimension`, `sheetData` and,
   where relevant, `tableParts`, `mergeCells`, `dataValidations` or
   `conditionalFormatting`) are kept.
-- **Rows**: only `r` is kept. Excel's `spans`, `hidden`, heights, outline levels
-  and revision attributes are outside the current writer surface.
+- **Rows**: only `r` is kept. Excel's `spans` and revision attributes are
+  outside the writer surface. `hidden`, heights, outline levels and `collapsed`
+  are covered by the typed `XlWriteRowOptions` path in
+  `tests/unit/thiddenoutline.nim`, but `tparity.nim` projects them out because
+  it compares the original raw-fragment path.
 - **Cells**: `r`, `t` and, in the style test, `s` are kept. A `t="s"` cell is
   resolved through the corresponding `sharedStrings.xml`, so different string
   insertion orders do not matter. Empty cells that the reader skips are dropped

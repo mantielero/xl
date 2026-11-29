@@ -1,5 +1,10 @@
 Unreleased
 ----------
+* Add Phase 5.2c hidden rows/columns and outline. The streaming reader exposes
+  `collapsed`, `XlOutlinePr` and `XlSheetFormatPr`; the writer adds
+  `setColumns`, `setOutlinePr`, `setSheetFormatPr` and `XlWriteRowOptions`
+  overloads that keep the existing height API. Legacy gains typed row/column
+  outline accessors. Tests are in `tests/unit/thiddenoutline.nim`.
 * Add Phase 5.2b AutoFilter. The streaming reader exposes `XlAutoFilter` and
   typed filter columns; the writer adds `setAutoFilter` with value/custom
   filters, verbatim x14 extensions and the hidden `_xlnm._FilterDatabase` name.

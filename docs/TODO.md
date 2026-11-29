@@ -47,9 +47,14 @@ sub-tasks are merged.
   use a generated reference fragment because the corpus has no sheet-level
   autoFilter; plain-value and table-level filters are checked as negative
   guards.
-- [ ] **5.2c Hidden rows/columns and outline** — writer options for hidden and
-  grouped rows/columns, typed legacy setters and `sheetPr/outlinePr` handling.
-  Extend `tstream`, `tautofit` and `troundtrip`.
+- [x] **5.2c Hidden rows/columns and outline** — typed `collapsed`,
+  `XlOutlinePr` and `XlSheetFormatPr` in the streaming reader; `setColumns`,
+  `setOutlinePr`, `setSheetFormatPr` and `XlWriteRowOptions` in the writer;
+  legacy `outlineLevel`/`collapsed` accessors that parse and write column
+  attributes while preserving `<outlinePr>` in the DOM. Tests in
+  `tests/unit/thiddenoutline.nim` cover three licensed fixtures, writer
+  round-trip, backwards-compatible width/height calls, validation and a legacy
+  edit/save/reload cycle.
 - [ ] **5.2d Page setup, margins, headers and footers** — typed wrappers over
   `sekPrintOptions`, `sekPageMargins`, `sekPageSetup` and `sekHeaderFooter`,
   including escaped `oddHeader`/`oddFooter` content; XML parity against

@@ -4,6 +4,28 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.2c hidden rows/columns and outline
+
+- **Decision:** add `collapsed` to `XlStreamRow` and `XlColumnRange`, plus
+  typed `XlOutlinePr` and `XlSheetFormatPr` read from `<sheetPr>` and
+  `<sheetFormatPr>`. The writer gains `setColumns`, `setOutlinePr`,
+  `setSheetFormatPr` and an `XlWriteRowOptions` overload of `beginRow`/`writeRow`.
+  Legacy gains `outlineLevel`/`collapsed` accessors for rows and columns and
+  writes those attributes without merging columns that differ in outline state.
+  `<outlinePr>` itself is left as a preserved DOM subtree on the legacy path.
+- **Discarded alternative:** replace the existing `height` parameters with a
+  required options object. That would break callers, so the old signatures are
+  kept as delegating overloads. A second alternative was a typed legacy
+  `outlinePr` accessor reusing the reader type; it would introduce a duplicate
+  public name through `xl.nim` or a dependency from legacy to the reader, so
+  the existing raw-subtree preservation is kept instead.
+- **Reason:** the corpus already contains licensed fixtures with prefixed
+  `<x:outlinePr>`, hidden rows/columns, explicit `outlineLevel="0"` and
+  `collapsed="false"`, so the reader defaults can be pinned without new
+  binaries. Writer XML is checked with direct assertions, and a legacy
+  edit/save/reload test verifies that the outline subtree survives together
+  with the new column attributes.
+
 ## 2026-11-29 — Phase 5.2b AutoFilter
 
 - **Decision:** add `XlAutoFilter`, `XlFilterColumn`, `XlFilterValues`,
