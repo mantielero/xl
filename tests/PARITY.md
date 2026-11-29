@@ -44,7 +44,9 @@ documents onto the elements and attributes the writer owns:
   `workbook.xml`; core properties are compared structurally because the author
   string is intentionally `xl` in generated files. Defined names are compared
   separately in `tests/unit/tprintareas.nim`, where generated print names,
-  AutoFilter names and custom names share one `<definedNames>` block. Data
+  AutoFilter names and custom names share one `<definedNames>` block;
+  `tests/unit/tdefinednames.nim` adds validation and conditional formatting to
+  that mix and checks the block after a legacy edit. Data
   validation parity uses `libxlsxwriter/data_validation01.xlsx` in
   `tests/unit/tdataValidations.nim`; generated validation types that the corpus
   does not cover are checked there as round-trips. Conditional formatting

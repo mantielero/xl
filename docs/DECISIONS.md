@@ -4,6 +4,24 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.3d defined names and rules coexistence
+
+- **Decision:** close Phase 5.3 with a verification-only task. The existing
+  `addDefinedName` helper already deduplicates by `(name, sheetIndex)` and all
+  setters share that list, so `setDefinedNames`, `setAutoFilter`, `setPrintArea`
+  and `setPrintTitles` naturally emit one `<definedNames>` block.
+  `tests/unit/tdefinednames.nim` pins that behaviour with a workbook containing
+  custom workbook- and sheet-scoped names, all three built-in names, a data
+  validation and a conditional formatting rule, then checks the generated XML,
+  the streaming reader and a legacy edit/save.
+- **Discarded alternative:** add a second writer API that serialises rule
+  ranges into separate `<definedNames>` blocks. Excel accepts a single block
+  and the current deduplication already prevents duplicates; separate blocks
+  would add API surface without fixing a defect.
+- **Reason:** no code change was needed to make the features coexist, so a new
+  abstraction would be speculative. Reference rewriting after insert/delete
+  remains explicitly out of scope until Phase 7.
+
 ## 2026-11-29 — Phase 5.3c conditional formatting compatibility
 
 - **Decision:** extend `XlCfRule` with `bottom`, `aboveAverage`, `equalAverage`

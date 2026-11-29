@@ -98,6 +98,9 @@ sub-tasks are merged.
   keeps `percent`, `bottom` and `rank`; `aboveAverage` keeps `aboveAverage`,
   `equalAverage` and `stdDev`. The XML parity test now round-trips all 30
   blocks from the licensed openpyxl fixture, including x14 extensions.
-- [ ] **5.3d Defined names and rules coexistence** — verify that custom and
-  built-in names share one `<definedNames>` block with rule features; reference
-  rewriting stays in Phase 7.
+- [x] **5.3d Defined names and rules coexistence** — verified with
+  `tests/unit/tdefinednames.nim`: custom, sheet-scoped `_xlnm._FilterDatabase`,
+  `_xlnm.Print_Area` and `_xlnm.Print_Titles` names share one `<definedNames>`
+  block, duplicate names are replaced in place, and validation and conditional
+  formatting fragments remain intact on a legacy edit. Reference rewriting
+  stays in Phase 7.

@@ -1,5 +1,9 @@
 Unreleased
 ----------
+* Add Phase 5.3d defined names and rule coexistence tests. Custom and built-in
+  names share one deduplicated block with data validation and conditional
+  formatting, preserved across a legacy edit. Tests are in
+  `tests/unit/tdefinednames.nim`.
 * Add Phase 5.3c conditional formatting compatibility. `setConditionalFormatting`
   now writes `containsText`, `top10`, `aboveAverage`, `duplicateValues` and
   `uniqueValues` rules, preserving their comparison and average attributes.
