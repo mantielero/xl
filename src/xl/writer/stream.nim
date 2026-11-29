@@ -16,7 +16,9 @@
 ## order: elements before `sheetData` must be supplied before the first row,
 ## and elements after it are buffered and flushed on close. Numeric cells use
 ## shortest round-trip float formatting and an exact integer path; integers
-## above 2^53 can be stored as strings when the option is enabled. Streamed
+## above 2^53 can be stored as strings when the option is enabled. An optional
+## `XlWriteOptions.stylesDocument` lets a new package reuse an existing
+## workbook's styles, named styles, differential formats and theme. Streamed
 ## parts are deflated in independent blocks compressed by a worker pool, which
 ## keeps output small without buffering a whole worksheet; stored output is
 ## available by setting `compression` to false.
@@ -26,6 +28,7 @@
 
 import std/[os, strutils, syncio, times]
 import ../richtext
+import ../styles as styleDocument
 import ../zipwriter
 import ./styles
 import ./limits
@@ -67,6 +70,8 @@ const
     "application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"
   MimeSharedStrings =
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"
+  MimeTheme =
+    "application/vnd.openxmlformats-officedocument.theme+xml"
   MimeCoreProperties =
     "application/vnd.openxmlformats-package.core-properties+xml"
   MimeExtendedProperties =
@@ -148,6 +153,10 @@ type
       ## Size of each independently compressed block.
     compressionThreads*: int = 0
       ## Worker count; non-positive values select up to eight processors.
+    stylesDocument*: styleDocument.XlStylesDocument = nil
+      ## Optional open style document to reuse. When set, `registerStyle`
+      ## appends formats to this document and `close` writes its styles and
+      ## theme parts; the caller must keep the document open until then.
 
   XlWriteCellKind* = enum
     ## Value type of a cell passed to the streaming writer.
@@ -464,6 +473,16 @@ proc openStreamingWriter*(path: string, sheetName = "Sheet1",
     except IOError as ex:
       failWrite("cannot create shared strings file: " & ex.msg)
 
+proc registerStyle*(writer: XlStreamingWriter, style: XlStyle): int =
+  ## Register `style` and return the `cellXfs` id to put in `XlWriteCell.style`.
+  ##
+  ## With `XlWriteOptions.stylesDocument` this reuses an equal existing record
+  ## and appends to that document; otherwise it uses the local format registry.
+  if writer.options.stylesDocument != nil:
+    writer.options.stylesDocument.registerStyle(style)
+  else:
+    writer.registry.registerFormat(style)
+
 proc beginRow*(writer: XlStreamingWriter, row: int, height = 0.0) =
   ## Start row `row`, which must be greater than every previous row.
   ##
@@ -723,7 +742,7 @@ proc writeSharedStringsPart(writer: XlStreamingWriter) =
   removeFile(writer.stringPath)
   writer.stringPath = ""
 
-proc contentTypesXml(sharedStrings: bool): string =
+proc contentTypesXml(sharedStrings, theme: bool): string =
   result = newStringOfCap(1024)
   result.add(XmlHeader)
   result.add("<Types xmlns=\"")
@@ -747,6 +766,10 @@ proc contentTypesXml(sharedStrings: bool): string =
   if sharedStrings:
     result.add("<Override PartName=\"/xl/sharedStrings.xml\" ContentType=\"")
     result.add(MimeSharedStrings)
+    result.add("\"/>")
+  if theme:
+    result.add("<Override PartName=\"/xl/theme/theme1.xml\" ContentType=\"")
+    result.add(MimeTheme)
     result.add("\"/>")
   result.add("<Override PartName=\"/docProps/core.xml\" ContentType=\"")
   result.add(MimeCoreProperties)
@@ -775,7 +798,7 @@ proc workbookXml(sheetName: string): string =
   addEscapedAttr(result, sheetName)
   result.add("\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>")
 
-proc workbookRelsXml(sharedStrings: bool): string =
+proc workbookRelsXml(sharedStrings, theme: bool): string =
   result = newStringOfCap(768)
   result.add(XmlHeader)
   result.add("<Relationships xmlns=\"")
@@ -791,6 +814,10 @@ proc workbookRelsXml(sharedStrings: bool): string =
     result.add("<Relationship Id=\"rId3\" Type=\"")
     result.add(DocumentRelationships)
     result.add("/sharedStrings\" Target=\"sharedStrings.xml\"/>")
+  if theme:
+    result.add("<Relationship Id=\"rId4\" Type=\"")
+    result.add(DocumentRelationships)
+    result.add("/theme\" Target=\"theme/theme1.xml\"/>")
   result.add("</Relationships>")
 
 proc corePropertiesXml(): string =
@@ -804,17 +831,20 @@ proc appPropertiesXml(): string =
   XmlHeader & "<Properties xmlns=\"" & ExtendedPropertiesNamespace &
     "\"><Application>xl</Application></Properties>"
 
-proc writePackageParts(writer: XlStreamingWriter) =
+proc writePackageParts(writer: XlStreamingWriter, theme: bool) =
   let shared = writer.options.stringMode == wsmSharedTemp
-  writer.zip.addEntry("[Content_Types].xml", contentTypesXml(shared))
+  writer.zip.addEntry("[Content_Types].xml", contentTypesXml(shared, theme))
   writer.zip.addEntry("_rels/.rels", packageRelsXml())
   writer.zip.addEntry("xl/workbook.xml", workbookXml(writer.sheetName))
-  writer.zip.addEntry("xl/_rels/workbook.xml.rels", workbookRelsXml(shared))
+  writer.zip.addEntry("xl/_rels/workbook.xml.rels", workbookRelsXml(shared, theme))
   writer.zip.addEntry("docProps/core.xml", corePropertiesXml())
   writer.zip.addEntry("docProps/app.xml", appPropertiesXml())
 
 proc close*(writer: XlStreamingWriter) =
   ## Finish all parts and close the generated workbook.
+  ##
+  ## An optional `stylesDocument` is serialized but not closed; its owner must
+  ## keep it open until this call returns.
   if writer.closed:
     return
   try:
@@ -833,12 +863,19 @@ proc close*(writer: XlStreamingWriter) =
         writer.writeSheetChunk(fragment)
     writer.writeSheetChunk("</worksheet>")
     writer.finishSheetEntry()
-    writer.registry.flush(writer.zip)
+    let document = writer.options.stylesDocument
+    let themeData = if document != nil: document.themeXml() else: ""
+    if document != nil:
+      writer.zip.addEntry(StylesPart, document.serializeStyles())
+      if themeData.len > 0:
+        writer.zip.addEntry("xl/theme/theme1.xml", themeData)
+    else:
+      writer.registry.flush(writer.zip)
     if writer.options.stringMode == wsmSharedTemp:
       if writer.stringPath.len > 0:
         writer.stringFile.close()
         writer.writeSharedStringsPart()
-    writePackageParts(writer)
+    writePackageParts(writer, themeData.len > 0)
     writer.zip.close()
     writer.closed = true
   except CatchableError:

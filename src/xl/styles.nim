@@ -383,6 +383,20 @@ proc setThemeColors*(document: XlStylesDocument,
   scheme.dirty = true
   document.themeDirty = true
 
+proc serializeStyles*(document: XlStylesDocument): string =
+  ## Serialize `xl/styles.xml` for use by another package writer.
+  ## Unmodified subtrees keep their original bytes through the span-based DOM.
+  document.stylesDoc.serialize()
+
+proc themeXml*(document: XlStylesDocument): string =
+  ## Serialize the workbook theme part, or return an empty string when absent.
+  if document.themePath.len == 0:
+    return ""
+  if document.themeDirty:
+    document.themeDoc.serialize()
+  else:
+    document.package.readPart(document.themePath)
+
 proc saveStyles*(document: XlStylesDocument) =
   ## Write dirty style and theme parts back to the package and reload it.
   if document.stylesDirty:
@@ -741,6 +755,26 @@ proc addCellXf*(document: XlStylesDocument, style: XlStyle, xfId = 0): int =
   let table = ensureContainer(document.stylesDoc, "cellXfs")
   result = elementChildren(table).len
   document.appendRecord("cellXfs", "xf", document.xfXml(style, xfId))
+
+proc registerStyle*(document: XlStylesDocument, style: XlStyle, xfId = 0): int =
+  ## Return the id of an equal `cellXfs` record, appending one only when needed.
+  ##
+  ## The comparison uses the typed `XlStyle` and the `xfId` attribute, so
+  ## existing ids stay stable when the same style is requested twice. An
+  ## explicit built-in `"General"` code compares equal to an unset number
+  ## format because both serialize as `numFmtId="0"`.
+  var wanted = style
+  if wanted.numFmt.code.isSome and wanted.numFmt.code.get == "General":
+    wanted.numFmt.code = none(string)
+  for info in document.xfs():
+    if info.xfId != xfId:
+      continue
+    var existing = document.cellStyle(info.index)
+    if existing.numFmt.code.isSome and existing.numFmt.code.get == "General":
+      existing.numFmt.code = none(string)
+    if existing == wanted:
+      return info.index
+  document.addCellXf(style, xfId)
 
 proc updateCellXf*(document: XlStylesDocument, index: int, style: XlStyle,
                    xfId = 0) =
