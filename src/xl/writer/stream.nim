@@ -193,6 +193,17 @@ type
     formula*: string = ""
       ## Formula source without a leading `=`; empty when the cell has none.
 
+  XlWriteRowOptions* = object
+    ## Presentation options for a written row.
+    height*: float = 0
+      ## Height in points; zero leaves the worksheet default.
+    hidden*: bool = false
+      ## Whether the row is hidden.
+    outlineLevel*: int = -1
+      ## Outline level from 0 to 7, or -1 when unspecified.
+    collapsed*: bool = false
+      ## Whether the outline group starting at this row is collapsed.
+
   XlStreamingWriter* = ref object
     ## Writer for a new workbook with one worksheet.
     zip: XlZipWriter
@@ -393,38 +404,77 @@ proc setDimension*(writer: XlStreamingWriter, reference: string) =
   fragment.add("\"/>")
   writer.writeSheetElement(sekDimension, fragment)
 
+proc sameColumnStyle(a, b: readerTypes.XlColumnRange): bool {.inline.} =
+  a.width == b.width and a.hidden == b.hidden and
+    a.outlineLevel == b.outlineLevel and a.collapsed == b.collapsed
+
+proc setColumns*(writer: XlStreamingWriter,
+                 columns: openArray[readerTypes.XlColumnRange]) =
+  ## Write typed `<col>` definitions, including hidden and outline state.
+  ##
+  ## Column positions are zero-based, matching the streaming reader; they are
+  ## converted to the one-based `min` and `max` attributes of the schema.
+  ## Adjacent columns with the same attributes are grouped into one `<col>`.
+  ## The fragment is emitted in the `<cols>` position, so it must be supplied
+  ## before the first row.
+  if writer.closed:
+    failWrite("writer is closed")
+  if columns.len == 0:
+    return
+  var fragment = newStringOfCap(columns.len * 72 + 16)
+  fragment.add("<cols>")
+  var index = 0
+  while index < columns.len:
+    let current = columns[index]
+    if current.first < 0 or current.first > current.last or
+       current.last >= MaxExcelColumns:
+      failWrite("invalid column range: " & $current.first & ":" & $current.last)
+    if current.width >= 0 and not (current.width > 0.0 and current.width <= 255.0):
+      failWrite("column width must be within 0 and 255: " & $current.width)
+    if current.outlineLevel > 7:
+      failWrite("column outline level must be within 0 and 7: " &
+                $current.outlineLevel)
+    var last = index
+    while last + 1 < columns.len and
+          columns[last + 1].first == columns[last].last + 1 and
+          sameColumnStyle(current, columns[last + 1]):
+      inc last
+    fragment.add("<col min=\"")
+    fragment.add($(current.first + 1))
+    fragment.add("\" max=\"")
+    fragment.add($(columns[last].last + 1))
+    fragment.add('"')
+    if current.width >= 0:
+      fragment.add(" width=\"")
+      appendNumber(fragment, current.width)
+      fragment.add("\" customWidth=\"1\"")
+    if current.hidden:
+      fragment.add(" hidden=\"1\"")
+    if current.outlineLevel >= 0:
+      fragment.add(" outlineLevel=\"")
+      fragment.add($current.outlineLevel)
+      fragment.add('"')
+    if current.collapsed:
+      fragment.add(" collapsed=\"1\"")
+    fragment.add("/>")
+    index = last + 1
+  fragment.add("</cols>")
+  writer.writeSheetElement(sekCols, fragment)
+
 proc setColumnWidths*(writer: XlStreamingWriter, widths: openArray[float]) =
   ## Set worksheet column widths, in Excel character units.
   ##
   ## Consecutive columns with the same width are grouped into one `<col>`
   ## element. This must be called before the first row; widths outside
-  ## `0 .. 255` are rejected.
+  ## `0 .. 255` are rejected. Use `setColumns` for hidden or outlined columns.
   if writer.closed:
     failWrite("writer is closed")
-  if writer.sheetDataStarted:
-    failWrite("<cols> must be written before the first row")
   if widths.len == 0:
     return
-  var fragment = newStringOfCap(widths.len * 64 + 16)
-  fragment.add("<cols>")
-  var index = 0
-  while index < widths.len:
-    let width = widths[index]
-    if not (width > 0.0) or width > 255.0:
-      failWrite("column width must be within 0 and 255: " & $width)
-    var last = index
-    while last + 1 < widths.len and widths[last + 1] == width:
-      inc last
-    fragment.add("<col min=\"")
-    fragment.add($(index + 1))
-    fragment.add("\" max=\"")
-    fragment.add($(last + 1))
-    fragment.add("\" width=\"")
-    appendNumber(fragment, width)
-    fragment.add("\" customWidth=\"1\"/>")
-    index = last + 1
-  fragment.add("</cols>")
-  writer.writeSheetElement(sekCols, fragment)
+  var columns = newSeq[readerTypes.XlColumnRange](widths.len)
+  for i, width in widths:
+    columns[i] = readerTypes.XlColumnRange(first: i, last: i, width: width)
+  writer.setColumns(columns)
 
 proc addBoolAttr(result: var string, name: string, value, default: bool) =
   if value != default:
@@ -584,6 +634,44 @@ proc freezePanes*(writer: XlStreamingWriter, rows = 0, columns = 0,
   view.selections.add readerTypes.XlSelection(
     pane: view.pane.activePane, hasPane: true)
   writer.writeSheetViews([view])
+
+proc setOutlinePr*(writer: XlStreamingWriter, value: readerTypes.XlOutlinePr) =
+  ## Write `<sheetPr><outlinePr>` with the outline summary settings.
+  ##
+  ## Attributes matching the ECMA-376 defaults are omitted. This must be
+  ## supplied before the first row.
+  if writer.closed:
+    failWrite("writer is closed")
+  var inner = "<outlinePr"
+  addBoolAttr(inner, "summaryBelow", value.summaryBelow, true)
+  addBoolAttr(inner, "summaryRight", value.summaryRight, true)
+  addBoolAttr(inner, "applyStyles", value.applyStyles, false)
+  inner.add("/>")
+  writer.writeSheetElement(sekSheetPr, "<sheetPr>" & inner & "</sheetPr>")
+
+proc setSheetFormatPr*(writer: XlStreamingWriter,
+                       value: readerTypes.XlSheetFormatPr) =
+  ## Write `<sheetFormatPr>` with a default row height and outline depth.
+  ##
+  ## Negative values are omitted. Heights are written in points with the
+  ## writer's shortest round-trip number format. This must be supplied before
+  ## the first row.
+  if writer.closed:
+    failWrite("writer is closed")
+  if value.defaultRowHeight >= 0 and not (value.defaultRowHeight <= 409.5):
+    failWrite("default row height must be within 0 and 409.5 points: " &
+              $value.defaultRowHeight)
+  if value.outlineLevelRow > 7 or value.outlineLevelCol > 7:
+    failWrite("sheet outline level must be within 0 and 7")
+  var fragment = "<sheetFormatPr"
+  if value.defaultRowHeight >= 0:
+    fragment.add(" defaultRowHeight=\"")
+    appendNumber(fragment, value.defaultRowHeight)
+    fragment.add('"')
+  addIntAttr(fragment, "outlineLevelRow", value.outlineLevelRow)
+  addIntAttr(fragment, "outlineLevelCol", value.outlineLevelCol)
+  fragment.add("/>")
+  writer.writeSheetElement(sekSheetFormatPr, fragment)
 
 proc filterOperatorXml(value: readerTypes.XlFilterOperator): string =
   case value
@@ -768,11 +856,13 @@ proc registerStyle*(writer: XlStreamingWriter, style: XlStyle): int =
   else:
     writer.registry.registerFormat(style)
 
-proc beginRow*(writer: XlStreamingWriter, row: int, height = 0.0) =
-  ## Start row `row`, which must be greater than every previous row.
+proc beginRow*(writer: XlStreamingWriter, row: int,
+               options: XlWriteRowOptions) =
+  ## Start row `row` with presentation `options`.
   ##
-  ## A positive `height` is written in points with `customHeight="1"`; zero
-  ## leaves the row at the worksheet default.
+  ## The row must be greater than every previous row. A positive height is
+  ## written in points with `customHeight="1"`; `hidden`, `outlineLevel` and
+  ## `collapsed` are emitted when set.
   if writer.closed:
     failWrite("writer is closed")
   if writer.activeRow != 0:
@@ -786,13 +876,29 @@ proc beginRow*(writer: XlStreamingWriter, row: int, height = 0.0) =
     writer.sheetDataStarted = true
     writer.flushBuffer()
   var attributes = ""
-  if height > 0.0:
-    if not (height <= 409.5):
-      failWrite("row height must be within 0 and 409.5 points: " & $height)
-    attributes = " ht=\"" & formatNumber(height) & "\" customHeight=\"1\""
+  if options.height > 0.0:
+    if not (options.height <= 409.5):
+      failWrite("row height must be within 0 and 409.5 points: " &
+                $options.height)
+    attributes = " ht=\"" & formatNumber(options.height) &
+                 "\" customHeight=\"1\""
+  if options.hidden:
+    attributes.add(" hidden=\"1\"")
+  if options.outlineLevel > 7:
+    failWrite("row outline level must be within 0 and 7: " &
+              $options.outlineLevel)
+  if options.outlineLevel >= 0:
+    attributes.add(" outlineLevel=\"" & $options.outlineLevel & "\"")
+  if options.collapsed:
+    attributes.add(" collapsed=\"1\"")
   writer.appendBuffer("<row r=\"" & $row & "\"" & attributes & ">")
   writer.activeRow = row
   writer.lastColumn = 0
+
+proc beginRow*(writer: XlStreamingWriter, row: int, height = 0.0) =
+  ## Start row `row` with an optional height in points.
+  ## Use the `XlWriteRowOptions` overload for hidden or outlined rows.
+  writer.beginRow(row, XlWriteRowOptions(height: height))
 
 proc endRow*(writer: XlStreamingWriter) =
   ## Finish the row started by `beginRow`.
@@ -979,13 +1085,19 @@ proc writeCell*(writer: XlStreamingWriter, column: int, cell: XlWriteCell) =
   writer.lastColumn = column
 
 proc writeRow*(writer: XlStreamingWriter, row: int,
-               cells: openArray[XlWriteCell], height = 0.0) =
-  ## Write a complete row with cells starting at column A.
-  ## An optional positive `height` is emitted in points.
-  writer.beginRow(row, height)
+               cells: openArray[XlWriteCell], options: XlWriteRowOptions) =
+  ## Write a complete row with cells starting at column A and `options`.
+  writer.beginRow(row, options)
   for i, cell in cells:
     writer.writeCell(i + 1, cell)
   writer.endRow()
+
+proc writeRow*(writer: XlStreamingWriter, row: int,
+               cells: openArray[XlWriteCell], height = 0.0) =
+  ## Write a complete row with cells starting at column A.
+  ## An optional positive `height` is emitted in points. Use the
+  ## `XlWriteRowOptions` overload for hidden or outlined rows.
+  writer.writeRow(row, cells, XlWriteRowOptions(height: height))
 
 proc writeSharedStringsPart(writer: XlStreamingWriter) =
   if writer.options.compression:

@@ -12,9 +12,9 @@
 ## placeholders for gaps inside and between rows. Shared strings can be kept in
 ## memory, decoded lazily from indexed spans, or indexed from a memory-mapped
 ## temporary file with `XlReaderOptions`. Worksheets also expose workbook and
-## worksheet metadata (visibility, dimension, merges, hidden columns, sheet
-## views, panes, autoFilters and defined names), collected in bounded passes
-## without building a worksheet DOM.
+## worksheet metadata (visibility, dimension, merges, hidden rows and columns,
+## outlines, sheet views, panes, autoFilters and defined names), collected in
+## bounded passes without building a worksheet DOM.
 
 import std/[math, memfiles, options, os, strutils, tables, tempfiles, times]
 import ../opc
@@ -97,6 +97,26 @@ type
       ## Column width, or -1 when not specified.
     outlineLevel*: int = -1
       ## Outline level, or -1 when not specified.
+    collapsed*: bool = false
+      ## Whether the outline group is collapsed.
+
+  XlOutlinePr* = object
+    ## Typed `<sheetPr><outlinePr>` settings.
+    summaryBelow*: bool = true
+      ## Show outline summaries below details.
+    summaryRight*: bool = true
+      ## Show outline summaries to the right of details.
+    applyStyles*: bool = false
+      ## Apply outline styles to summary rows and columns.
+
+  XlSheetFormatPr* = object
+    ## Typed `<sheetFormatPr>` settings.
+    defaultRowHeight*: float = -1
+      ## Default row height in points, or -1 when unspecified.
+    outlineLevelRow*: int = -1
+      ## Maximum row outline level, or -1 when unspecified.
+    outlineLevelCol*: int = -1
+      ## Maximum column outline level, or -1 when unspecified.
 
   XlPaneState* = enum
     ## Value of the `<pane state>` attribute.
@@ -276,6 +296,8 @@ type
       ## Whether the row has `hidden="1"`.
     outlineLevel*: int = -1
       ## Outline level, or -1 when not specified.
+    collapsed*: bool = false
+      ## Whether the outline group is collapsed.
 
   XlStreamSheet* = ref object
     ## A worksheet that can be streamed.
@@ -291,6 +313,10 @@ type
       ## Merged ranges declared after `sheetData`.
     columns*: seq[XlColumnRange]
       ## Column definitions from `<cols>`.
+    outlinePr*: XlOutlinePr
+      ## Worksheet outline settings from `<sheetPr>`.
+    sheetFormatPr*: XlSheetFormatPr
+      ## Default row height and outline depth from `<sheetFormatPr>`.
     views*: seq[XlSheetView]
       ## Worksheet views from `<sheetViews>`.
     autoFilter*: Option[XlAutoFilter]
@@ -550,6 +576,21 @@ proc parseCellRange(value: string): XlCellRange =
     lastRow: max(first.row, last.row),
     lastCol: max(first.col, last.col)
   )
+
+proc parseOutlinePr(token: XlXmlToken): XlOutlinePr =
+  result.summaryBelow = token.attrBool("summaryBelow", true)
+  result.summaryRight = token.attrBool("summaryRight", true)
+  result.applyStyles = token.attrBool("applyStyles", false)
+
+proc parseSheetFormatPr(token: XlXmlToken, part: string): XlSheetFormatPr =
+  let height = token.attrString("defaultRowHeight")
+  if height.len > 0:
+    try:
+      result.defaultRowHeight = parseFloatFast(height)
+    except ValueError:
+      failStream("invalid default row height in " & part & ": " & height)
+  result.outlineLevelRow = token.attrInt("outlineLevelRow", -1)
+  result.outlineLevelCol = token.attrInt("outlineLevelCol", -1)
 
 proc parseFilterOperator(value, part: string): XlFilterOperator =
   case value.toLowerAscii
@@ -1196,13 +1237,15 @@ proc sharedStringRiches*(reader: XlReader, index: int): XlRiches =
     discard decodeSharedString(data, reader.sharedSpans[index], result)
 
 proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
-  ## Read `<dimension>`, `<cols>`, `<sheetViews>`, `<autoFilter>` and
-  ## `<mergeCells>` in one bounded pass. The `sheetData` elements are ignored
-  ## here, so memory use does not depend on the number of cells.
+  ## Read `<dimension>`, `<sheetPr>`, `<sheetFormatPr>`, `<cols>`,
+  ## `<sheetViews>`, `<autoFilter>` and `<mergeCells>` in one bounded pass.
+  ## The `sheetData` elements are ignored here, so memory use does not depend
+  ## on the number of cells.
   var
     stream = reader.pkg.openPartStream(sheet.part)
     tokenizer = newXmlTokenizer()
     buffer: array[ChunkSize, byte]
+    inSheetPr = false
     inCols = false
     inMerges = false
     inViews = false
@@ -1238,6 +1281,12 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
           let reference = token.attrString("ref")
           if reference.len > 0:
             sheet.dimension = parseCellRange(reference)
+        elif token.localIs("sheetPr"):
+          inSheetPr = true
+        elif inSheetPr and token.localIs("outlinePr"):
+          sheet.outlinePr = parseOutlinePr(token)
+        elif token.localIs("sheetFormatPr"):
+          sheet.sheetFormatPr = parseSheetFormatPr(token, sheet.part)
         elif token.localIs("sheetViews"):
           inViews = true
         elif inViews and token.localIs("sheetView"):
@@ -1308,7 +1357,8 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
             last: last - 1,
             hidden: token.attrBool("hidden", false),
             width: width,
-            outlineLevel: token.attrInt("outlineLevel", -1)
+            outlineLevel: token.attrInt("outlineLevel", -1),
+            collapsed: token.attrBool("collapsed", false)
           )
         elif token.localIs("mergeCells"):
           inMerges = true
@@ -1318,7 +1368,9 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
             failStream("mergeCell without a ref in " & sheet.part)
           sheet.mergedCells.add parseCellRange(reference)
       of xtEnd:
-        if token.localIs("cols"):
+        if token.localIs("sheetPr"):
+          inSheetPr = false
+        elif token.localIs("cols"):
           inCols = false
         elif token.localIs("mergeCells"):
           inMerges = false
@@ -1431,11 +1483,13 @@ proc definedNamesFor*(sheet: XlStreamSheet): seq[XlDefinedName] =
       result.add item
 
 proc buildRow(index: int, cells: Table[int, XlStreamCell],
-              hidden: bool, outlineLevel: int): XlStreamRow =
+              hidden: bool, outlineLevel: int,
+              collapsed: bool): XlStreamRow =
   result.index = index
   result.number = index + 1
   result.hidden = hidden
   result.outlineLevel = outlineLevel
+  result.collapsed = collapsed
   var maxCol = -1
   for col in cells.keys:
     if col > maxCol:
@@ -1511,6 +1565,7 @@ iterator rows*(sheet: XlStreamSheet): XlStreamRow =
     nextRow = 0
     rowHidden = false
     rowOutline = -1
+    rowCollapsed = false
     lastCol = -1
     col = 0
     refText = ""
@@ -1558,6 +1613,7 @@ iterator rows*(sheet: XlStreamSheet): XlStreamRow =
               yield XlStreamRow(index: gap, number: gap + 1, cells: @[])
           rowHidden = token.attrBool("hidden", false)
           rowOutline = token.attrInt("outlineLevel", -1)
+          rowCollapsed = token.attrBool("collapsed", false)
           nextRow = rowIndex + 1
           inRow = true
           cells.clear()
@@ -1635,7 +1691,7 @@ iterator rows*(sheet: XlStreamSheet): XlStreamRow =
             formulaType, formulaRef, sharedIndex, style, inlineState.runs)
           inCell = false
         elif token.localIs("row") and inRow:
-          yield buildRow(rowIndex, cells, rowHidden, rowOutline)
+          yield buildRow(rowIndex, cells, rowHidden, rowOutline, rowCollapsed)
           inRow = false
         elif token.localIs("sheetData"):
           inSheetData = false

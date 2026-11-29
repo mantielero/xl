@@ -234,6 +234,8 @@ type
     col: int
     width: float
     hidden: bool
+    outlineLevel: int
+    collapsed: bool
 
   XlCell* = ref object of XlStylable
     ## Represent a cell of a sheet.
@@ -1786,10 +1788,15 @@ proc parse(xs: XlSheet) =
         if xCol.hasTrueAttr(NsMain\"hidden"): hidden = true
         # customWidth has no effect?
         if xCol.hasFloatAttr(NsMain\"width", w): width = w
+        var outlineLevel = -1
+        var collapsed = false
+        if xCol.hasIntAttr(NsMain\"outlineLevel", ol): outlineLevel = ol
+        if xCol.hasTrueAttr(NsMain\"collapsed"): collapsed = true
         for i in min..max:
           var index = i - 1
           var col = XlCol(sheet: xs, col: index,
-            hidden: hidden, width: width, style: style)
+            hidden: hidden, width: width, style: style,
+            outlineLevel: outlineLevel, collapsed: collapsed)
           xs.cols[index] = col
 
   if xSheet.hasChild(NsMain\"mergeCells", xMergeCells):
@@ -2019,18 +2026,19 @@ proc saveSheets(xw: XlWorkbook) =
       saveSheetData(xw, xs, xSheetData, rowCells, hyperlinks)
 
     # write cols data
-    type ColData = tuple[style: int, width: float, hidden: bool]
+    type ColData = tuple[style: int, width: float, hidden: bool,
+                         outlineLevel: int, collapsed: bool]
     if xs.cols.len != 0:
       var xCols = xSheet.newXlNode(NsMain\"cols")
       xSheet.replace(xCols)
 
-      var last = ColData (-1, -1.0, false)
+      var last = ColData (-1, -1.0, false, -1, false)
       for col in xs.cols.sortedValues:
         var
           n = $(col.col + 1)
           xCol = xCols.newXlNode(NsMain\"col", {"min": n, "max": n})
           modified = false
-          current = ColData (-1, -1.0, false)
+          current = ColData (-1, -1.0, false, -1, false)
 
         defer:
           if modified:
@@ -2060,6 +2068,16 @@ proc saveSheets(xw: XlWorkbook) =
         if col.hidden:
           current.hidden = col.hidden
           xCol["hidden"] = "1"
+          modified = true
+
+        if col.outlineLevel >= 0:
+          current.outlineLevel = col.outlineLevel
+          xCol["outlineLevel"] = $col.outlineLevel
+          modified = true
+
+        if col.collapsed:
+          current.collapsed = col.collapsed
+          xCol["collapsed"] = "1"
           modified = true
 
     else:
@@ -3396,6 +3414,27 @@ proc `hidden=`*(x: XlRow|XlCol|XlSheet, hidden: bool) {.inline.} =
   when x is XlRow|XlCol:
     x.editCheck()
   x.hidden = hidden
+
+proc outlineLevel*(x: XlRow|XlCol): int {.inline.} =
+  ## Return the outline level of a row or column; -1 means unspecified.
+  return x.outlineLevel
+
+proc `outlineLevel=`*(x: XlRow|XlCol, level: int) {.inline.} =
+  ## Set the outline level of a row or column.
+  ## Assign -1 to clear it; valid levels are 0 through 7.
+  if level < -1 or level > 7:
+    raise newException(XlError, "outline level out of range: " & $level)
+  x.editCheck()
+  x.outlineLevel = level
+
+proc collapsed*(x: XlRow|XlCol): bool {.inline.} =
+  ## Return whether the outline group of a row or column is collapsed.
+  return x.collapsed
+
+proc `collapsed=`*(x: XlRow|XlCol, value: bool) {.inline.} =
+  ## Collapse or expand the outline group of a row or column.
+  x.editCheck()
+  x.collapsed = value
 
 proc isNumber*(xc: XlCell): bool {.inline.} =
   ## Return the cell is number or not.
