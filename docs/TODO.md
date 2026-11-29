@@ -225,3 +225,22 @@ sub-tasks are merged.
   write and preservation support with an executable example, `tests/PARITY.md`
   lists preservation, typed reading, line-chart and remaining-type parity, and
   `AGENTS.md` marks Phase 5.7 complete.
+
+### Phase 5.8 — Preserve-only features
+
+- [ ] **5.8a External links baseline** — pin the licensed `calamine/errors.xlsx`
+  external-link parts, relationships and content types across a legacy cell
+  edit, and fix any loss found.
+- [ ] **5.8b Macro-enabled workbooks** — synthesize `vbaProject.bin` with its
+  relationships and content types from a licensed fixture, verify byte-for-byte
+  preservation and make legacy `save` select the macro-enabled workbook MIME
+  type for `.xlsm` paths.
+- [ ] **5.8c Pivot tables and caches** — synthesize pivot table/cache parts and
+  relationships from a licensed fixture, and pin preservation across a legacy
+  edit.
+- [ ] **5.8d Slicers, controls and embedded objects** — synthesize slicer,
+  form-control, ActiveX and OLE parts from licensed fixtures and pin their
+  preservation across a legacy edit.
+- [ ] **5.8e Documentation closeout** — update `docs/COMPAT.md`,
+  `docs/DECISIONS.md`, `tests/PARITY.md`, `changelog.md`, `AGENTS.md` and
+  `docs/TODO.md` after the preceding tasks pass.
