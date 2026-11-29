@@ -4,6 +4,23 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.5d threaded comment preservation
+
+- **Decision:** keep threaded comments preserve-only. `tests/unit/tcomments.nim`
+  synthesizes a `threadedComment1.xml`, a `person1.xml`, an `<extLst>` with
+  `<x14:comments>`, content-type overrides and worksheet relationships from the
+  licensed legacy fixture at test time. A legacy cell edit is asserted to keep
+  both new parts byte-identical and the extension and relationships semantically
+  intact. The typed reader continues to expose only legacy notes.
+- **Discarded alternative:** add typed creation or editing for threaded
+  comments. That needs the full x14/person schema, comment ids and UI state and
+  belongs after preservation is proven; inventing a minimal writer would risk
+  producing files Excel repairs. Committing a binary threaded-comment fixture
+  was also rejected because no suitable redistributable fixture is available.
+- **Reason:** synthetic parts keep the corpus license-clean while covering the
+  exact unknown-part paths used by legacy saves. The tests verify the promised
+  preserve-only contract without expanding the public API.
+
 ## 2026-11-29 — Phase 5.5c legacy note writer
 
 - **Decision:** `setComments` writes one `xl/comments1.xml`, one

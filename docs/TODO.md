@@ -147,7 +147,9 @@ sub-tasks are merged.
   Raw `textXml` and `shapeXml` subtrees give XML parity with the licensed
   fixture; generated fallback text and shapes are escaped once. Tests cover
   parity, validation, reader round-trip and coexistence with tables.
-- [ ] **5.5d Threaded comments preserve only** — synthesize temporary
-  threaded-comment, person and comments-extension parts at test time, verify
-  byte-for-byte preservation on a legacy edit and document that creation is
-  intentionally out of scope.
+- [x] **5.5d Threaded comments preserve only** — `tests/unit/tcomments.nim`
+  synthesizes a threaded-comment part, a person part, their worksheet extension
+  and OPC bookkeeping from the licensed fixture at test time. A legacy cell
+  edit keeps both new parts byte-identical, keeps the `<extLst>` fragment and
+  relationships semantically, and the reader still exposes only legacy notes.
+  Threaded-comment creation is intentionally out of scope.

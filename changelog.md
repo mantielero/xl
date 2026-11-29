@@ -1,5 +1,9 @@
 Unreleased
 ----------
+* Verify Phase 5.5d threaded comment preservation. Synthetic threaded-comment,
+  person and extension parts survive a legacy edit byte for byte or
+  semantically; creation remains intentionally out of scope. Tests are in
+  `tests/unit/tcomments.nim`.
 * Add Phase 5.5c legacy note writing. `setComments` emits comments, VML and
   OPC bookkeeping with XML parity against the licensed fixture, raw rich text
   and shape preservation, validation, reader round-trip and coexistence with
