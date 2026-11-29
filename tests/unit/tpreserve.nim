@@ -27,6 +27,18 @@ const
   PivotWorksheetRel = """<Relationship Id="rIdPivot" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotTable" Target="../pivotTables/pivotTable1.xml"/>"""
   PivotWorkbookRel = """<Relationship Id="rIdPivotCache" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotCacheDefinition" Target="pivotCache/pivotCacheDefinition1.xml"/>"""
   PivotTypesXml = """<Override PartName="/xl/pivotTables/pivotTable1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.pivotTable+xml"/><Override PartName="/xl/pivotCache/pivotCacheDefinition1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.pivotCacheDefinition+xml"/><Override PartName="/xl/pivotCache/pivotCacheRecords1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.pivotCacheRecords+xml"/>"""
+  SlicerCacheXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><slicerCache xmlns="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main" name="Region" slicerCacheType="slicer"/>"""
+  SlicerXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><slicer xmlns="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main" name="Region"><extLst/></slicer>"""
+  SlicerCacheRelsXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.microsoft.com/office/2007/relationships/slicer" Target="../slicers/slicer1.xml"/></Relationships>"""
+  SlicerWorksheetRel = """<Relationship Id="rIdSlicer" Type="http://schemas.microsoft.com/office/2007/relationships/slicer" Target="../slicers/slicer1.xml"/>"""
+  SlicerWorkbookRel = """<Relationship Id="rIdSlicerCache" Type="http://schemas.microsoft.com/office/2007/relationships/slicerCache" Target="slicerCaches/slicerCache1.xml"/>"""
+  ControlPropXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><controlPr xmlns="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main" macro=""/>"""
+  ControlWorksheetRel = """<Relationship Id="rIdControl" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/ctrlProp" Target="../ctrlProps/ctrlProp1.xml"/>"""
+  ActiveXBytes = "\x00\x01activex\xff"
+  ActiveXWorksheetRel = """<Relationship Id="rIdActiveX" Type="http://schemas.microsoft.com/office/2006/relationships/activeXControlBinary" Target="../activeX/activeX1.bin"/>"""
+  OleBytes = "\x00\x01oleobject\xff"
+  OleDrawingRel = """<Relationship Id="rIdOle" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/oleObject" Target="../embeddings/oleObject1.bin"/>"""
+  ExtraTypesXml = """<Default Extension="bin" ContentType="application/vnd.ms-office.activeX"/><Override PartName="/xl/ctrlProps/ctrlProp1.xml" ContentType="application/vnd.ms-office.controlProperties"/><Override PartName="/xl/slicers/slicer1.xml" ContentType="application/vnd.ms-excel.slicer+xml"/><Override PartName="/xl/slicerCaches/slicerCache1.xml" ContentType="application/vnd.ms-excel.slicerCache+xml"/>"""
 
 proc repoRoot(): string =
   result = currentSourcePath().splitPath.head / ".." / ".."
@@ -202,9 +214,81 @@ proc testPivots(root: string) =
   removeFile(source)
   removeFile(path)
 
+proc makeObjectSource(root: string): string =
+  ## Add slicers, form controls, ActiveX and OLE objects to a licensed file.
+  let source = root / EmptyFixture
+  result = tempPath("objects-source")
+  let zip = openZip(source)
+  defer: zip.close()
+  var writer = openZipWriter(result)
+  for entry in zip.entries:
+    if entry.kind != zkFile: continue
+    var content = zip.readEntry(entry.name)
+    case entry.name
+    of "xl/worksheets/_rels/sheet1.xml.rels":
+      content = content.replace("</Relationships>", SlicerWorksheetRel &
+        ControlWorksheetRel & ActiveXWorksheetRel & "</Relationships>")
+    of "xl/_rels/workbook.xml.rels":
+      content = content.replace("</Relationships>", SlicerWorkbookRel &
+        "</Relationships>")
+    of "[Content_Types].xml":
+      content = content.replace("</Types>", ExtraTypesXml & "</Types>")
+    else: discard
+    writer.addEntry(entry.name, content, stored = true)
+  writer.addEntry("xl/slicers/slicer1.xml", SlicerXml, stored = true)
+  writer.addEntry("xl/slicerCaches/slicerCache1.xml", SlicerCacheXml,
+                  stored = true)
+  writer.addEntry("xl/slicerCaches/_rels/slicerCache1.xml.rels",
+                  SlicerCacheRelsXml, stored = true)
+  writer.addEntry("xl/ctrlProps/ctrlProp1.xml", ControlPropXml, stored = true)
+  writer.addEntry("xl/activeX/activeX1.bin", ActiveXBytes, stored = true)
+  writer.addEntry("xl/embeddings/oleObject1.bin", OleBytes, stored = true)
+  writer.addEntry("xl/drawings/_rels/drawing1.xml.rels",
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" &
+    "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" &
+    OleDrawingRel & "</Relationships>", stored = true)
+  writer.close()
+
+proc testOpaqueObjects(root: string) =
+  let source = makeObjectSource(root)
+  let parts = @["xl/slicers/slicer1.xml",
+                "xl/slicerCaches/slicerCache1.xml",
+                "xl/slicerCaches/_rels/slicerCache1.xml.rels",
+                "xl/ctrlProps/ctrlProp1.xml",
+                "xl/activeX/activeX1.bin",
+                "xl/embeddings/oleObject1.bin",
+                "xl/drawings/_rels/drawing1.xml.rels"]
+  var before: seq[string] = @[]
+  for part in parts:
+    before.add partText(source, part)
+
+  let path = tempPath("objects")
+  editAndSave(source, path)
+  for i, part in parts:
+    doAssert partText(path, part) == before[i], "changed part: " & part
+  doAssert hasRelationshipSuffix(path, "xl/worksheets/sheet1.xml", "/slicer",
+    "xl/slicers/slicer1.xml")
+  doAssert hasRelationshipSuffix(path, "xl/workbook.xml", "/slicerCache",
+    "xl/slicerCaches/slicerCache1.xml")
+  doAssert hasRelationshipSuffix(path, "xl/worksheets/sheet1.xml", "/ctrlProp",
+    "xl/ctrlProps/ctrlProp1.xml")
+  doAssert hasRelationshipSuffix(path, "xl/worksheets/sheet1.xml",
+    "/activeXControlBinary", "xl/activeX/activeX1.bin")
+  doAssert hasRelationshipSuffix(path, "xl/drawings/drawing1.xml", "/oleObject",
+    "xl/embeddings/oleObject1.bin")
+  for part in ["xl/slicers/slicer1.xml", "xl/slicerCaches/slicerCache1.xml",
+               "xl/ctrlProps/ctrlProp1.xml"]:
+    doAssert partContentType(path, part) == partContentType(source, part)
+  let reader = openReader(path)
+  defer: reader.close()
+  doAssert reader.sheet(0).name.len > 0
+  removeFile(source)
+  removeFile(path)
+
 when isMainModule:
   let root = repoRoot()
   testExternalLinks(root)
   testMacros(root)
   testPivots(root)
+  testOpaqueObjects(root)
   echo "tests/unit/tpreserve.nim: OK"
