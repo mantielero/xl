@@ -135,8 +135,12 @@ proc writeRich(path: string, mode: XlWriteStringMode,
                runs: XlRiches, formula = "") =
   var w = openStreamingWriter(path, "Sheet1",
     XlWriteOptions(stringMode: mode, compression: false))
-  w.writeRow(1, @[richTextCell(runs, formula = formula)])
-  w.close()
+  try:
+    w.writeRow(1, @[richTextCell(runs, formula = formula)])
+  finally:
+    # Release the ZIP file even when validation rejects a cell; Windows does
+    # not allow removing an open file.
+    w.close()
 
 proc partText(path, part: string): string =
   let zip = openZip(path)
