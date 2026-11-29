@@ -186,9 +186,11 @@ sub-tasks are merged.
   fixture, synthetic anchor round-trips, coexistence with tables and notes,
   extent fallback and validation errors. It also pins unspecified reader
   anchor fields to -1 instead of zero.
-- [ ] **5.6f `XlSheet.copy` decision** — either copy drawing relationships and
-  media safely or keep and explicitly test the documented drop behaviour; do
-  not bundle this riskier legacy change with the writer.
+- [x] **5.6f `XlSheet.copy` decision** — keep the documented drop behaviour.
+  `XlSheet.copy` produces a worksheet without `<drawing>`, `<legacyDrawing>` or
+  relationships, while the source keeps drawing, comment and media parts byte
+  for byte. `tests/unit/timages.nim` pins this with the licensed image and
+  comment fixtures; deep OPC cloning stays out of scope.
 - [ ] **5.6g Documentation closeout** — update `docs/COMPAT.md`,
   `docs/DECISIONS.md`, `changelog.md`, `AGENTS.md` and `docs/TODO.md` only after
   the preceding tasks pass.

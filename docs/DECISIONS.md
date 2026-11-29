@@ -4,6 +4,25 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.6f `XlSheet.copy` drawing contract
+
+- **Decision:** keep the documented behaviour: `XlSheet.copy` removes
+  `<drawing>` and `<legacyDrawing>` from the copied worksheet and gives it no
+  worksheet relationships. The source sheet keeps its drawing, comment and
+  media parts byte for byte. `tests/unit/timages.nim` pins this contract for
+  the licensed image and comment fixtures.
+- **Discarded alternative:** deep-clone drawings, drawing relationships, media,
+  VML and comment parts with unique names and rewritten relationship ids and
+  content types. A simpler alternative was to share the source drawing part
+  between both worksheets.
+- **Reason:** cloning needs OPC bookkeeping for parts that may contain charts,
+  threaded comments or unknown extensions, and sharing one part across sheets
+  risks cross-sheet edits and Excel repair prompts. Copy currently creates a
+  worksheet part with no relationships, so dropping drawing links keeps the
+  saved package self-consistent. Callers can add pictures or notes to the new
+  sheet with `setImages` or `setComments`; a future copy API can opt into a
+  full clone once part-name allocation is available.
+
 ## 2026-11-29 — Phase 5.6e streaming image writer
 
 - **Decision:** `setImages` reuses the reader's `XlImage` records and writes one

@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Pin Phase 5.6f `XlSheet.copy` drawing behaviour. Copied sheets drop drawings
+  and legacy drawings while the original keeps its image and note parts byte for
+  byte. Tests are in `tests/unit/timages.nim`.
 * Add Phase 5.6e streaming image writing. `setImages` emits drawings, media,
   relationships and content types with XML parity and coexistence with tables
   and notes. Unspecified reader anchor fields are now -1 instead of zero. Tests
