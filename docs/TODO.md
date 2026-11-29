@@ -274,3 +274,18 @@ sub-tasks are merged.
   read/write/preserve support, `tests/PARITY.md` lists preservation, typed read
   and typed write parity, and `docs/DECISIONS.md`, `changelog.md`, `AGENTS.md`
   and `docs/TODO.md` close the phase.
+
+### Phase 5.10 — Sparklines
+
+- [ ] **5.10a Lossless sparkline preservation** — pin that a legacy cell edit
+  leaves a worksheet-level x14 `<sparklineGroups>` extension byte-identical,
+  including its namespace declarations, and fix any loss.
+- [ ] **5.10b Typed sparkline reading** — expose sparkline groups, their
+  options, colors, cell references and formulas from the streaming reader
+  without loading worksheet DOMs.
+- [ ] **5.10c Typed sparkline writing** — let the streaming writer emit x14
+  sparkline groups with escaped references/formulas, merged into any existing
+  raw worksheet `<extLst>`, with XML parity and round-trip tests.
+- [ ] **5.10d Documentation closeout** — update `docs/COMPAT.md`,
+  `tests/PARITY.md`, `docs/DECISIONS.md`, `changelog.md`, `AGENTS.md` and
+  `docs/TODO.md` after the preceding tasks pass.
