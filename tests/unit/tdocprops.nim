@@ -113,6 +113,44 @@ proc hasEmptyElement(xml, name: string): bool =
     xml.contains("<" & name & "/>") or
     xml.contains("<" & name & " />")
 
+proc testTypedReading(root: string) =
+  let transitional = openReader(root / "tests/fixtures/openpyxl/sample.xlsx")
+  doAssert transitional.properties.creator == "xl-fixture"
+  doAssert transitional.properties.application == "Microsoft Macintosh Excel"
+  doAssert transitional.properties.company == "None"
+  doAssert transitional.properties.created == "2017-05-02T15:02:26Z"
+  doAssert transitional.properties.modified == "2017-05-02T15:21:36Z"
+  doAssert transitional.properties.custom.len == 0
+  transitional.close()
+
+  let strict = openReader(root / "tests/fixtures/apache_poi/SampleSS.strict.xlsx")
+  doAssert strict.properties.title == "Sample Spreadsheet"
+  doAssert strict.properties.subject == "Spreadsheet for testing"
+  doAssert strict.properties.keywords == "Testing Sample Formulas"
+  doAssert strict.properties.creator == "xl-fixture"
+  doAssert strict.properties.description ==
+    "This is a sample spreadsheet, for use when testing things"
+  doAssert strict.properties.application == "Microsoft Excel"
+  strict.close()
+
+  let source = makeCustomSource(root)
+  let reader = openReader(source)
+  doAssert reader.properties.custom.len == 2
+  doAssert reader.properties.custom[0].name == "Reviewer"
+  doAssert reader.properties.custom[0].value == "Alice & Bob"
+  doAssert reader.properties.custom[0].kind == xcptText
+  doAssert reader.properties.custom[1].name == "Score"
+  doAssert reader.properties.custom[1].value == "4.5"
+  doAssert reader.properties.custom[1].kind == xcptNumber
+  reader.close()
+
+  let minimal = openReader(source,
+    XlReaderOptions(readDocumentProperties: false))
+  doAssert minimal.properties.title == ""
+  doAssert minimal.properties.custom.len == 0
+  minimal.close()
+  removeFile(source)
+
 proc testChangedProperties(root: string) =
   ## Changing one typed field must not drop fields outside the 13-field view.
   let source = root / "tests/fixtures/calamine/date_1904.xlsx"
@@ -131,6 +169,7 @@ proc testChangedProperties(root: string) =
 when isMainModule:
   let root = repoRoot()
   testLegacyPreservation(root)
+  testTypedReading(root)
   testChangedProperties(root)
   testOpcPreservation(root)
   echo "tests/unit/tdocprops.nim: OK"
