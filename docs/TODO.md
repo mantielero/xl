@@ -250,3 +250,19 @@ sub-tasks are merged.
   and preserve-only support, `tests/PARITY.md` lists external-link, macro, pivot
   and slicer/control/OLE preservation, `docs/DECISIONS.md` and `changelog.md`
   capture the decisions and changes, and `AGENTS.md` marks Phase 5.8 complete.
+
+### Phase 5.9 — Document properties
+
+- [ ] **5.9a Lossless property preservation** — pin that a legacy cell edit
+  leaves `core.xml`, `app.xml` and `custom.xml` byte-identical for transitional
+  and Strict fixtures, including fields outside the legacy 13-field typed view,
+  and fix any loss.
+- [ ] **5.9b Typed property reading** — expose core, extended and custom
+  document properties from the streaming reader without loading worksheet DOMs,
+  covering Strict namespaces and missing parts.
+- [ ] **5.9c Typed property writing** — let the streaming writer emit core,
+  extended and custom properties with escaped values, OPC relationships and
+  content types, with XML parity tests against licensed reference parts.
+- [ ] **5.9d Documentation closeout** — update `docs/COMPAT.md`,
+  `tests/PARITY.md`, `docs/DECISIONS.md`, `changelog.md`, `AGENTS.md` and
+  `docs/TODO.md` after the preceding tasks pass.
