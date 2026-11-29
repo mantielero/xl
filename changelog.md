@@ -1,5 +1,9 @@
 Unreleased
 ----------
+* Verify Phase 5.4c table coexistence. Two tables coexist with AutoFilter,
+  validation, conditional formatting, defined names and structured-reference
+  formulas, with correct schema order, OPC parts and legacy preservation.
+  Tests are in `tests/unit/ttables.nim`.
 * Add Phase 5.4b streaming table writer. `setTables` emits `tableN.xml` parts,
   worksheet `<tableParts>`, relationships and content types with XML parity
   against the licensed fixture. Tests are in `tests/unit/ttables.nim`.

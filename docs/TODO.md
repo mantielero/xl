@@ -119,6 +119,11 @@ sub-tasks are merged.
   all caller text once. `tests/unit/ttables.nim` checks XML parity of the table
   part, `<tableParts>` fragment, relationship and content type against the
   licensed fixture, plus validation and reader round-trip of generated files.
-- [ ] **5.4c Structured references and coexistence** — verify table formulas,
-  multiple tables, name validation and coexistence with AutoFilter, data
-  validation, conditional formatting and defined names.
+- [x] **5.4c Structured references and coexistence** — verified with
+  `tests/unit/ttables.nim`: a formula keeps `SUM(Sales[Amount])` unchanged, two
+  tables get distinct parts and relationships, and `<autoFilter>`,
+  `<conditionalFormatting>`, `<dataValidations>` and `<tableParts>` are emitted
+  in ECMA-376 order alongside a deduplicated `_xlnm._FilterDatabase` name.
+  Generated files round-trip through the streaming reader and a legacy edit
+  copies both table parts byte for byte. Reference rewriting after
+  insert/delete remains in Phase 7.

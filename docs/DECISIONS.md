@@ -4,6 +4,26 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.4c table coexistence verification
+
+- **Decision:** verify multi-table output through the public API only. The test
+  writes two typed tables, a structured-reference formula, AutoFilter, data
+  validation, conditional formatting and a custom defined name, then checks
+  element order, relationships, content types, reader round-trip and legacy
+  preservation. `XlTable` and `setTables` already validate names, ids and
+  columns, and `setDefinedNames` already deduplicates `_xlnm._FilterDatabase`;
+  no production change was needed.
+- **Discarded alternative:** add a structured-reference parser or rewrite table
+  formulas when multiple tables are present. That belongs to the formula work in
+  Phase 7 and would change behaviour without a failing case here: formula text
+  is already written and read verbatim. A second alternative was to add a new
+  multi-table binary fixture, but the generated file is deterministic and the
+  existing licensed `table01.xlsx` already pins the single-table XML shape.
+- **Reason:** this task closes Phase 5.4 by proving that table parts share the
+  worksheet schema slot and OPC bookkeeping with the other rules added in
+  Phases 5.2 and 5.3. Reference rewriting after insert/delete stays explicitly
+  outside this phase, and no new fixture or dependency is required.
+
 ## 2026-11-29 — Phase 5.4b streaming table writer
 
 - **Decision:** add `setTables` to the streaming writer. It emits one

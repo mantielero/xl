@@ -64,6 +64,7 @@ documents onto the elements and attributes the writer owns:
 | Shared strings | `rust_xlsxwriter/table01.xlsx` | `sheet1.xml`, `sharedStrings.xml` | resolved `<si>` values and list order |
 | `tableParts` | `rust_xlsxwriter/table01.xlsx` | `sheet1.xml` | raw fragment and schema position |
 | Table metadata | `rust_xlsxwriter/table01.xlsx` | `xl/tables/table1.xml`, worksheet relationships, content types | typed id, names, reference, columns and style; written part and `<tableParts>` compared to the fixture; source bytes preserved on legacy edit |
+| Multiple tables and rules | generated in `tests/unit/ttables.nim` | `sheet1.xml`, `xl/tables/table1.xml`, `xl/tables/table2.xml`, worksheet relationships, content types | two `rId` entries, ECMA-376 order of AutoFilter, conditional formatting, validation and `tableParts`; structured-reference formula preserved |
 | Numbers and shared strings at scale | `calamine/strict_iso_paths.xlsx` | `sheet1.xml` | 76 rows × 18 columns, canonical numbers |
 | Styled string cell and `cellXfs` | `apache_poi/SampleSS.strict.xlsx` | `sheet1.xml`, `styles.xml` | red font, selected `xf`, `s` reference |
 | `dataValidations` | `libxlsxwriter/data_validation01.xlsx` | `sheet1.xml` | raw fragment and schema position |
