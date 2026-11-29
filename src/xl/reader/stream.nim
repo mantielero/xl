@@ -13,14 +13,15 @@
 ## memory, decoded lazily from indexed spans, or indexed from a memory-mapped
 ## temporary file with `XlReaderOptions`. Worksheets also expose workbook and
 ## worksheet metadata (visibility, dimension, merges, hidden rows and columns,
-## outlines, sheet views, panes, autoFilters, page settings, print areas and
-## defined names),
+## outlines, sheet views, panes, autoFilters, page settings, print areas,
+## defined names and tables),
 ## collected in bounded passes without building a worksheet DOM.
 
 import std/[math, memfiles, options, os, strutils, tables, tempfiles, times]
 import ../opc
 import ../private/fastfloat
 import ../richtext
+import ../xmlio/spandom
 import ../xmlio/tokenizer
 
 const
@@ -505,6 +506,38 @@ type
       ## Comma-separated A1 ranges the rules apply to.
     rules*: seq[XlCfRule]
 
+  XlTableColumn* = object
+    ## One `<tableColumn>` in a worksheet table.
+    id*: int = -1
+    name*: string
+    totalsRowFunction*: string
+    totalsRowLabel*: string
+
+  XlTableStyleInfo* = object
+    ## A `<tableStyleInfo>` record. Empty `name` means no explicit style.
+    name*: string
+    showFirstColumn*: bool = false
+    showLastColumn*: bool = false
+    showRowStripes*: bool = false
+    showColumnStripes*: bool = false
+
+  XlTable* = object
+    ## A worksheet table read from a related `tableN.xml` part.
+    id*: int = -1
+    name*: string
+    displayName*: string
+    reference*: string
+      ## Raw A1 reference of the table.
+    autoFilterRef*: string
+      ## Raw `<autoFilter ref>` inside the table, empty when absent.
+    columns*: seq[XlTableColumn]
+    styleInfo*: XlTableStyleInfo
+    totalsRowShown*: bool = false
+    hasExtensions*: bool = false
+      ## Whether a table-level `<extLst>` was present in the source part.
+    partName*: string
+      ## OPC part that supplied this table.
+
   XlDefinedName* = object
     ## A workbook-scoped or sheet-scoped defined name.
     name*: string
@@ -582,6 +615,8 @@ type
       ## Data validation rules from `<dataValidations>`.
     conditionalFormatting*: seq[XlConditionalFormatting]
       ## Conditional formatting blocks from `<conditionalFormatting>`.
+    tables*: seq[XlTable]
+      ## Tables from the worksheet's table relationships.
     hasExtensions*: bool = false
       ## Whether a worksheet-level `<extLst>` was present in the source sheet.
     extensionXml*: string
@@ -1767,12 +1802,81 @@ proc sharedStringRiches*(reader: XlReader, index: int): XlRiches =
     let data = cast[ptr UncheckedArray[byte]](reader.sharedMemFile.mem)
     discard decodeSharedString(data, reader.sharedSpans[index], result)
 
+proc tableAttrInt(node: XlSpandomNode, name, part: string): int =
+  let value = node.attrValue(name)
+  if value.len == 0: return -1
+  try:
+    result = parseInt(value)
+  except ValueError:
+    failStream("invalid table attribute " & name & " in " & part)
+
+proc tableAttrBool(node: XlSpandomNode, name: string): bool =
+  let value = node.attrValue(name)
+  result = value == "1" or value == "true"
+
+proc parseTablePart(partName, xml: string): XlTable =
+  ## Parse one small `tableN.xml` part into typed table metadata.
+  var doc: XlXmlSpanDom
+  try:
+    doc = parseSpandom(xml)
+  except CatchableError:
+    failStream("invalid table XML in " & partName)
+  let root = doc.root
+  if root.localName != "table":
+    failStream("table part root is not <table> in " & partName)
+  result.partName = partName
+  result.id = root.tableAttrInt("id", partName)
+  result.name = root.attrValue("name")
+  result.displayName = root.attrValue("displayName")
+  result.reference = root.attrValue("ref")
+  result.totalsRowShown = root.tableAttrBool("totalsRowShown")
+  result.hasExtensions = root.findChild("extLst") != nil
+  if result.id < 1 or result.name.len == 0 or result.displayName.len == 0 or
+     result.reference.len == 0:
+    failStream("table part is missing required attributes in " & partName)
+  discard parseCellRange(result.reference)
+  for child in root.children:
+    if child.name.len == 0:
+      continue
+    case child.localName
+    of "autoFilter":
+      result.autoFilterRef = child.attrValue("ref")
+      if result.autoFilterRef.len > 0:
+        discard parseCellRange(result.autoFilterRef)
+    of "tableColumns":
+      for columnNode in child.children:
+        if columnNode.name.len == 0 or columnNode.localName != "tableColumn":
+          continue
+        result.columns.add XlTableColumn(
+          id: columnNode.tableAttrInt("id", partName),
+          name: columnNode.attrValue("name"),
+          totalsRowFunction: columnNode.attrValue("totalsRowFunction"),
+          totalsRowLabel: columnNode.attrValue("totalsRowLabel"))
+    of "tableStyleInfo":
+      result.styleInfo = XlTableStyleInfo(
+        name: child.attrValue("name"),
+        showFirstColumn: child.tableAttrBool("showFirstColumn"),
+        showLastColumn: child.tableAttrBool("showLastColumn"),
+        showRowStripes: child.tableAttrBool("showRowStripes"),
+        showColumnStripes: child.tableAttrBool("showColumnStripes"))
+    else: discard
+
+proc loadTables(reader: XlReader, sheet: XlStreamSheet) =
+  ## Read small table parts related to `sheet` without touching `sheetData`.
+  for rel in reader.pkg.relationships(sheet.part):
+    if rel.mode != tmInternal or not rel.kind.endsWith("/table"):
+      continue
+    if not reader.pkg.hasPart(rel.target):
+      failStream("table relationship target not found: " & rel.target)
+    sheet.tables.add parseTablePart(rel.target, reader.pkg.readPart(rel.target))
+
 proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
   ## Read `<dimension>`, `<sheetPr>`, `<sheetFormatPr>`, `<cols>`,
   ## `<sheetViews>`, `<autoFilter>`, `<mergeCells>`, `<dataValidations>`,
   ## `<conditionalFormatting>` and page settings in one bounded pass. The
   ## `sheetData` elements are ignored here, so memory use does not depend on the
-  ## number of cells.
+  ## number of cells. Table parts are read through worksheet relationships in
+  ## a separate bounded pass.
   var
     stream = reader.pkg.openPartStream(sheet.part)
     tokenizer = newXmlTokenizer()
@@ -2143,6 +2247,7 @@ proc openReader*(path: string, options = defaultReaderOptions()): XlReader =
     result.loadSharedStrings(workbookPart)
     if result.options.readSheetMetadata:
       for sheet in result.sheets:
+        result.loadTables(sheet)
         result.loadSheetMetadata(sheet)
   except CatchableError:
     result.cleanupSharedStrings()
