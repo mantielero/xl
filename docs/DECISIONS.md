@@ -4,6 +4,25 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.3c conditional formatting compatibility
+
+- **Decision:** extend `XlCfRule` with `bottom`, `aboveAverage`, `equalAverage`
+  and `stdDev` and let `setConditionalFormatting` write the five compatibility
+  kinds present in the licensed openpyxl fixture: `containsText`, `top10`,
+  `aboveAverage`, `duplicateValues` and `uniqueValues`. `top10` attributes are
+  emitted as `percent`, `bottom`, `rank`; `aboveAverage` attributes as
+  `aboveAverage`, `equalAverage`, `stdDev`. Only an unrecognised `xcfUnknown`
+  rule is rejected. The parity test now writes all 30 fixture blocks back with
+  their original x14 extensions.
+- **Discarded alternative:** keep compatibility rules opaque and require
+  callers to use `writeSheetElement` for them. That would force every typed
+  round-trip to fall back to raw XML and would prevent a single
+  `setConditionalFormatting` call from reproducing the fixture.
+- **Reason:** the fixture already exercises every compatibility attribute
+  combination, so the fields are justified by observed data rather than by
+  guessing the full ECMA-376 schema. The writer still omits schema defaults,
+  and no new fixture or dependency is needed.
+
 ## 2026-11-29 — Phase 5.3b conditional formatting core
 
 - **Decision:** add typed conditional formatting records to the streaming

@@ -93,9 +93,11 @@ sub-tasks are merged.
   `tests/unit/tconditionalFormatting.nim` cover the licensed openpyxl fixture,
   XML parity of core rules and both extension levels, escaped round-trips,
   custom cfvo types, validation errors and legacy preservation.
-- [ ] **5.3c Conditional formatting compatibility** — keep `containsText`,
-  `top10`, `aboveAverage`, `duplicateValues` and `uniqueValues` rules from the
-  licensed openpyxl fixture without loss.
+- [x] **5.3c Conditional formatting compatibility** — writable `containsText`,
+  `top10`, `aboveAverage`, `duplicateValues` and `uniqueValues` rules. `top10`
+  keeps `percent`, `bottom` and `rank`; `aboveAverage` keeps `aboveAverage`,
+  `equalAverage` and `stdDev`. The XML parity test now round-trips all 30
+  blocks from the licensed openpyxl fixture, including x14 extensions.
 - [ ] **5.3d Defined names and rules coexistence** — verify that custom and
   built-in names share one `<definedNames>` block with rule features; reference
   rewriting stays in Phase 7.

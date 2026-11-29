@@ -1,5 +1,9 @@
 Unreleased
 ----------
+* Add Phase 5.3c conditional formatting compatibility. `setConditionalFormatting`
+  now writes `containsText`, `top10`, `aboveAverage`, `duplicateValues` and
+  `uniqueValues` rules, preserving their comparison and average attributes.
+  The parity test round-trips all 30 rules in the openpyxl fixture.
 * Add Phase 5.3b conditional formatting core. The streaming reader exposes
   typed `XlConditionalFormatting` and `XlCfRule` records; the writer adds
   `setConditionalFormatting` and `setWorksheetExtensions`. x14 `<extLst>`
