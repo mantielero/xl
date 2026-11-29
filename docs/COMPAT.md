@@ -15,6 +15,7 @@ not as available functionality. The matrix follows the feature list in
 | Typed mapping | `xl/typemap` | `toSheet[T]` / `fromSheet[T]` for objects and tuples, `Option[T]`, `DateTime` and `Time`. |
 | Autofit | `xl/util/autofit` | Embedded Calibri/Arial metrics, ECMA-376 column widths and line-break row heights. |
 | OPC and XML core | `xl/opc`, `xl/zipio`, `xl/xmlio` | Raw parts, dirty tracking, ZIP64/deflate, pull tokenizer and small-part DOM. |
+| Style document | `xl/styles` | Span-based access to `cellXfs`, named styles, `dxfs`, indexed colors and theme colors of an existing workbook. |
 | CLI | `tools/xl_cli.nim` | `info`, `dump`, `to-csv`, `diff` and `validate`, also available as pure functions. |
 
 There are three ways to handle a file:
@@ -46,7 +47,8 @@ limits or only as raw XML; **No** = no API; **N/A** = not a read/write feature.
 | Rich strings | Partial | Partial | Partial (OPC) | Legacy exposes a limited `rPr` subset; the streaming reader decodes text only. OPC keeps the original part. |
 | Formulas: normal, shared, array, cached value | Yes | Partial | Partial (OPC) | Reader expands shared formulas and reports `formulaType`, `formulaRef`, `sharedIndex` and `cachedValue`. Writer emits plain formula text only. |
 | Dates: built-in/custom formats, 1900 and 1904, ISO `t="d"` | Yes | Partial | Partial | `dateTimeValue` / `timeValue`; typed mapping serializes `DateTime` and `Time` as UTC serials. |
-| Styles: fonts, fills, borders, alignment, protection, number formats | Yes | Yes | Partial | Legacy exposes the full `XlStyle`; the streaming registry deduplicates the same public type. `dxfs`, named styles and theme colors are opaque. |
+| Styles: fonts, fills, borders, alignment, protection, number formats | Yes | Yes | Partial | Legacy exposes the full `XlStyle`; the streaming registry deduplicates the same public type. Typed `dxfs` are still planned (5.1b). |
+| Style-sheet and theme metadata (`cellXfs`, `cellStyleXfs`, `dxfs`, named styles, indexed colors, theme slots) | Yes | Partial | Yes (OPC) | `xl/styles` reads these records and edits named styles, raw `dxfs`, indexed and theme colors. Unmodified subtrees and parts stay byte-identical. |
 | Hyperlinks | Partial | Partial | Partial (OPC) | Legacy handles external links; internal `location` links are not modelled. Raw `<hyperlinks>` can be emitted with `writeSheetElement`. |
 | Merged cells | Yes | Yes | Partial | Legacy `merge`/`unmerge`; streaming `mergedRangeAt`; writer accepts raw `sekMergeCells`. |
 | Insert/delete rows and columns | N/A | Yes | No | Cell values and merges move, but formulas, names, validation, tables, hyperlinks and drawing anchors are not rewritten (Phase 7). |

@@ -845,3 +845,22 @@ the code.
 - **Reason:** one executable example file is the smallest single source of truth
   and is already covered by all CI toolchains. The matrix is deliberately
   explicit about Phase 5–7 gaps so compatibility claims are auditable.
+
+## 2026-11-28 — Phase 5.1a style and theme document
+
+- **Decision:** `src/xl/styles.nim` uses `xmlio/spandom` to edit `xl/styles.xml`
+  and the theme part in place. `cellXfs`, `cellStyleXfs`, named styles, `dxfs`,
+  indexed colors and theme slots are read through small typed records; edits to
+  named styles, raw `dxfs`, indexed colors and theme colors mark only the
+  affected part dirty. Fragments parsed from another document are detached
+  (raw spans cleared and nodes marked dirty) before insertion, because spans
+  always refer to the source string of the DOM that parsed them.
+- **Discarded alternative:** parse style and theme XML with `std/xmltree`,
+  rebuild the whole part and save it. That would rewrite prefixes, attribute
+  order, whitespace and unknown `<extLst>` subtrees, breaking the lossless
+  guarantee. Keeping a single raw string per part would avoid corruption but
+  would not provide typed access to styles.
+- **Reason:** the span-based DOM already provides byte-identical serialization
+  for untouched subtrees, and the OPC dirty tracking leaves every other part
+  untouched. The split recorded in `docs/TODO.md` keeps typed format parsing
+  (5.1b), rich strings (5.1c) and writer integration (5.1d) as separate tasks.

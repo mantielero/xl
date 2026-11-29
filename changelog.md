@@ -1,5 +1,11 @@
 Unreleased
 ----------
+* Add Phase 5.1a style and theme document support in `src/xl/styles.nim`:
+  typed access to `cellXfs`, `cellStyleXfs`, named styles, `dxfs`, indexed
+  colors and theme color slots, with edits that preserve unmodified XML
+  subtrees and package parts byte-for-byte. `xmlio/spandom` gains a public
+  `serializeNode` helper, and `docs/TODO.md` records the remaining 5.1b–5.1d
+  tasks. Tests are in `tests/unit/tstyles.nim`.
 * Add Phase 4.4 compatibility documentation in `docs/COMPAT.md`. It records the
   final Phase 4 feature matrix for read, write and preserve-on-edit across the
   legacy, OPC, streaming and typed APIs, and lists the Phase 5–7 gaps. Add

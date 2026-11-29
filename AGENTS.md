@@ -159,6 +159,8 @@ Each task states its deliverable and verification. Mark it with `[x]` in this fi
 ### Phase 5 — Sheet functionality (ordered by value/cost)
 
 For each item: read, write and **preserve on edit**; round-trip and XML parity tests.
+Large items are split into committable sub-tasks in `docs/TODO.md`; an item is
+marked done only when all of its sub-tasks are merged.
 
 - [ ] **5.1 Full styles:** `cellXfs`, `dxfs`, named styles, theme and indexed colors, rich strings.
 - [ ] **5.2 View and page:** freeze and split panes, autofilter with filtered columns, hidden rows/columns, outline/grouping, page setup, headers/footers, print areas and titles.
