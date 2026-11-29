@@ -226,7 +226,7 @@ proc testLineChartWriterValidation(root: string) =
   chart.series = @[]
   expectWriteError(proc() = writer.setCharts(@[chart]))
   chart = chartsFromFixture(root / ChartFixture)[0]
-  chart.chartType = xctBar
+  chart.chartType = xctUnknown
   expectWriteError(proc() = writer.setCharts(@[chart]))
   chart = chartsFromFixture(root / ChartFixture)[0]
   chart.anchor.kind = xiakUnknown
@@ -234,6 +234,86 @@ proc testLineChartWriterValidation(root: string) =
   writer.setCharts(@[chartsFromFixture(root / ChartFixture)[0]])
   expectWriteError(proc() = writer.setCharts(@[chart]))
   writer.close()
+  removeFile(path)
+
+proc testChartTypeRoundTrip(root: string) =
+  let base = chartsFromFixture(root / ChartFixture)[0]
+  let types = [xctBar, xctLine, xctPie, xctScatter]
+  let elements = ["barChart", "lineChart", "pieChart", "scatterChart"]
+  var charts: seq[XlChart] = @[]
+  for i, kind in types:
+    var chart = base
+    chart.chartType = kind
+    charts.add chart
+  let path = tempPath("written-chart-types")
+  var writer = openStreamingWriter(path, "Sheet1",
+    XlWriteOptions(compression: false))
+  writer.setCharts(charts)
+  writer.close()
+  for i, kind in types:
+    let part = "xl/charts/chart" & $(i + 1) & ".xml"
+    doAssert partText(path, part).contains("<c:" & elements[i])
+  let written = chartsFromFixture(path)
+  doAssert written.len == 4
+  for i, kind in types:
+    doAssert written[i].chartType == kind
+    doAssert written[i].title == base.title
+    doAssert written[i].series.len == base.series.len
+    doAssert written[i].series[0].nameRef == base.series[0].nameRef
+    doAssert written[i].series[0].categoryRef == base.series[0].categoryRef
+    doAssert written[i].series[0].valueRef == base.series[0].valueRef
+  removeFile(path)
+
+proc relationshipIds(path, part: string): seq[string] =
+  let pkg = openPackage(path)
+  defer: pkg.close()
+  for rel in pkg.relationships(part):
+    result.add rel.id
+
+proc testChartCoexistence(root: string) =
+  let chart = chartsFromFixture(root / ChartFixture)[0]
+  let zip = openZip(root / "tests/fixtures/libxlsxwriter/image04.xlsx")
+  defer: zip.close()
+  var image = XlImage(
+    anchor: XlImageAnchor(kind: xiakOneCell, fromCol: 1, fromRow: 2,
+                          fromColOffset: 0, fromRowOffset: 0),
+    mediaType: "image/bmp", data: zip.readEntry("xl/media/image1.bmp"))
+  let table = XlTable(id: 1, name: "Items", displayName: "Items",
+    reference: "A1:B2", columns: @[XlTableColumn(id: 1, name: "A"),
+                                   XlTableColumn(id: 2, name: "B")])
+  let comment = XlComment(reference: "D1", author: "Reviewer", authorId: 0,
+                          text: "Note")
+  let path = tempPath("written-coexistence")
+  var writer = openStreamingWriter(path, "Sheet1",
+    XlWriteOptions(compression: false))
+  writer.setCharts(@[chart])
+  writer.setImages(@[image])
+  writer.setTables(@[table])
+  writer.setComments(@[comment])
+  writer.close()
+
+  let ids = relationshipIds(path, "xl/worksheets/sheet1.xml")
+  doAssert ids.len == 4
+  for i in 0 ..< ids.len:
+    for j in i + 1 ..< ids.len:
+      doAssert ids[i] != ids[j]
+  doAssert childFragment(path, "xl/worksheets/sheet1.xml", "drawing").contains(
+    "r:id=\"" & ids[0] & "\"")
+  doAssert hasRelationshipSuffix(path, "xl/drawings/drawing1.xml", "/chart",
+    "xl/charts/chart1.xml")
+  doAssert hasRelationshipSuffix(path, "xl/drawings/drawing1.xml", "/image",
+    "xl/media/image1.bmp")
+  doAssert hasRelationshipSuffix(path, "xl/worksheets/sheet1.xml", "/table",
+    "xl/tables/table1.xml")
+  doAssert hasRelationshipSuffix(path, "xl/worksheets/sheet1.xml", "/comments",
+    "xl/comments1.xml")
+
+  let reader = openReader(path)
+  defer: reader.close()
+  doAssert reader.sheet(0).charts.len == 1
+  doAssert reader.sheet(0).images.len == 1
+  doAssert reader.sheet(0).tables.len == 1
+  doAssert reader.sheet(0).comments.len == 1
   removeFile(path)
 
 proc testTypedCharts(root: string) =
@@ -334,6 +414,8 @@ when isMainModule:
   testTypedCharts(root)
   testChartDataOption(root)
   testLineChartWriter(root)
+  testChartTypeRoundTrip(root)
+  testChartCoexistence(root)
   testLineChartWriterValidation(root)
   testMalformedChart(root)
   testChartOnlyDrawing(root)

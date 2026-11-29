@@ -1891,13 +1891,14 @@ proc setImages*(writer: XlStreamingWriter,
     mediaTypes[i] = mediaTypeFor(image, extensions[i])
     validateImageAnchor(image)
 
-  let drawingId = writer.allocRelId()
-  writer.rels.add XlSheetRelationship(
-    id: drawingId, kind: DocumentRelationships & "/drawing",
-    target: "../drawings/drawing1.xml")
-  writer.writeSheetElement(sekDrawing,
-    "<drawing r:id=\"" & drawingId & "\" xmlns:r=\"" &
-    DocumentRelationships & "\"/>")
+  if writer.images.len == 0 and writer.charts.len == 0:
+    let drawingId = writer.allocRelId()
+    writer.rels.add XlSheetRelationship(
+      id: drawingId, kind: DocumentRelationships & "/drawing",
+      target: "../drawings/drawing1.xml")
+    writer.writeSheetElement(sekDrawing,
+      "<drawing r:id=\"" & drawingId & "\" xmlns:r=\"" &
+      DocumentRelationships & "\"/>")
   for i, image in images:
     writer.images.add image
     writer.imageExtensions.add extensions[i]
@@ -1929,26 +1930,51 @@ proc addChartSeries(result: var string, series: readerTypes.XlChartSeries,
   addEscapedText(result, series.valueRef)
   result.add("</c:f></c:numRef></c:val></c:ser>")
 
-proc lineChartXml(chart: readerTypes.XlChart): string =
-  ## Serialize one line chart with the schema-ordered elements Excel expects.
+proc chartXml(chart: readerTypes.XlChart): string =
+  ## Serialize one chart with the schema-ordered elements Excel expects.
+  let chartElement =
+    case chart.chartType
+    of readerTypes.xctBar: "barChart"
+    of readerTypes.xctPie: "pieChart"
+    of readerTypes.xctScatter: "scatterChart"
+    else: "lineChart"
+  let axesXml =
+    case chart.chartType
+    of readerTypes.xctPie: ""
+    else:
+      "<c:catAx><c:axId val=\"1\"/><c:scaling><c:orientation " &
+      "val=\"minMax\"/></c:scaling><c:delete val=\"0\"/>" &
+      "<c:axPos val=\"b\"/><c:crossAx val=\"2\"/></c:catAx>" &
+      "<c:valAx><c:axId val=\"2\"/><c:scaling><c:orientation " &
+      "val=\"minMax\"/></c:scaling><c:delete val=\"0\"/>" &
+      "<c:axPos val=\"l\"/><c:crossAx val=\"1\"/></c:valAx>"
+  var plotExtras: string
+  case chart.chartType
+  of readerTypes.xctBar:
+    plotExtras = "<c:barDir val=\"col\"/><c:grouping val=\"clustered\"/>" &
+                 "<c:varyColors val=\"0\"/>"
+  of readerTypes.xctPie:
+    plotExtras = "<c:varyColors val=\"0\"/>"
+  of readerTypes.xctScatter:
+    plotExtras = "<c:scatterStyle val=\"lineMarker\"/><c:varyColors val=\"0\"/>"
+  else:
+    plotExtras = "<c:grouping val=\"standard\"/><c:varyColors val=\"0\"/>"
   result = newStringOfCap(512 + 512 * chart.series.len)
   result.add(XmlHeader & "<c:chartSpace xmlns:c=\"" & ChartNamespace &
              "\" xmlns:a=\"" & DrawingMlNamespace & "\" xmlns:r=\"" &
              DocumentRelationships & "\"><c:lang val=\"en-US\"/>" &
              "<c:roundedCorners val=\"0\"/><c:chart>")
   result.addChartTitle(chart)
-  result.add("<c:plotArea><c:layout/><c:lineChart>" &
-             "<c:grouping val=\"standard\"/><c:varyColors val=\"0\"/>")
+  result.add("<c:plotArea><c:layout/><c:" & chartElement & ">" & plotExtras)
   for i, series in chart.series:
     result.addChartSeries(series, i)
-  result.add("<c:marker val=\"1\"/><c:smooth val=\"0\"/>" &
-             "<c:axId val=\"1\"/><c:axId val=\"2\"/></c:lineChart>" &
-             "<c:catAx><c:axId val=\"1\"/><c:scaling><c:orientation " &
-             "val=\"minMax\"/></c:scaling><c:delete val=\"0\"/>" &
-             "<c:axPos val=\"b\"/><c:crossAx val=\"2\"/></c:catAx>" &
-             "<c:valAx><c:axId val=\"2\"/><c:scaling><c:orientation " &
-             "val=\"minMax\"/></c:scaling><c:delete val=\"0\"/>" &
-             "<c:axPos val=\"l\"/><c:crossAx val=\"1\"/></c:valAx>" &
+  case chart.chartType
+  of readerTypes.xctLine:
+    result.add("<c:marker val=\"1\"/><c:smooth val=\"0\"/>")
+  else: discard
+  if chart.chartType != readerTypes.xctPie:
+    result.add("<c:axId val=\"1\"/><c:axId val=\"2\"/>")
+  result.add("</c:" & chartElement & ">" & axesXml &
              "</c:plotArea><c:legend><c:legendPos val=\"r\"/>" &
              "<c:layout/><c:overlay val=\"0\"/></c:legend>" &
              "<c:plotVisOnly val=\"1\"/><c:dispBlanksAs val=\"gap\"/>" &
@@ -2070,7 +2096,7 @@ proc chartDrawingRelsXml(images: openArray[readerTypes.XlImage],
 
 proc setCharts*(writer: XlStreamingWriter,
                 charts: openArray[readerTypes.XlChart]) =
-  ## Write line charts with their drawing part and package bookkeeping.
+  ## Write bar/column, line, pie and scatter charts with their drawing part.
   ##
   ## Charts and images share `xl/drawings/drawing1.xml` and one schema-ordered
   ## `<drawing>` worksheet element. Call this and `setImages` before `close`;
@@ -2083,8 +2109,8 @@ proc setCharts*(writer: XlStreamingWriter,
   if charts.len == 0:
     failWrite("setCharts needs at least one chart")
   for chart in charts:
-    if chart.chartType != readerTypes.xctLine:
-      failWrite("only line charts can be written")
+    if chart.chartType == readerTypes.xctUnknown:
+      failWrite("unknown chart types cannot be written")
     if chart.series.len == 0:
       failWrite("chart needs at least one series")
     case chart.anchor.kind
@@ -2624,8 +2650,7 @@ proc writePackageParts(writer: XlStreamingWriter, theme: bool) =
     writer.zip.addEntry("xl/media/image" & $(i + 1) & "." &
       writer.imageExtensions[i], image.data)
   for i, chart in writer.charts:
-    writer.zip.addEntry("xl/charts/chart" & $(i + 1) & ".xml",
-      lineChartXml(chart))
+    writer.zip.addEntry("xl/charts/chart" & $(i + 1) & ".xml", chartXml(chart))
   for i, table in writer.tables:
     writer.zip.addEntry("xl/tables/table" & $(i + 1) & ".xml",
       tableXml(table))
