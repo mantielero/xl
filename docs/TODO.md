@@ -237,9 +237,10 @@ sub-tasks are merged.
   licensed fixture. The bytes survive a legacy edit; `save` now selects
   `macroEnabled.main+xml` for `.xlsm` paths while `.xlsx` and `.xltx` keep their
   existing MIME types.
-- [ ] **5.8c Pivot tables and caches** — synthesize pivot table/cache parts and
-  relationships from a licensed fixture, and pin preservation across a legacy
-  edit.
+- [x] **5.8c Pivot tables and caches** — `tests/unit/tpreserve.nim` synthesizes
+  a full pivot table/cache/records chain from the licensed empty workbook and
+  pins all five parts, four relationships and three content types across a
+  legacy edit. No library change was needed.
 - [ ] **5.8d Slicers, controls and embedded objects** — synthesize slicer,
   form-control, ActiveX and OLE parts from licensed fixtures and pin their
   preservation across a legacy edit.

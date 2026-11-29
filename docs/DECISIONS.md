@@ -4,6 +4,17 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.8c pivot preservation
+
+- **Decision:** synthesize a pivot table, cache definition, cache records and
+  their relationship chain from the licensed `calamine/empty_sheet.xlsx` fixture
+  and pin them in `tests/unit/tpreserve.nim`. No library change was needed.
+- **Discarded alternative:** download a pivot workbook or add a typed pivot
+  reader in this phase.
+- **Reason:** the legacy editor already copies opaque parts and relationships
+  byte for byte, so a synthetic chain proves preservation without a new fixture
+  or new API surface.
+
 ## 2026-11-29 — Phase 5.8b macro-enabled MIME type
 
 - **Decision:** legacy `save` maps `.xlsm` paths to

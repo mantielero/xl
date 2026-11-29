@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Pin Phase 5.8c pivot preservation: pivot table, cache definition, cache
+  records and their relationship chain survive a legacy cell edit byte for
+  byte.
 * Preserve macro-enabled workbooks on edit: `vbaProject.bin` bytes,
   relationships and content types are kept, and legacy `save` now selects the
   macro-enabled workbook MIME for `.xlsm` paths.
