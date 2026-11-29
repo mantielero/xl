@@ -134,8 +134,8 @@ sub-tasks are merged.
   verifies with the licensed `openpyxl/comments.xlsx` fixture that a legacy
   cell edit keeps every `commentsN.xml` and `vmlDrawingN.vml` part
   byte-identical and keeps both `<legacyDrawing>` fragments, relationships and
-  content types semantically. `XlSheet.copy` still drops drawing links and is
-  tracked separately.
+  content types semantically. `XlSheet.copy` drops drawing links by the
+  contract pinned in 5.6f.
 - [x] **5.5b Typed legacy note reader** — `XlComment` and `sheet.comments`
   expose authors, cell references, author ids, shape ids, part names and decoded
   run text from `.../comments` relationships. `tests/unit/tcomments.nim` checks
@@ -191,6 +191,7 @@ sub-tasks are merged.
   relationships, while the source keeps drawing, comment and media parts byte
   for byte. `tests/unit/timages.nim` pins this with the licensed image and
   comment fixtures; deep OPC cloning stays out of scope.
-- [ ] **5.6g Documentation closeout** — update `docs/COMPAT.md`,
-  `docs/DECISIONS.md`, `changelog.md`, `AGENTS.md` and `docs/TODO.md` only after
-  the preceding tasks pass.
+- [x] **5.6g Documentation closeout** — `docs/COMPAT.md` records read, write
+  and preservation support for images, `tests/PARITY.md` lists the parity
+  checks, and the phase is marked complete in `AGENTS.md`. Chart creation and
+  deep drawing clones remain separate tasks.

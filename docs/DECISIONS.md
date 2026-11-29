@@ -4,6 +4,18 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.6 closeout
+
+- **Decision:** mark Phase 5.6 complete with image preservation, typed reading,
+  strict header dimensions, streaming image writing and a pinned
+  `XlSheet.copy` contract. No new dependencies or binary fixtures were added.
+- **Discarded alternative:** claim general drawing or chart creation from the
+  image writer. `setImages` only emits pictures with the three tested anchor
+  kinds; chart XML stays opaque and chart creation belongs to Phase 5.7.
+- **Reason:** every sub-task has a round-trip or XML parity test, local
+  `nimble test`, `nimble example`, Nim 2.0.16 and ASan/UBSan runs are green, and
+  the remaining limits are documented instead of hidden.
+
 ## 2026-11-29 — Phase 5.6f `XlSheet.copy` drawing contract
 
 - **Decision:** keep the documented behaviour: `XlSheet.copy` removes

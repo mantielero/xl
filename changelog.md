@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Close Phase 5.6 images. The feature matrix, parity list and phase checklist
+  now record image preservation, typed reading, header sizes, `setImages` and
+  the `XlSheet.copy` contract.
 * Pin Phase 5.6f `XlSheet.copy` drawing behaviour. Copied sheets drop drawings
   and legacy drawings while the original keeps its image and note parts byte for
   byte. Tests are in `tests/unit/timages.nim`.

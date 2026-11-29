@@ -80,6 +80,7 @@ documents onto the elements and attributes the writer owns:
 | Typed image geometry | `libxlsxwriter/image04.xlsx` and synthetic anchors | `drawing1.xml`, drawing relationships, media parts | `XlImage` geometry, anchor kind, media part/content type and raw XML match the source anchors; media bytes match when `readImageData` is enabled |
 | Image header dimensions | synthetic PNG/JPEG/GIF headers and licensed `image1.bmp` | media bytes | `imageSize` reports 2×3 for synthetic headers, 32×32 for the licensed BMP and top-down BMP height as positive; malformed or unknown bytes follow the documented contract |
 | Streaming image writer | `libxlsxwriter/image04.xlsx` and synthetic anchors | `drawing1.xml`, drawing relationships, `image1.bmp`, `<drawing>`, content types | generated drawing and worksheet fragment match the fixture semantically; all anchor kinds round-trip, extents can be derived from headers and relationship ids coexist with tables and notes |
+| Sheet copy drawing contract | `libxlsxwriter/image04.xlsx` and `openpyxl/comments.xlsx` | `drawing1.xml`, drawing relationships, `image1.bmp`, `comments1.xml`, `vmlDrawing1.vml`, worksheet `<drawing>`/`<legacyDrawing>` | copied sheet has no drawing element or relationships; source drawing, note and media parts stay byte-identical and both files still load |
 
 Raw worksheet fragments (`mergeCells`, `tableParts`) are written verbatim by
 `writeSheetElement`; typed setters additionally emit `dataValidations` and core
