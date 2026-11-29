@@ -30,3 +30,25 @@ sub-tasks are merged.
   package emits the theme relation and override. Tests in
   `tests/unit/twriterstyles.nim` check parity against openpyxl fixtures with
   named styles and 164 differential formats.
+
+## Phase 5.2 — View and page
+
+- [x] **5.2a Sheet views and panes** — typed `<sheetView>`, `<pane>` and
+  `<selection>` metadata in the streaming reader, `writeSheetViews` and
+  `freezePanes` in the writer, and schema-positioned emission through
+  `sekSheetViews`. Unrecognised attributes and children remain preserved on
+  the OPC and legacy paths. Tests in `tests/unit/tviews.nim` cover frozen and
+  split panes, reader round-trip and XML parity with `openpyxl/sample.xlsx`.
+- [ ] **5.2b AutoFilter** — typed read/write of worksheet `<autoFilter>` and
+  filtered columns, preserving `_xlnm._FilterDatabase` and x14 extensions.
+  Tests need a sheet-level autofilter fixture or a generated reference part.
+- [ ] **5.2c Hidden rows/columns and outline** — writer options for hidden and
+  grouped rows/columns, typed legacy setters and `sheetPr/outlinePr` handling.
+  Extend `tstream`, `tautofit` and `troundtrip`.
+- [ ] **5.2d Page setup, margins, headers and footers** — typed wrappers over
+  `sekPrintOptions`, `sekPageMargins`, `sekPageSetup` and `sekHeaderFooter`,
+  including escaped `oddHeader`/`oddFooter` content; XML parity against
+  Excel/ClosedXML fixtures.
+- [ ] **5.2e Print areas and titles** — workbook-level defined-name writing in
+  the streaming writer and typed `printArea`/`printTitles` readers, while
+  preserving unrelated names.

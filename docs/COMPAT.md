@@ -1,6 +1,6 @@
 # Compatibility and feature matrix
 
-Status: 2026-11-29, after Phases 0–4 and Phase 5.1a–5.1d. This document describes what the current
+Status: 2026-11-29, after Phases 0–4, Phase 5.1a–5.1d and Phase 5.2a. This document describes what the current
 repository actually supports; items planned for Phases 5–7 are listed as gaps,
 not as available functionality. The matrix follows the feature list in
 `AGENTS.md` section 2 and the baseline findings in `docs/AUDIT.md`.
@@ -10,8 +10,8 @@ not as available functionality. The matrix follows the feature list in
 | Layer | Module | Purpose |
 | --- | --- | --- |
 | Legacy DOM API | `xl` (`src/xl/legacy.nim`) | Create, load, edit and save a whole workbook with the original public API. |
-| Streaming reader | `xl/reader` | Bounded-memory row iteration, three `sharedStrings` modes, dates, formulas and sheet metadata. |
-| Streaming writer | `xl/writer` | Constant-memory worksheets, format registry, schema-order elements, limits and shortest round-trip numbers. |
+| Streaming reader | `xl/reader` | Bounded-memory row iteration, three `sharedStrings` modes, dates, formulas and sheet metadata, including sheet views and panes. |
+| Streaming writer | `xl/writer` | Constant-memory worksheets, format registry, schema-order elements, typed sheet views and panes, limits and shortest round-trip numbers. |
 | Typed mapping | `xl/typemap` | `toSheet[T]` / `fromSheet[T]` for objects and tuples, `Option[T]`, `DateTime` and `Time`. |
 | Autofit | `xl/util/autofit` | Embedded Calibri/Arial metrics, ECMA-376 column widths and line-break row heights. |
 | OPC and XML core | `xl/opc`, `xl/zipio`, `xl/xmlio` | Raw parts, dirty tracking, ZIP64/deflate, pull tokenizer and small-part DOM. |
@@ -55,7 +55,7 @@ limits or only as raw XML; **No** = no API; **N/A** = not a read/write feature.
 | Hyperlinks | Partial | Partial | Partial (OPC) | Legacy handles external links; internal `location` links are not modelled. Raw `<hyperlinks>` can be emitted with `writeSheetElement`. |
 | Merged cells | Yes | Yes | Partial | Legacy `merge`/`unmerge`; streaming `mergedRangeAt`; writer accepts raw `sekMergeCells`. |
 | Insert/delete rows and columns | N/A | Yes | No | Cell values and merges move, but formulas, names, validation, tables, hyperlinks and drawing anchors are not rewritten (Phase 7). |
-| Freeze and split panes | Partial | Partial | Yes (OPC) | Preserved as raw `sheetViews`; no typed pane API yet. |
+| Freeze and split panes | Yes | Yes | Yes (OPC) | `XlSheetView`, `XlPane` and `XlSelection` expose typed read data; `writeSheetViews` and `freezePanes` emit schema-ordered fragments. OPC preserves unknown view attributes and children. |
 | AutoFilter | Partial | Partial | Yes (OPC) | Preserved as raw XML; filter criteria are not modelled. |
 | Data validation | Partial | Partial | Yes (OPC) | Preserved as raw XML; ranges are not adjusted on insert/delete. |
 | Conditional formatting, including x14 extensions | Partial | Partial | Yes (OPC) | Raw `sekConditionalFormatting` can be emitted; extension subtrees survive OPC edits. |

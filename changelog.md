@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Add Phase 5.2a sheet views and panes. The streaming reader exposes
+  `XlSheetView`, `XlPane` and `XlSelection`; the writer adds `writeSheetViews`
+  and `freezePanes`. Tests are in `tests/unit/tviews.nim`.
 * Add Phase 5.1d writer style integration. `XlWriteOptions.stylesDocument`
   lets a streaming writer reuse an existing style document: `registerStyle`
   preserves equal ids, `close` writes the serialized styles and theme, and the

@@ -4,6 +4,29 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.2a sheet views and panes
+
+- **Decision:** define `XlSheetView`, `XlPane`, `XlSelection`, `XlPaneState`
+  and `XlPanePosition` in `xl/reader`. `loadSheetMetadata` parses them on
+  tokenizer events alongside dimensions, columns and merges. The writer
+  imports those types and exposes `writeSheetViews` plus the `freezePanes`
+  convenience helper; both emit one `<sheetViews>` fragment through the
+  existing `sekSheetViews` slot. Boolean and integer attributes matching
+  their schema defaults are omitted, and whole-number split positions are
+  written without a trailing `.0`.
+- **Discarded alternative:** extend the legacy DOM only. That would preserve
+  views on ordinary edits but give neither bounded-memory reads nor typed
+  creation in the streaming writer. A second alternative was a new standalone
+  view module re-exported by both layers; it would add another public module
+  and duplicate exports for a small group of types that naturally belongs to
+  worksheet metadata.
+- **Reason:** the reader already owns worksheet metadata parsing, and the
+  writer already owns schema-positioned emission. The OPC and legacy paths
+  continue to copy unrecognised view attributes and children unchanged, while
+  new files get typed frozen or split panes. Parity is checked against the
+  openpyxl frozen-pane fixture; typed reads are also checked on the calamine
+  date fixture.
+
 ## 2026-11-29 — Phase 5.1d writer style integration
 
 - **Decision:** add `XlWriteOptions.stylesDocument`. When it is set,
