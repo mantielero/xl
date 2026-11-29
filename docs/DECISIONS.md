@@ -4,6 +4,27 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.6e streaming image writer
+
+- **Decision:** `setImages` reuses the reader's `XlImage` records and writes one
+  `xl/drawings/drawing1.xml`, one drawing relationship part, sequential
+  `xl/media/imageN.ext` parts, unique content-type defaults, a drawing override
+  and a schema-ordered worksheet `<drawing>`. Relationship ids come from the
+  same `relCount` allocator used by tables and comments. Extents are taken from
+  typed anchors or derived with `imageSize` at 96 DPI; cell anchors without
+  explicit EMU offsets use default Excel column and row sizes.
+- **Discarded alternative:** copy each reader's `rawXml` subtree verbatim and
+  rewrite embedded `r:embed` ids. That would preserve unknown drawing
+  extensions, but it couples new parts to source relationship ids and cannot
+  construct pictures from scratch. A generic chart/drawing writer was also
+  rejected as too broad for this task.
+- **Reason:** typed generation gives exact XML parity with the licensed
+  `libxlsxwriter/image04.xlsx` fixture and keeps the writer constant-memory.
+  Tests cover all three anchor kinds, header-derived extents, MIME extension
+  mapping, unique content types and coexistence with `setTables` and
+  `setComments`. The reader now explicitly initialises absent anchor fields to
+  -1 so a missing position cannot be mistaken for origin `(0, 0)`.
+
 ## 2026-11-29 — Phase 5.6d image dimension helpers
 
 - **Decision:** add a byte-only `imageSize` helper that reads PNG IHDR, JPEG SOF,

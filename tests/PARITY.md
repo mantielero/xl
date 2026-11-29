@@ -79,6 +79,7 @@ documents onto the elements and attributes the writer owns:
 | Synthetic anchors and headers | synthetic parts based on `libxlsxwriter/image04.xlsx` | `drawing1.xml`, drawing relationships, BMP/PNG/JPEG/GIF media, content types | `twoCellAnchor`, `oneCellAnchor` and `absoluteAnchor` parts and media bytes unchanged after edit; OPC metadata preserved semantically |
 | Typed image geometry | `libxlsxwriter/image04.xlsx` and synthetic anchors | `drawing1.xml`, drawing relationships, media parts | `XlImage` geometry, anchor kind, media part/content type and raw XML match the source anchors; media bytes match when `readImageData` is enabled |
 | Image header dimensions | synthetic PNG/JPEG/GIF headers and licensed `image1.bmp` | media bytes | `imageSize` reports 2×3 for synthetic headers, 32×32 for the licensed BMP and top-down BMP height as positive; malformed or unknown bytes follow the documented contract |
+| Streaming image writer | `libxlsxwriter/image04.xlsx` and synthetic anchors | `drawing1.xml`, drawing relationships, `image1.bmp`, `<drawing>`, content types | generated drawing and worksheet fragment match the fixture semantically; all anchor kinds round-trip, extents can be derived from headers and relationship ids coexist with tables and notes |
 
 Raw worksheet fragments (`mergeCells`, `tableParts`) are written verbatim by
 `writeSheetElement`; typed setters additionally emit `dataValidations` and core

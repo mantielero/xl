@@ -178,9 +178,14 @@ sub-tasks are merged.
   malformed headers raise `XlImageFormatError`. Tests in
   `tests/unit/timagedims.nim` cover synthetic headers, top-down BMP height,
   truncated/inconsistent fields and the licensed 32×32 BMP.
-- [ ] **5.6e Streaming image writer** — add `setImages` using the shared
-  relationship allocator, `sekDrawing`, media parts, content types and XML
-  parity against the licensed fixture, with coexistence tests.
+- [x] **5.6e Streaming image writer** — `setImages` writes `drawing1.xml`, its
+  relationships, media parts, content types and a schema-ordered `<drawing>`
+  element using the shared relationship allocator. Two-cell, one-cell and
+  absolute anchors are supported; missing extents come from `imageSize` at 96
+  DPI. `tests/unit/timages.nim` verifies XML parity with the licensed BMP
+  fixture, synthetic anchor round-trips, coexistence with tables and notes,
+  extent fallback and validation errors. It also pins unspecified reader
+  anchor fields to -1 instead of zero.
 - [ ] **5.6f `XlSheet.copy` decision** — either copy drawing relationships and
   media safely or keep and explicitly test the documented drop behaviour; do
   not bundle this riskier legacy change with the writer.

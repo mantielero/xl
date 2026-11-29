@@ -1,5 +1,9 @@
 Unreleased
 ----------
+* Add Phase 5.6e streaming image writing. `setImages` emits drawings, media,
+  relationships and content types with XML parity and coexistence with tables
+  and notes. Unspecified reader anchor fields are now -1 instead of zero. Tests
+  are in `tests/unit/timages.nim`.
 * Add Phase 5.6d image dimension helpers. `imageSize` reads PNG, JPEG, GIF and
   BMP headers with strict bounds and dedicated errors. Tests are in
   `tests/unit/timagedims.nim`.
