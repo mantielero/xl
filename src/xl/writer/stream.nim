@@ -221,8 +221,8 @@ type
     stringFile: File
     stringPath: string
     sheetDataStarted: bool
-    filterDatabase: string
-      ## A1 range of the hidden `_xlnm._FilterDatabase` name, when set.
+    definedNames: seq[readerTypes.XlDefinedName]
+      ## Defined names emitted in `xl/workbook.xml`, including built-in names.
     sheetElements: array[XlSheetElementKind, seq[string]]
     elementBytes: int
       ## Bounded size of the buffered worksheet elements around `sheetData`.
@@ -873,6 +873,38 @@ proc filterColumnXml(column: readerTypes.XlFilterColumn): string =
     result.add body
     result.add("</filterColumn>")
 
+proc sheetQualifier(writer: XlStreamingWriter): string =
+  "'" & writer.sheetName.replace("'", "''") & "'!"
+
+proc addDefinedName(writer: XlStreamingWriter, name, value: string,
+                    sheetIndex: int, hidden: bool) =
+  for i in 0 ..< writer.definedNames.len:
+    if writer.definedNames[i].name == name and
+       writer.definedNames[i].sheetIndex == sheetIndex:
+      writer.definedNames[i].value = value
+      writer.definedNames[i].hidden = hidden
+      return
+  writer.definedNames.add readerTypes.XlDefinedName(
+    name: name, value: value, sheetIndex: sheetIndex, hidden: hidden)
+
+proc setDefinedNames*(writer: XlStreamingWriter,
+                      names: openArray[readerTypes.XlDefinedName]) =
+  ## Add `names` to the workbook's defined names.
+  ##
+  ## A streaming workbook has one worksheet, so `sheetIndex` must be `-1`
+  ## (workbook scope) or `0`. Empty names and values are rejected; names and
+  ## values are escaped on write. Call this before `close`.
+  if writer.closed:
+    failWrite("writer is closed")
+  for item in names:
+    if item.name.len == 0 or item.value.len == 0:
+      failWrite("defined names need a name and a value")
+    if item.sheetIndex < -1 or item.sheetIndex > 0:
+      failWrite("defined name sheet index must be -1 or 0: " &
+                $item.sheetIndex)
+  for item in names:
+    writer.addDefinedName(item.name, item.value, item.sheetIndex, item.hidden)
+
 proc absoluteRangeText(rng: readerTypes.XlCellRange): string =
   ## Absolute A1 reference for a parsed range, as used by built-in names.
   result = "$" & columnName(rng.firstCol + 1) & "$" & $(rng.firstRow + 1)
@@ -881,6 +913,95 @@ proc absoluteRangeText(rng: readerTypes.XlCellRange): string =
     result.add columnName(rng.lastCol + 1)
     result.add('$')
     result.add $(rng.lastRow + 1)
+
+proc validPrintRange(range: readerTypes.XlCellRange): bool =
+  range.firstRow >= 0 and range.firstCol >= 0 and
+    range.lastRow >= range.firstRow and range.lastCol >= range.firstCol and
+    range.lastRow < MaxExcelRows and range.lastCol < MaxExcelColumns
+
+proc validTitleReference(value: string): bool =
+  if value.len < 4 or value[0] != '$':
+    return false
+  let colon = value.find(':')
+  if colon <= 1 or colon >= value.high:
+    return false
+  let first = value[0 ..< colon]
+  let last = value[colon + 1 .. ^1]
+  if first.len < 2 or first[0] != '$' or last.len < 2 or last[0] != '$':
+    return false
+  case first[1]
+  of '0' .. '9':
+    for part in [first, last]:
+      for digit in part[1 .. ^1]:
+        if digit notin {'0' .. '9'}: return false
+    let firstRow = parseInt(first[1 .. ^1])
+    let lastRow = parseInt(last[1 .. ^1])
+    result = firstRow >= 1 and firstRow <= lastRow and lastRow <= MaxExcelRows
+  of 'A' .. 'Z', 'a' .. 'z':
+    var firstCol = 0
+    var lastCol = 0
+    for part in [first, last]:
+      var column = 0
+      for letter in part[1 .. ^1]:
+        let digit =
+          if letter >= 'A' and letter <= 'Z': ord(letter) - ord('A') + 1
+          elif letter >= 'a' and letter <= 'z': ord(letter) - ord('a') + 1
+          else: return false
+        column = column * 26 + digit
+      if part == first: firstCol = column else: lastCol = column
+    result = firstCol >= 1 and firstCol <= lastCol and
+             lastCol <= MaxExcelColumns
+  else:
+    result = false
+
+proc setPrintArea*(writer: XlStreamingWriter,
+                   ranges: openArray[readerTypes.XlCellRange]) =
+  ## Define the worksheet print area with absolute A1 ranges.
+  ##
+  ## Each range is validated against the Excel sheet limits and qualified with
+  ## the writer's sheet name. This adds or replaces the hidden
+  ## `_xlnm.Print_Area` defined name in `xl/workbook.xml`.
+  if writer.closed:
+    failWrite("writer is closed")
+  if ranges.len == 0:
+    failWrite("print area needs at least one range")
+  var value = ""
+  for range in ranges:
+    if not validPrintRange(range):
+      failWrite("invalid print area range")
+    if value.len > 0:
+      value.add(',')
+    value.add(writer.sheetQualifier)
+    value.add(absoluteRangeText(range))
+  writer.addDefinedName("_xlnm.Print_Area", value, 0, true)
+
+proc setPrintTitles*(writer: XlStreamingWriter, rows, columns: string) =
+  ## Define repeat rows and columns for printing.
+  ##
+  ## Both arguments accept comma-separated absolute references such as
+  ## `$1:$1` or `$A:$C`; an empty string omits that group. At least one
+  ## reference must be supplied. This adds or replaces the hidden
+  ## `_xlnm.Print_Titles` defined name.
+  if writer.closed:
+    failWrite("writer is closed")
+  var references: seq[string] = @[]
+  for group in [rows, columns]:
+    for part in group.split(','):
+      let reference = part.strip
+      if reference.len == 0:
+        continue
+      if not validTitleReference(reference):
+        failWrite("invalid print title reference: " & reference)
+      references.add reference
+  if references.len == 0:
+    failWrite("print titles need at least one row or column reference")
+  var value = ""
+  for reference in references:
+    if value.len > 0:
+      value.add(',')
+    value.add(writer.sheetQualifier)
+    value.add(reference)
+  writer.addDefinedName("_xlnm.Print_Titles", value, 0, true)
 
 proc autoFilterXml(filter: readerTypes.XlAutoFilter): string =
   result = newStringOfCap(160)
@@ -932,7 +1053,8 @@ proc setAutoFilter*(writer: XlStreamingWriter,
       failWrite("customFilters accepts at most two conditions")
   let xml = autoFilterXml(filter)
   writer.writeSheetElement(sekAutoFilter, xml)
-  writer.filterDatabase = absoluteRangeText(filter.range)
+  writer.addDefinedName("_xlnm._FilterDatabase",
+    writer.sheetQualifier & absoluteRangeText(filter.range), 0, true)
 
 proc writeSheetChunk(writer: XlStreamingWriter, chunk: string) =
   if writer.options.compression:
@@ -1323,7 +1445,8 @@ proc packageRelsXml(): string =
     "<Relationship Id=\"rId3\" Type=\"" & ExtendedPropertiesRelationship &
     "\" Target=\"docProps/app.xml\"/></Relationships>"
 
-proc workbookXml(sheetName, filterDatabase: string): string =
+proc workbookXml(sheetName: string,
+                 names: seq[readerTypes.XlDefinedName]): string =
   result = newStringOfCap(512)
   result.add(XmlHeader)
   result.add("<workbook xmlns=\"")
@@ -1333,12 +1456,22 @@ proc workbookXml(sheetName, filterDatabase: string): string =
   result.add("\"><sheets><sheet name=\"")
   addEscapedAttr(result, sheetName)
   result.add("\" sheetId=\"1\" r:id=\"rId1\"/></sheets>")
-  if filterDatabase.len > 0:
-    result.add("<definedNames><definedName name=\"_xlnm._FilterDatabase\"")
-    result.add(" localSheetId=\"0\" hidden=\"1\">")
-    addEscapedText(result, "'" & sheetName.replace("'", "''") & "'!" &
-                   filterDatabase)
-    result.add("</definedName></definedNames>")
+  if names.len > 0:
+    result.add("<definedNames>")
+    for item in names:
+      result.add("<definedName name=\"")
+      addEscapedAttr(result, item.name)
+      result.add('"')
+      if item.sheetIndex >= 0:
+        result.add(" localSheetId=\"")
+        result.add($item.sheetIndex)
+        result.add('"')
+      if item.hidden:
+        result.add(" hidden=\"1\"")
+      result.add('>')
+      addEscapedText(result, item.value)
+      result.add("</definedName>")
+    result.add("</definedNames>")
   result.add("</workbook>")
 
 proc workbookRelsXml(sharedStrings, theme: bool): string =
@@ -1379,7 +1512,7 @@ proc writePackageParts(writer: XlStreamingWriter, theme: bool) =
   writer.zip.addEntry("[Content_Types].xml", contentTypesXml(shared, theme))
   writer.zip.addEntry("_rels/.rels", packageRelsXml())
   writer.zip.addEntry("xl/workbook.xml",
-    workbookXml(writer.sheetName, writer.filterDatabase))
+    workbookXml(writer.sheetName, writer.definedNames))
   writer.zip.addEntry("xl/_rels/workbook.xml.rels", workbookRelsXml(shared, theme))
   writer.zip.addEntry("docProps/core.xml", corePropertiesXml())
   writer.zip.addEntry("docProps/app.xml", appPropertiesXml())

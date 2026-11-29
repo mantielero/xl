@@ -32,6 +32,7 @@ nimcache/
 /tests/unit/tautofilter
 /tests/unit/thiddenoutline
 /tests/unit/tpagesetup
+/tests/unit/tprintareas
 /tests/integration/tcli
 /tests/integration/tdifferential
 /tests/integration/tdifferential_stream

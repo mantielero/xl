@@ -13,7 +13,8 @@
 ## memory, decoded lazily from indexed spans, or indexed from a memory-mapped
 ## temporary file with `XlReaderOptions`. Worksheets also expose workbook and
 ## worksheet metadata (visibility, dimension, merges, hidden rows and columns,
-## outlines, sheet views, panes, autoFilters, page settings and defined names),
+## outlines, sheet views, panes, autoFilters, page settings, print areas and
+## defined names),
 ## collected in bounded passes without building a worksheet DOM.
 
 import std/[math, memfiles, options, os, strutils, tables, tempfiles, times]
@@ -183,6 +184,22 @@ type
     evenFooter*: string
     firstHeader*: string
     firstFooter*: string
+
+  XlPrintArea* = object
+    ## Typed view of a sheet-scoped `_xlnm.Print_Area` defined name.
+    value*: string
+      ## Decoded defined-name text, kept for an exact round trip.
+    ranges*: seq[XlCellRange]
+      ## Print ranges parsed from `value`.
+
+  XlPrintTitles* = object
+    ## Typed view of a sheet-scoped `_xlnm.Print_Titles` defined name.
+    value*: string
+      ## Decoded defined-name text, kept for an exact round trip.
+    rows*: seq[string]
+      ## Absolute whole-row references such as `$1:$1`.
+    columns*: seq[string]
+      ## Absolute whole-column references such as `$A:$C`.
 
   XlPaneState* = enum
     ## Value of the `<pane state>` attribute.
@@ -395,6 +412,10 @@ type
       ## Page setup settings, when `<pageSetup>` is present.
     headerFooter*: Option[XlHeaderFooter]
       ## Header and footer codes, when `<headerFooter>` is present.
+    printArea*: Option[XlPrintArea]
+      ## Sheet-scoped `_xlnm.Print_Area`, when present.
+    printTitles*: Option[XlPrintTitles]
+      ## Sheet-scoped `_xlnm.Print_Titles`, when present.
     reader: XlReader
 
   SharedStringSpan = tuple[start, length: int, hasRuns: bool]
@@ -650,6 +671,64 @@ proc parseCellRange(value: string): XlCellRange =
     lastRow: max(first.row, last.row),
     lastCol: max(first.col, last.col)
   )
+
+proc splitDefinedValue(value: string): seq[string] =
+  ## Split a defined-name value on commas outside quoted sheet names.
+  var
+    quoted = false
+    segmentStart = 0
+    index = 0
+  while index < value.len:
+    let character = value[index]
+    if character == '\'':
+      if quoted and index + 1 < value.len and value[index + 1] == '\'':
+        inc index
+      else:
+        quoted = not quoted
+    elif character == ',' and not quoted:
+      result.add(value[segmentStart ..< index].strip)
+      segmentStart = index + 1
+    inc index
+  result.add(value[segmentStart .. ^1].strip)
+
+proc stripSheetQualifier(value: string): string =
+  let separator = value.rfind('!')
+  if separator <= 0:
+    failStream("print setting without a sheet qualifier: " & value)
+  result = value[separator + 1 .. ^1].strip
+  if result.len == 0:
+    failStream("print setting without a reference: " & value)
+
+proc parsePrintArea(value: string): XlPrintArea =
+  result.value = value
+  for part in splitDefinedValue(value):
+    if part.len > 0:
+      result.ranges.add parseCellRange(stripSheetQualifier(part))
+
+proc parsePrintTitles(value: string): XlPrintTitles =
+  result.value = value
+  for part in splitDefinedValue(value):
+    if part.len == 0:
+      continue
+    let reference = stripSheetQualifier(part)
+    if reference.len > 1 and reference[0] == '$':
+      case reference[1]
+      of '0' .. '9': result.rows.add reference
+      of 'A' .. 'Z', 'a' .. 'z': result.columns.add reference
+      else: failStream("invalid print title reference: " & reference)
+    else:
+      failStream("print titles need absolute references: " & reference)
+
+proc attachPrintSettings(reader: XlReader) =
+  ## Expose sheet-scoped print names as typed worksheet views.
+  for item in reader.definedNames:
+    if item.sheetIndex < 0 or item.sheetIndex >= reader.sheets.len:
+      continue
+    let sheet = reader.sheets[item.sheetIndex]
+    case item.name
+    of "_xlnm.Print_Area": sheet.printArea = some(parsePrintArea(item.value))
+    of "_xlnm.Print_Titles": sheet.printTitles = some(parsePrintTitles(item.value))
+    else: discard
 
 proc parseOutlinePr(token: XlXmlToken): XlOutlinePr =
   result.summaryBelow = token.attrBool("summaryBelow", true)
@@ -1601,6 +1680,7 @@ proc openReader*(path: string, options = defaultReaderOptions()): XlReader =
         visibility: item.visibility,
         reader: result
       )
+    result.attachPrintSettings()
     result.date1904 = date1904
     result.loadStyles(workbookPart)
     result.loadSharedStrings(workbookPart)
