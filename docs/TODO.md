@@ -198,10 +198,12 @@ sub-tasks are merged.
 
 ### Phase 5.7 — Charts
 
-- [ ] **5.7a Chart preservation baseline** — move the chart assertions out of
-  `timages.nim` into `tests/unit/tcharts.nim` and pin every `chartN.xml`,
-  drawing relationship, chart relationship, external-data part and content
-  type across a legacy cell edit in the licensed `openpyxl/sample.xlsx`.
+- [x] **5.7a Chart preservation baseline** — `tests/unit/tcharts.nim` pins all
+  six `chartN.xml` parts, drawing relationships and chart content types across
+  a legacy cell edit in `openpyxl/sample.xlsx`. A synthetic `externalData`
+  relationship and embedded workbook derived from that fixture are also kept
+  byte for byte. Content types are compared only for chart parts because the
+  legacy writer removes `calcChain` by design.
 - [ ] **5.7b Typed chart reader** — expose chart type, title, series, category
   and value references, anchor geometry and raw chart XML through
   `sheet.charts`, honour `readSheetMetadata`, and reject malformed parts

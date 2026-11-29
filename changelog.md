@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Verify Phase 5.7a chart preservation. All six licensed chart parts, drawing
+  relationships and a synthetic `externalData` part survive a legacy cell edit
+  byte for byte. Tests are in `tests/unit/tcharts.nim`.
 * Close Phase 5.6 images. The feature matrix, parity list and phase checklist
   now record image preservation, typed reading, header sizes, `setImages` and
   the `XlSheet.copy` contract.

@@ -4,6 +4,20 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.7a chart preservation baseline
+
+- **Decision:** keep chart preservation in a dedicated `tests/unit/tcharts.nim`
+  and compare chart XML, drawing relationships and chart content types after a
+  legacy cell edit. Synthesise one chart `externalData` relationship and an
+  embedded workbook at test time from the licensed six-chart fixture.
+- **Discarded alternative:** compare the whole `[Content_Types].xml` byte for
+  byte or add a new binary fixture with embedded workbook data. The legacy
+  writer deliberately removes `calcChain`, so the whole file cannot match, and
+  the licensed corpus already covers six charts without a new download.
+- **Reason:** preservation is the first requirement for charts. The test keeps
+  image tests focused, covers chart-specific OPC bookkeeping that the fixture
+  lacks, and records that `calcChain` removal is expected rather than data loss.
+
 ## 2026-11-29 — Phase 5.6 closeout
 
 - **Decision:** mark Phase 5.6 complete with image preservation, typed reading,
