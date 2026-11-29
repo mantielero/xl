@@ -4,6 +4,21 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.9b typed property reading
+
+- **Decision:** `XlReader.properties` is an `XlDocumentProperties` object with
+  the 13 legacy fields plus typed custom properties. Property parts are located
+  by relationship kind with a conventional-name fallback, and parsed with the
+  span DOM by local name so Strict namespaces need no separate code path.
+  Reading is enabled by default and can be disabled with
+  `XlReaderOptions.readDocumentProperties`.
+- **Discarded alternative:** reuse the legacy `XlProperties` type and its
+  XML-tree parser, or read every package part eagerly into memory.
+- **Reason:** the legacy type has no custom properties and depends on the old
+  DOM; the span DOM keeps this pass bounded. Local-name matching already proved
+  robust for other small parts, and a dangling relationship must not fail a
+  read.
+
 ## 2026-11-29 — Phase 5.9a lossless document properties
 
 - **Decision:** legacy `load` snapshots the typed properties and the raw

@@ -259,9 +259,12 @@ sub-tasks are merged.
   Legacy `save` now reuses the original part bytes whenever properties are
   untouched and leaves untouched fields alone otherwise. Strict packages keep
   their parts verbatim through the OPC save path.
-- [ ] **5.9b Typed property reading** — expose core, extended and custom
-  document properties from the streaming reader without loading worksheet DOMs,
-  covering Strict namespaces and missing parts.
+- [x] **5.9b Typed property reading** — `XlReader.properties` exposes core,
+  extended and custom properties through `XlDocumentProperties`. Relationships
+  are resolved with conventional-name fallback, local names work with Strict
+  namespaces, and `readDocumentProperties: false` skips the small parts. Tests
+  cover a Strict fixture, a synthetic custom-part fixture and a workbook with a
+  dangling property relationship.
 - [ ] **5.9c Typed property writing** — let the streaming writer emit core,
   extended and custom properties with escaped values, OPC relationships and
   content types, with XML parity tests against licensed reference parts.

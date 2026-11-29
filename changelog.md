@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Add typed document properties to the streaming reader:
+  `XlReader.properties` exposes core, extended and custom values, with a
+  `readDocumentProperties` option to skip them.
 * Fix: legacy `save` no longer rewrites `docProps/core.xml` and
   `docProps/app.xml` when document properties were not changed, preserving
   unknown fields, empty elements and the original XML declaration.
