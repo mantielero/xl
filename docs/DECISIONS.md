@@ -4,6 +4,21 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.10 closeout
+
+- **Decision:** Phase 5.10 is considered done with lossless byte preservation,
+  typed streaming reads and typed writes of x14 sparkline groups. The licensed
+  corpus has no sparkline fixture, so `tests/unit/tsparklines.nim` synthesizes an
+  Excel-shaped extension from `calamine/empty_sheet.xlsx` and documents it in
+  `tests/PARITY.md`.
+- **Discarded alternative:** add an unlicensed Excel-generated sparkline file to
+  the corpus, or leave Phase 5.10 open until one is available. The first would
+  violate the fixture licence rule; the second would block a feature whose uri
+  and element structure are already pinned by the existing reference XML.
+- **Reason:** the executable test pins the exact namespace, uri, child names and
+  typed values, while the licensed conditional-formatting fixture supplies a
+  real x14 extension to prove that merging does not corrupt unknown content.
+
 ## 2026-11-29 — Phase 5.10c typed sparkline writing
 
 - **Decision:** `setSparklines` serializes only non-default group attributes and

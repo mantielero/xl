@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Close Phase 5.10 sparklines. `docs/COMPAT.md`, `tests/PARITY.md` and
+  `docs/DECISIONS.md` document read, write and preservation support with an
+  Excel-shaped synthetic reference based on licensed fixtures.
 * Add `setSparklines` to the streaming writer. Typed x14 sparkline groups are
   emitted with escaped formulas and cell references, merged into any raw
   worksheet `<extLst>` and validated before writing.

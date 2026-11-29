@@ -297,6 +297,7 @@ sub-tasks are merged.
   until close so typed sparklines can be merged without losing other x14
   extensions. Tests in `tests/unit/tsparklines.nim` cover XML parity, a typed
   round-trip, merging with the conditional-formatting fixture and validation.
-- [ ] **5.10d Documentation closeout** — update `docs/COMPAT.md`,
-  `tests/PARITY.md`, `docs/DECISIONS.md`, `changelog.md`, `AGENTS.md` and
-  `docs/TODO.md` after the preceding tasks pass.
+- [x] **5.10d Documentation closeout** — `docs/COMPAT.md` records the full
+  read/write/preserve matrix, `tests/PARITY.md` documents the synthetic
+  Excel-shaped reference and its coverage, `AGENTS.md` marks Phase 5.10 done,
+  and the rationale is kept in `docs/DECISIONS.md` and `changelog.md`.
