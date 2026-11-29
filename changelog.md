@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Pin Phase 5.8a external-link preservation: the licensed `calamine/errors.xlsx`
+  parts, relationships and content types survive a legacy cell edit byte for
+  byte.
 * Close Phase 5.7 charts. Preservation, typed reading, streaming writing of
   bar/column, line, pie and scatter charts, and documentation are complete;
   `docs/COMPAT.md` includes an executable chart example.

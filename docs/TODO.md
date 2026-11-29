@@ -228,9 +228,10 @@ sub-tasks are merged.
 
 ### Phase 5.8 — Preserve-only features
 
-- [ ] **5.8a External links baseline** — pin the licensed `calamine/errors.xlsx`
-  external-link parts, relationships and content types across a legacy cell
-  edit, and fix any loss found.
+- [x] **5.8a External links baseline** — `tests/unit/tpreserve.nim` pins the
+  licensed `calamine/errors.xlsx` external-link part, its external
+  relationship and content type across a legacy cell edit. The parts already
+  survive byte for byte; no library change was needed.
 - [ ] **5.8b Macro-enabled workbooks** — synthesize `vbaProject.bin` with its
   relationships and content types from a licensed fixture, verify byte-for-byte
   preservation and make legacy `save` select the macro-enabled workbook MIME
