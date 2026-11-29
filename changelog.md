@@ -1,5 +1,10 @@
 Unreleased
 ----------
+* Add Phase 5.1d writer style integration. `XlWriteOptions.stylesDocument`
+  lets a streaming writer reuse an existing style document: `registerStyle`
+  preserves equal ids, `close` writes the serialized styles and theme, and the
+  package includes the theme content type and relationship. Tests are in
+  `tests/unit/twriterstyles.nim`.
 * Add Phase 5.1c rich strings. `src/xl/richtext.nim` parses `<rPr>` + `<t>` runs
   into `XlRiches`; `XlStreamCell.riches` exposes them for shared and inline
   strings in all reader modes and `richTextCell` writes them in inline or

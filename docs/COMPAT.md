@@ -1,6 +1,6 @@
 # Compatibility and feature matrix
 
-Status: 2026-11-29, after Phases 0–4 and Phase 5.1a–5.1c. This document describes what the current
+Status: 2026-11-29, after Phases 0–4 and Phase 5.1a–5.1d. This document describes what the current
 repository actually supports; items planned for Phases 5–7 are listed as gaps,
 not as available functionality. The matrix follows the feature list in
 `AGENTS.md` section 2 and the baseline findings in `docs/AUDIT.md`.
@@ -15,7 +15,7 @@ not as available functionality. The matrix follows the feature list in
 | Typed mapping | `xl/typemap` | `toSheet[T]` / `fromSheet[T]` for objects and tuples, `Option[T]`, `DateTime` and `Time`. |
 | Autofit | `xl/util/autofit` | Embedded Calibri/Arial metrics, ECMA-376 column widths and line-break row heights. |
 | OPC and XML core | `xl/opc`, `xl/zipio`, `xl/xmlio` | Raw parts, dirty tracking, ZIP64/deflate, pull tokenizer and small-part DOM. |
-| Style document | `xl/styles` | Span-based access to `cellXfs`, named styles, `dxfs`, indexed colors and theme colors of an existing workbook. |
+| Style document | `xl/styles` | Span-based access to `cellXfs`, named styles, `dxfs`, indexed colors and theme colors of an existing workbook; can be supplied to the streaming writer. |
 | Rich strings | `xl/richtext` | Run-level `rPr` + `t` parsing into `XlRiches` and serialization for inline/shared strings. |
 | CLI | `tools/xl_cli.nim` | `info`, `dump`, `to-csv`, `diff` and `validate`, also available as pure functions. |
 
@@ -27,7 +27,9 @@ There are three ways to handle a file:
 2. **OPC edit** — `openPackage` / `markDirty` / `save`. Undirty parts are copied
    without recompression, which is the lossless path for unknown features.
 3. **New-file write** — `openStreamingWriter`. Intended for large outputs; it
-   creates a new workbook rather than editing an existing one.
+   creates a new workbook rather than editing an existing one. Setting
+   `XlWriteOptions.stylesDocument` reuses an existing workbook's style records
+   and theme in that new package; the document must remain open until `close`.
 
 In the matrix, **preserve** means "open a file, change an unrelated cell and
 save it". `Yes (OPC)` means the OPC path keeps the part byte-for-byte even when
@@ -49,7 +51,7 @@ limits or only as raw XML; **No** = no API; **N/A** = not a read/write feature.
 | Formulas: normal, shared, array, cached value | Yes | Partial | Partial (OPC) | Reader expands shared formulas and reports `formulaType`, `formulaRef`, `sharedIndex` and `cachedValue`. Writer emits plain formula text only. |
 | Dates: built-in/custom formats, 1900 and 1904, ISO `t="d"` | Yes | Partial | Partial | `dateTimeValue` / `timeValue`; typed mapping serializes `DateTime` and `Time` as UTC serials. |
 | Styles: fonts, fills, borders, alignment, protection, number formats | Yes | Yes | Partial | Legacy exposes the full `XlStyle`; the streaming registry deduplicates the same public type. |
-| Style-sheet and theme metadata (`cellXfs`, `cellStyleXfs`, `dxfs`, named styles, indexed colors, theme slots) | Yes | Partial | Yes (OPC) | `xl/styles` reads these records as typed `XlStyle` values, interns formats, edits named styles, raw and typed `dxfs`, indexed and theme colors. Add/update/clear keep ids stable; unmodified subtrees and parts stay byte-identical. |
+| Style-sheet and theme metadata (`cellXfs`, `cellStyleXfs`, `dxfs`, named styles, indexed colors, theme slots) | Yes | Partial | Yes (OPC) | `xl/styles` reads these records as typed `XlStyle` values, interns formats, edits named styles, raw and typed `dxfs`, indexed and theme colors. Add/update/clear keep ids stable; unmodified subtrees and parts stay byte-identical. `stylesDocument` copies them, including the theme, into a new streaming workbook and appends equal styles only once. |
 | Hyperlinks | Partial | Partial | Partial (OPC) | Legacy handles external links; internal `location` links are not modelled. Raw `<hyperlinks>` can be emitted with `writeSheetElement`. |
 | Merged cells | Yes | Yes | Partial | Legacy `merge`/`unmerge`; streaming `mergedRangeAt`; writer accepts raw `sekMergeCells`. |
 | Insert/delete rows and columns | N/A | Yes | No | Cell values and merges move, but formulas, names, validation, tables, hyperlinks and drawing anchors are not rewritten (Phase 7). |

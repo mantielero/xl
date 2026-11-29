@@ -4,6 +4,28 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.1d writer style integration
+
+- **Decision:** add `XlWriteOptions.stylesDocument`. When it is set,
+  `XlStreamingWriter.registerStyle` calls `XlStylesDocument.registerStyle`,
+  which compares typed `XlStyle` records and appends a `cellXfs` record only
+  when no equal one exists. On `close`, the writer serializes that document
+  through the span-based DOM, copies its theme to `xl/theme/theme1.xml`, and
+  emits the matching content-type override and `rId4` workbook relationship.
+  When no document is supplied, the previous independent format registry is
+  used and no theme is written. An explicit `"General"` number format compares
+  equal to an unset format because both serialize as `numFmtId="0"`.
+- **Discarded alternative:** parse `styles.xml` into the writer's empty format
+  registry. That would drop `dxfs`, `cellStyles`, `cellStyleXfs`, indexed colors
+  and unknown style subtrees, defeating preservation. Reusing the OPC package
+  itself was also rejected: the streaming writer creates a new minimal package
+  and cannot inherit unrelated parts from the source workbook.
+- **Reason:** the span DOM keeps imported style records byte-identical while
+  the writer remains constant-memory for worksheet data. The caller owns the
+  document lifetime, so no hidden package handle is kept after `close`. Tests
+  compare imported records and theme bytes against openpyxl fixtures, including
+  164 differential formats, and verify that generated workbooks are readable.
+
 ## 2026-11-29 — Phase 5.1c rich strings
 
 - **Decision:** add `src/xl/richtext.nim`. A tokenizer-driven collector turns

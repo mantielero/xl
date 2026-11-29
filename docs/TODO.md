@@ -24,7 +24,9 @@ sub-tasks are merged.
   `richTextCell` writes runs as `<is>` or `<si>` with the shared font serializer.
   Tests in `tests/unit/trichtext.nim` cover chunk boundaries, Strict prefixes,
   phonetic runs, both reader fixtures and writer round-trips.
-- [ ] **5.1d Writer integration and parity** — let `openStreamingWriter`
-  import an `XlStylesDocument` (or a registry produced from it) so new files
-  can reuse named styles, `dxfs` and theme colors; add XML parity tests against
-  Excel/openpyxl reference files and update `docs/COMPAT.md`.
+- [x] **5.1d Writer integration and parity** — `XlWriteOptions.stylesDocument`
+  lets `openStreamingWriter` reuse an open `XlStylesDocument`. `registerStyle`
+  delegates to it, `close` writes its serialized styles and theme, and the
+  package emits the theme relation and override. Tests in
+  `tests/unit/twriterstyles.nim` check parity against openpyxl fixtures with
+  named styles and 164 differential formats.
