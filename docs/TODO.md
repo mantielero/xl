@@ -39,9 +39,14 @@ sub-tasks are merged.
   `sekSheetViews`. Unrecognised attributes and children remain preserved on
   the OPC and legacy paths. Tests in `tests/unit/tviews.nim` cover frozen and
   split panes, reader round-trip and XML parity with `openpyxl/sample.xlsx`.
-- [ ] **5.2b AutoFilter** — typed read/write of worksheet `<autoFilter>` and
-  filtered columns, preserving `_xlnm._FilterDatabase` and x14 extensions.
-  Tests need a sheet-level autofilter fixture or a generated reference part.
+- [x] **5.2b AutoFilter** — typed read/write of worksheet `<autoFilter>` and
+  filtered columns, covering `filters`, `customFilters`, top10/dynamic/color/icon
+  flags and x14 `<extLst>` presence. The writer emits the element in its
+  schema position after `sheetData` and adds a hidden `_xlnm._FilterDatabase`
+  defined name with an absolute A1 range. Tests in `tests/unit/tautofilter.nim`
+  use a generated reference fragment because the corpus has no sheet-level
+  autoFilter; plain-value and table-level filters are checked as negative
+  guards.
 - [ ] **5.2c Hidden rows/columns and outline** — writer options for hidden and
   grouped rows/columns, typed legacy setters and `sheetPr/outlinePr` handling.
   Extend `tstream`, `tautofit` and `troundtrip`.

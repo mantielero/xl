@@ -1,5 +1,9 @@
 Unreleased
 ----------
+* Add Phase 5.2b AutoFilter. The streaming reader exposes `XlAutoFilter` and
+  typed filter columns; the writer adds `setAutoFilter` with value/custom
+  filters, verbatim x14 extensions and the hidden `_xlnm._FilterDatabase` name.
+  Tests are in `tests/unit/tautofilter.nim`.
 * Add Phase 5.2a sheet views and panes. The streaming reader exposes
   `XlSheetView`, `XlPane` and `XlSelection`; the writer adds `writeSheetViews`
   and `freezePanes`. Tests are in `tests/unit/tviews.nim`.

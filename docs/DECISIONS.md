@@ -4,6 +4,33 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.2b AutoFilter
+
+- **Decision:** add `XlAutoFilter`, `XlFilterColumn`, `XlFilterValues`,
+  `XlCustomFilters`, `XlCustomFilter` and `XlFilterOperator` to the streaming
+  reader, exposed as `XlStreamSheet.autoFilter: Option[XlAutoFilter]`. The
+  reader reports only *presence* for x14 `<extLst>` because tokenizer events do
+  not retain raw markup. The writer adds `setAutoFilter`, which emits the
+  `<autoFilter>` fragment through the existing `sekAutoFilter` slot (after
+  `sheetData`, so it may be set at any time before `close`) and appends a hidden
+  `_xlnm._FilterDatabase` defined name with an absolute A1 reference. Callers
+  supply `extensionXml` verbatim for x14 filters; it is validated to be a
+  single `<extLst>` fragment without declarations or the worksheet root. The
+  A1 range field is named `range` because `ref` is a Nim keyword.
+- **Discarded alternative:** store the reader's raw `<autoFilter>` markup and
+  replay it verbatim, as done for other raw worksheet elements. That would
+  give preservation but no typed criteria for callers and no way to build a
+  filter without hand-writing XML. A second alternative was adding the types to
+  a new feature module; worksheet metadata already lives in `xl/reader`, so a
+  separate module would only duplicate exports.
+- **Reason:** the corpus has no sheet-level `<autoFilter>` fixture (only a
+  leftover `_xlnm._FilterDatabase` name and a table-level filter), so parity is
+  checked against a generated reference fragment with entity-encoded values.
+  The absolute `_FilterDatabase` reference follows
+  `tests/fixtures/calamine/strict_iso_paths.xlsx`. Unknown filter subtrees and
+  their extensions are preserved by the OPC and legacy paths; the writer keeps
+  only the typed fields it understands and the caller-provided extension XML.
+
 ## 2026-11-29 — Phase 5.2a sheet views and panes
 
 - **Decision:** define `XlSheetView`, `XlPane`, `XlSelection`, `XlPaneState`

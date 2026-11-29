@@ -1,6 +1,6 @@
 # Compatibility and feature matrix
 
-Status: 2026-11-29, after Phases 0–4, Phase 5.1a–5.1d and Phase 5.2a. This document describes what the current
+Status: 2026-11-29, after Phases 0–4, Phase 5.1a–5.1d and Phase 5.2a–5.2b. This document describes what the current
 repository actually supports; items planned for Phases 5–7 are listed as gaps,
 not as available functionality. The matrix follows the feature list in
 `AGENTS.md` section 2 and the baseline findings in `docs/AUDIT.md`.
@@ -56,7 +56,7 @@ limits or only as raw XML; **No** = no API; **N/A** = not a read/write feature.
 | Merged cells | Yes | Yes | Partial | Legacy `merge`/`unmerge`; streaming `mergedRangeAt`; writer accepts raw `sekMergeCells`. |
 | Insert/delete rows and columns | N/A | Yes | No | Cell values and merges move, but formulas, names, validation, tables, hyperlinks and drawing anchors are not rewritten (Phase 7). |
 | Freeze and split panes | Yes | Yes | Yes (OPC) | `XlSheetView`, `XlPane` and `XlSelection` expose typed read data; `writeSheetViews` and `freezePanes` emit schema-ordered fragments. OPC preserves unknown view attributes and children. |
-| AutoFilter | Partial | Partial | Yes (OPC) | Preserved as raw XML; filter criteria are not modelled. |
+| AutoFilter | Partial | Yes | Yes (OPC) | `XlAutoFilter` and `XlFilterColumn` expose range, value filters, custom filters and extension presence; `setAutoFilter` writes the fragment, its hidden `_xlnm._FilterDatabase` name and a verbatim x14 `<extLst>`. Legacy read remains raw XML. |
 | Data validation | Partial | Partial | Yes (OPC) | Preserved as raw XML; ranges are not adjusted on insert/delete. |
 | Conditional formatting, including x14 extensions | Partial | Partial | Yes (OPC) | Raw `sekConditionalFormatting` can be emitted; extension subtrees survive OPC edits. |
 | Tables and structured references | Partial | Partial | Yes (OPC) | `tableParts` is recognized and table parts are opaque; no structured-reference API. |
