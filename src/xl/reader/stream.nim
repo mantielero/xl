@@ -13,10 +13,10 @@
 ## memory, decoded lazily from indexed spans, or indexed from a memory-mapped
 ## temporary file with `XlReaderOptions`. Worksheets also expose workbook and
 ## worksheet metadata (visibility, dimension, merges, hidden columns, sheet
-## views, panes and defined names), collected in bounded passes without building
-## a worksheet DOM.
+## views, panes, autoFilters and defined names), collected in bounded passes
+## without building a worksheet DOM.
 
-import std/[math, memfiles, os, strutils, tables, tempfiles, times]
+import std/[math, memfiles, options, os, strutils, tables, tempfiles, times]
 import ../opc
 import ../private/fastfloat
 import ../richtext
@@ -166,6 +166,68 @@ type
     selections*: seq[XlSelection]
       ## Selections declared for this view.
 
+  XlFilterOperator* = enum
+    ## Operator of a `<customFilter>` record.
+    xfoEqual
+    xfoNotEqual
+    xfoGreaterThan
+    xfoLessThan
+    xfoGreaterThanOrEqual
+    xfoLessThanOrEqual
+
+  XlCustomFilter* = object
+    ## One `<customFilter>` condition.
+    operator*: XlFilterOperator = xfoEqual
+    value*: string
+      ## Operand from the `val` attribute.
+
+  XlFilterValues* = object
+    ## Explicit values from `<filters>`.
+    blank*: bool = false
+      ## Whether blank cells pass the filter.
+    values*: seq[string]
+      ## Values from `<filter val="..."/>` children.
+
+  XlCustomFilters* = object
+    ## Conditions from `<customFilters>`.
+    useAnd*: bool = false
+      ## Whether the two conditions are joined with AND instead of OR.
+    filters*: seq[XlCustomFilter]
+      ## One or two conditions.
+
+  XlFilterColumn* = object
+    ## A `<filterColumn>` record within a worksheet autoFilter.
+    colId*: int = -1
+      ## Zero-based column offset from the first column of the filter range.
+    hiddenButton*: bool = false
+    showButton*: bool = true
+    filters*: XlFilterValues
+      ## Explicit filter values.
+    hasFilters*: bool = false
+      ## Whether a `<filters>` element was present.
+    customFilters*: XlCustomFilters
+      ## Custom comparison conditions.
+    hasCustomFilters*: bool = false
+      ## Whether a `<customFilters>` element was present.
+    hasTop10*: bool = false
+    hasDynamicFilter*: bool = false
+    hasColorFilter*: bool = false
+    hasIconFilter*: bool = false
+    hasExtensions*: bool = false
+      ## Whether a nested `<extLst>` was present.
+
+  XlAutoFilter* = object
+    ## A worksheet `<autoFilter>` and its typed filter columns.
+    range*: XlCellRange
+      ## Filter range.
+    disableFilter*: bool = false
+    columns*: seq[XlFilterColumn]
+    hasExtensions*: bool = false
+      ## Whether a sheet-level `<extLst>` was present.
+    extensionXml*: string
+      ## Caller-supplied raw `<extLst>` fragment for the writer; readers only
+      ## report `hasExtensions` because tokens do not preserve raw markup.
+
   XlDefinedName* = object
     ## A workbook-scoped or sheet-scoped defined name.
     name*: string
@@ -231,6 +293,8 @@ type
       ## Column definitions from `<cols>`.
     views*: seq[XlSheetView]
       ## Worksheet views from `<sheetViews>`.
+    autoFilter*: Option[XlAutoFilter]
+      ## Worksheet autoFilter, when `<autoFilter>` declares a range.
     reader: XlReader
 
   SharedStringSpan = tuple[start, length: int, hasRuns: bool]
@@ -486,6 +550,31 @@ proc parseCellRange(value: string): XlCellRange =
     lastRow: max(first.row, last.row),
     lastCol: max(first.col, last.col)
   )
+
+proc parseFilterOperator(value, part: string): XlFilterOperator =
+  case value.toLowerAscii
+  of "equal": xfoEqual
+  of "notequal": xfoNotEqual
+  of "greaterthan": xfoGreaterThan
+  of "lessthan": xfoLessThan
+  of "greaterthanorequal": xfoGreaterThanOrEqual
+  of "lessthanorequal": xfoLessThanOrEqual
+  else: failStream("invalid filter operator in " & part & ": " & value)
+
+proc parseAutoFilter(token: XlXmlToken, part: string): XlAutoFilter =
+  result.disableFilter = token.attrBool("disableFilter", false)
+  let reference = token.attrString("ref")
+  if reference.len > 0:
+    result.range = parseCellRange(reference)
+  else:
+    failStream("autoFilter without a ref in " & part)
+
+proc parseFilterColumn(token: XlXmlToken, part: string): XlFilterColumn =
+  result.colId = token.attrInt("colId", -1)
+  if result.colId < 0 or result.colId >= MaxCols:
+    failStream("invalid filter column in " & part & ": " & $result.colId)
+  result.hiddenButton = token.attrBool("hiddenButton", false)
+  result.showButton = token.attrBool("showButton", true)
 
 proc mergedRangeAt*(sheet: XlStreamSheet, reference: string): XlCellRange =
   ## First merged range that contains `reference`, or an empty range.
@@ -1107,9 +1196,9 @@ proc sharedStringRiches*(reader: XlReader, index: int): XlRiches =
     discard decodeSharedString(data, reader.sharedSpans[index], result)
 
 proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
-  ## Read `<dimension>`, `<cols>`, `<sheetViews>` and `<mergeCells>` in one
-  ## bounded pass. The `sheetData` elements are ignored here, so memory use
-  ## does not depend on the number of cells.
+  ## Read `<dimension>`, `<cols>`, `<sheetViews>`, `<autoFilter>` and
+  ## `<mergeCells>` in one bounded pass. The `sheetData` elements are ignored
+  ## here, so memory use does not depend on the number of cells.
   var
     stream = reader.pkg.openPartStream(sheet.part)
     tokenizer = newXmlTokenizer()
@@ -1119,6 +1208,12 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
     inViews = false
     inView = false
     view: XlSheetView
+    inAutoFilter = false
+    inFilterColumn = false
+    inFilters = false
+    inCustomFilters = false
+    filter: XlAutoFilter
+    filterColumnIndex = -1
     running = true
 
   while running:
@@ -1152,6 +1247,45 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
           view.pane = parsePane(token, sheet.part)
         elif inView and token.localIs("selection"):
           view.selections.add parseSelection(token, sheet.part)
+        elif token.localIs("autoFilter"):
+          filter = parseAutoFilter(token, sheet.part)
+          inAutoFilter = true
+        elif inAutoFilter and token.localIs("filterColumn"):
+          filter.columns.add parseFilterColumn(token, sheet.part)
+          filterColumnIndex = filter.columns.high
+          inFilterColumn = true
+        elif inFilterColumn and token.localIs("filters"):
+          filter.columns[filterColumnIndex].hasFilters = true
+          filter.columns[filterColumnIndex].filters.blank =
+            token.attrBool("blank", false)
+          inFilters = true
+        elif inFilters and token.localIs("filter"):
+          filter.columns[filterColumnIndex].filters.values.add(
+            token.attrString("val"))
+        elif inFilterColumn and token.localIs("customFilters"):
+          filter.columns[filterColumnIndex].hasCustomFilters = true
+          filter.columns[filterColumnIndex].customFilters.useAnd =
+            token.attrBool("and", false)
+          inCustomFilters = true
+        elif inCustomFilters and token.localIs("customFilter"):
+          filter.columns[filterColumnIndex].customFilters.filters.add(
+            XlCustomFilter(
+              operator: parseFilterOperator(
+                token.attrString("operator"), sheet.part),
+              value: token.attrString("val")))
+        elif inFilterColumn and token.localIs("top10"):
+          filter.columns[filterColumnIndex].hasTop10 = true
+        elif inFilterColumn and token.localIs("dynamicFilter"):
+          filter.columns[filterColumnIndex].hasDynamicFilter = true
+        elif inFilterColumn and token.localIs("colorFilter"):
+          filter.columns[filterColumnIndex].hasColorFilter = true
+        elif inFilterColumn and token.localIs("iconFilter"):
+          filter.columns[filterColumnIndex].hasIconFilter = true
+        elif inAutoFilter and token.localIs("extLst"):
+          if inFilterColumn and filterColumnIndex >= 0:
+            filter.columns[filterColumnIndex].hasExtensions = true
+          else:
+            filter.hasExtensions = true
         elif token.localIs("cols"):
           inCols = true
         elif inCols and token.localIs("col"):
@@ -1194,6 +1328,17 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
           inView = false
         elif token.localIs("sheetViews"):
           inViews = false
+        elif token.localIs("filters"):
+          inFilters = false
+        elif token.localIs("customFilters"):
+          inCustomFilters = false
+        elif token.localIs("filterColumn"):
+          inFilterColumn = false
+          filterColumnIndex = -1
+        elif token.localIs("autoFilter"):
+          if inAutoFilter:
+            sheet.autoFilter = some(filter)
+          inAutoFilter = false
       else:
         discard
 

@@ -73,6 +73,7 @@ runnableExamples:
     discard sheet.mergedCells
     discard sheet.columns
     discard sheet.views
+    discard sheet.autoFilter
     discard sheet.definedNamesFor
   for row in structured.sheet(0).rows:
     discard row.hidden

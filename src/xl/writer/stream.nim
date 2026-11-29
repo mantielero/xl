@@ -210,6 +210,8 @@ type
     stringFile: File
     stringPath: string
     sheetDataStarted: bool
+    filterDatabase: string
+      ## A1 range of the hidden `_xlnm._FilterDatabase` name, when set.
     sheetElements: array[XlSheetElementKind, seq[string]]
     elementBytes: int
       ## Bounded size of the buffered worksheet elements around `sheetData`.
@@ -583,6 +585,128 @@ proc freezePanes*(writer: XlStreamingWriter, rows = 0, columns = 0,
     pane: view.pane.activePane, hasPane: true)
   writer.writeSheetViews([view])
 
+proc filterOperatorXml(value: readerTypes.XlFilterOperator): string =
+  case value
+  of readerTypes.xfoEqual: "equal"
+  of readerTypes.xfoNotEqual: "notEqual"
+  of readerTypes.xfoGreaterThan: "greaterThan"
+  of readerTypes.xfoLessThan: "lessThan"
+  of readerTypes.xfoGreaterThanOrEqual: "greaterThanOrEqual"
+  of readerTypes.xfoLessThanOrEqual: "lessThanOrEqual"
+
+proc filterValuesXml(values: readerTypes.XlFilterValues): string =
+  result = newStringOfCap(values.values.len * 24 + 16)
+  result.add("<filters")
+  if values.blank:
+    result.add(" blank=\"1\"")
+  result.add('>')
+  for value in values.values:
+    result.add("<filter val=\"")
+    addEscapedAttr(result, value)
+    result.add("\"/>")
+  result.add("</filters>")
+
+proc customFiltersXml(value: readerTypes.XlCustomFilters): string =
+  result = newStringOfCap(value.filters.len * 48 + 24)
+  result.add("<customFilters")
+  if value.useAnd:
+    result.add(" and=\"1\"")
+  result.add('>')
+  for item in value.filters:
+    result.add("<customFilter operator=\"")
+    result.add filterOperatorXml(item.operator)
+    result.add("\" val=\"")
+    addEscapedAttr(result, item.value)
+    result.add("\"/>")
+  result.add("</customFilters>")
+
+proc filterColumnXml(column: readerTypes.XlFilterColumn): string =
+  result = newStringOfCap(96)
+  result.add("<filterColumn colId=\"")
+  result.add($column.colId)
+  result.add('"')
+  if column.hiddenButton:
+    result.add(" hiddenButton=\"1\"")
+  if not column.showButton:
+    result.add(" showButton=\"0\"")
+  var body = ""
+  if column.hasFilters:
+    body.add filterValuesXml(column.filters)
+  if column.hasCustomFilters:
+    body.add customFiltersXml(column.customFilters)
+  if column.hasTop10: body.add "<top10/>"
+  if column.hasDynamicFilter: body.add "<dynamicFilter/>"
+  if column.hasColorFilter: body.add "<colorFilter/>"
+  if column.hasIconFilter: body.add "<iconFilter/>"
+  if column.hasExtensions: body.add "<extLst/>"
+  if body.len == 0:
+    result.add("/>")
+  else:
+    result.add('>')
+    result.add body
+    result.add("</filterColumn>")
+
+proc absoluteRangeText(rng: readerTypes.XlCellRange): string =
+  ## Absolute A1 reference for a parsed range, as used by built-in names.
+  result = "$" & columnName(rng.firstCol + 1) & "$" & $(rng.firstRow + 1)
+  if rng.lastRow != rng.firstRow or rng.lastCol != rng.firstCol:
+    result.add(":$")
+    result.add columnName(rng.lastCol + 1)
+    result.add('$')
+    result.add $(rng.lastRow + 1)
+
+proc autoFilterXml(filter: readerTypes.XlAutoFilter): string =
+  result = newStringOfCap(160)
+  result.add("<autoFilter ref=\"")
+  addEscapedAttr(result, filter.range.reference)
+  result.add('"')
+  if filter.disableFilter:
+    result.add(" disableFilter=\"1\"")
+  var body = ""
+  for column in filter.columns:
+    body.add filterColumnXml(column)
+  if filter.extensionXml.len > 0:
+    if elementLocalName(filter.extensionXml) != "extLst":
+      failWrite("autoFilter extension must be an <extLst> fragment")
+    if filter.extensionXml.find("<worksheet") >= 0 or
+       filter.extensionXml.find("</worksheet") >= 0 or
+       filter.extensionXml.find("<!") >= 0 or
+       filter.extensionXml.find("<?") >= 0:
+      failWrite("autoFilter extension cannot contain declarations or the root")
+    body.add filter.extensionXml
+  if body.len == 0:
+    result.add("/>")
+  else:
+    result.add('>')
+    result.add body
+    result.add("</autoFilter>")
+
+proc setAutoFilter*(writer: XlStreamingWriter,
+                    filter: readerTypes.XlAutoFilter) =
+  ## Write a typed worksheet autoFilter and its hidden workbook defined name.
+  ##
+  ## The fragment is buffered in the ECMA-376 `<autoFilter>` position after
+  ## `sheetData`, so it may be supplied before or after the first row, but only
+  ## once and before `close`. Filter references and values are escaped;
+  ## `extensionXml` is inserted verbatim after the filter columns and must be a
+  ## single `<extLst>` fragment. A hidden `_xlnm._FilterDatabase` defined name
+  ## is added to `workbook.xml`.
+  if writer.closed:
+    failWrite("writer is closed")
+  if filter.range.reference.len == 0 or filter.range.firstRow < 0 or
+     filter.range.firstCol < 0 or filter.range.lastRow < filter.range.firstRow or
+     filter.range.lastCol < filter.range.firstCol:
+    failWrite("autoFilter needs a valid A1 range")
+  let width = filter.range.lastCol - filter.range.firstCol + 1
+  for column in filter.columns:
+    if column.colId < 0 or column.colId >= width:
+      failWrite("autoFilter column outside the filter range: " & $column.colId)
+    if column.hasCustomFilters and column.customFilters.filters.len > 2:
+      failWrite("customFilters accepts at most two conditions")
+  let xml = autoFilterXml(filter)
+  writer.writeSheetElement(sekAutoFilter, xml)
+  writer.filterDatabase = absoluteRangeText(filter.range)
+
 proc writeSheetChunk(writer: XlStreamingWriter, chunk: string) =
   if writer.options.compression:
     writer.deflatedSheet.writeChunk(chunk)
@@ -948,7 +1072,7 @@ proc packageRelsXml(): string =
     "<Relationship Id=\"rId3\" Type=\"" & ExtendedPropertiesRelationship &
     "\" Target=\"docProps/app.xml\"/></Relationships>"
 
-proc workbookXml(sheetName: string): string =
+proc workbookXml(sheetName, filterDatabase: string): string =
   result = newStringOfCap(512)
   result.add(XmlHeader)
   result.add("<workbook xmlns=\"")
@@ -957,7 +1081,14 @@ proc workbookXml(sheetName: string): string =
   result.add(DocumentRelationships)
   result.add("\"><sheets><sheet name=\"")
   addEscapedAttr(result, sheetName)
-  result.add("\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>")
+  result.add("\" sheetId=\"1\" r:id=\"rId1\"/></sheets>")
+  if filterDatabase.len > 0:
+    result.add("<definedNames><definedName name=\"_xlnm._FilterDatabase\"")
+    result.add(" localSheetId=\"0\" hidden=\"1\">")
+    addEscapedText(result, "'" & sheetName.replace("'", "''") & "'!" &
+                   filterDatabase)
+    result.add("</definedName></definedNames>")
+  result.add("</workbook>")
 
 proc workbookRelsXml(sharedStrings, theme: bool): string =
   result = newStringOfCap(768)
@@ -996,7 +1127,8 @@ proc writePackageParts(writer: XlStreamingWriter, theme: bool) =
   let shared = writer.options.stringMode == wsmSharedTemp
   writer.zip.addEntry("[Content_Types].xml", contentTypesXml(shared, theme))
   writer.zip.addEntry("_rels/.rels", packageRelsXml())
-  writer.zip.addEntry("xl/workbook.xml", workbookXml(writer.sheetName))
+  writer.zip.addEntry("xl/workbook.xml",
+    workbookXml(writer.sheetName, writer.filterDatabase))
   writer.zip.addEntry("xl/_rels/workbook.xml.rels", workbookRelsXml(shared, theme))
   writer.zip.addEntry("docProps/core.xml", corePropertiesXml())
   writer.zip.addEntry("docProps/app.xml", appPropertiesXml())
