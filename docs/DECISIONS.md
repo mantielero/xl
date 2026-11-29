@@ -4,6 +4,18 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.8d slicer, control and OLE preservation
+
+- **Decision:** synthesize a slicer plus cache chain, form-control properties,
+  an ActiveX binary and an OLE embedding from the licensed empty workbook, and
+  pin all parts and relationships in `tests/unit/tpreserve.nim`. No library
+  change was needed.
+- **Discarded alternative:** download a workbook with real controls or OLE
+  objects, or expose typed APIs for these parts in this phase.
+- **Reason:** these features are preserve-only by design. The synthetic parts
+  exercise the same OPC paths as real files without adding a fixture or an API
+  that would imply write support.
+
 ## 2026-11-29 — Phase 5.8c pivot preservation
 
 - **Decision:** synthesize a pivot table, cache definition, cache records and

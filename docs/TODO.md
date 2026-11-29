@@ -241,9 +241,11 @@ sub-tasks are merged.
   a full pivot table/cache/records chain from the licensed empty workbook and
   pins all five parts, four relationships and three content types across a
   legacy edit. No library change was needed.
-- [ ] **5.8d Slicers, controls and embedded objects** — synthesize slicer,
-  form-control, ActiveX and OLE parts from licensed fixtures and pin their
-  preservation across a legacy edit.
+- [x] **5.8d Slicers, controls and embedded objects** — `tests/unit/tpreserve.nim`
+  synthesizes slicers with their cache chain, form-control properties, an
+  ActiveX binary and an OLE embedding from the licensed empty workbook. All
+  parts, their relationships (including the drawing relationship) and content
+  types survive a legacy edit byte for byte. No library change was needed.
 - [ ] **5.8e Documentation closeout** — update `docs/COMPAT.md`,
   `docs/DECISIONS.md`, `tests/PARITY.md`, `changelog.md`, `AGENTS.md` and
   `docs/TODO.md` after the preceding tasks pass.

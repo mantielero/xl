@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Pin Phase 5.8d preservation of slicers, form controls, ActiveX binaries and
+  OLE embeddings, including their worksheet, drawing and workbook
+  relationships.
 * Pin Phase 5.8c pivot preservation: pivot table, cache definition, cache
   records and their relationship chain survive a legacy cell edit byte for
   byte.
