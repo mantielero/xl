@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Add Phase 5.4b streaming table writer. `setTables` emits `tableN.xml` parts,
+  worksheet `<tableParts>`, relationships and content types with XML parity
+  against the licensed fixture. Tests are in `tests/unit/ttables.nim`.
 * Add Phase 5.4a table reading and preservation. The streaming reader exposes
   typed `XlTable`, `XlTableColumn` and `XlTableStyleInfo` records resolved from
   worksheet table relationships, and legacy edits keep table parts unchanged.

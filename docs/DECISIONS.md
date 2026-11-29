@@ -4,6 +4,26 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.4b streaming table writer
+
+- **Decision:** add `setTables` to the streaming writer. It emits one
+  `<tableParts count="N">` element in the ECMA-376 slot, writes `tableN.xml`
+  parts, a worksheet `_rels` part with `../tables/tableN.xml` targets and one
+  content type override per table. The writer reuses the reader's `XlTable`
+  records, ignores their source `partName` and assigns sequential part names.
+  Table ids, names, references and columns are validated; all caller text is
+  escaped once. `totalsRowShown` and all four `tableStyleInfo` booleans are
+  written explicitly because Excel does so and the fixture requires it.
+- **Discarded alternative:** let callers supply raw `<tableParts>` XML through
+  `writeSheetElement` and build the OPC parts themselves. That would repeat
+  relationship and content-type bookkeeping and make XML parity with the
+  licensed fixture manual. A second alternative was to omit attributes equal
+  to schema defaults, which would break parity with Excel's generated part.
+- **Reason:** tables are small parts, so serializing them into bounded strings
+  on close preserves constant memory. The licensed `table01.xlsx` fixture
+  already defines the exact table part and relationship shape, so no new
+  fixture or dependency is needed.
+
 ## 2026-11-29 — Phase 5.4a table reading and preservation
 
 - **Decision:** resolve worksheet table relationships during metadata loading

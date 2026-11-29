@@ -113,9 +113,12 @@ sub-tasks are merged.
   the licensed rust_xlsxwriter fixture, the `readSheetMetadata` option,
   malformed table parts and byte-identical preservation of the table part on a
   legacy edit.
-- [ ] **5.4b Streaming table writer** — `setTables` must emit `tableN.xml`
-  parts, worksheet `<tableParts>`, relationships and content types with XML
-  parity against the licensed fixture.
+- [x] **5.4b Streaming table writer** — `setTables` emits `tableN.xml` parts,
+  one schema-ordered `<tableParts>` element, sheet relationships and content
+  type overrides. It validates ids, names, references and columns, and escapes
+  all caller text once. `tests/unit/ttables.nim` checks XML parity of the table
+  part, `<tableParts>` fragment, relationship and content type against the
+  licensed fixture, plus validation and reader round-trip of generated files.
 - [ ] **5.4c Structured references and coexistence** — verify table formulas,
   multiple tables, name validation and coexistence with AutoFilter, data
   validation, conditional formatting and defined names.
