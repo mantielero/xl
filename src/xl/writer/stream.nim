@@ -21,7 +21,8 @@
 ## workbook's styles, named styles, differential formats and theme. Streamed
 ## parts are deflated in independent blocks compressed by a worker pool, which
 ## keeps output small without buffering a whole worksheet; stored output is
-## available by setting `compression` to false.
+## available by setting `compression` to false. `setTables` emits small table
+## parts with their relationships and content types in constant memory.
 ##
 ## The writer creates a new workbook. Modifying an existing workbook stays in
 ## the legacy save path, which preserves parts that are not understood.
@@ -74,6 +75,8 @@ const
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"
   MimeTheme =
     "application/vnd.openxmlformats-officedocument.theme+xml"
+  MimeTable =
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"
   MimeCoreProperties =
     "application/vnd.openxmlformats-package.core-properties+xml"
   MimeExtendedProperties =
@@ -223,6 +226,8 @@ type
     sheetDataStarted: bool
     definedNames: seq[readerTypes.XlDefinedName]
       ## Defined names emitted in `xl/workbook.xml`, including built-in names.
+    tables: seq[readerTypes.XlTable]
+      ## Tables emitted as `xl/tables/tableN.xml` parts on close.
     sheetElements: array[XlSheetElementKind, seq[string]]
     elementBytes: int
       ## Bounded size of the buffered worksheet elements around `sheetData`.
@@ -1384,6 +1389,118 @@ proc setAutoFilter*(writer: XlStreamingWriter,
   writer.addDefinedName("_xlnm._FilterDatabase",
     writer.sheetQualifier & absoluteRangeText(filter.range), 0, true)
 
+proc tableColumnXml(column: readerTypes.XlTableColumn): string =
+  result = newStringOfCap(64 + column.name.len)
+  result.add("<tableColumn")
+  addIntAttr(result, "id", column.id)
+  addTextAttr(result, "name", column.name)
+  addTextAttr(result, "totalsRowFunction", column.totalsRowFunction)
+  addTextAttr(result, "totalsRowLabel", column.totalsRowLabel)
+  result.add("/>")
+
+proc tableXml(table: readerTypes.XlTable): string =
+  result = newStringOfCap(256 + 64 * table.columns.len)
+  result.add(XmlHeader & "<table xmlns=\"" & MainNamespace & "\"")
+  addIntAttr(result, "id", table.id)
+  addTextAttr(result, "name", table.name)
+  addTextAttr(result, "displayName", table.displayName)
+  addTextAttr(result, "ref", table.reference)
+  result.add(" totalsRowShown=\"")
+  if table.totalsRowShown: result.add('1') else: result.add('0')
+  result.add("\">")
+  if table.autoFilterRef.len > 0:
+    result.add("<autoFilter ref=\"")
+    addEscapedAttr(result, table.autoFilterRef)
+    result.add("\"/>")
+  result.add("<tableColumns count=\"")
+  result.add($table.columns.len)
+  result.add("\">")
+  for column in table.columns:
+    result.add tableColumnXml(column)
+  result.add("</tableColumns>")
+  if table.styleInfo.name.len > 0:
+    result.add("<tableStyleInfo name=\"")
+    addEscapedAttr(result, table.styleInfo.name)
+    result.add("\" showFirstColumn=\"")
+    if table.styleInfo.showFirstColumn: result.add('1') else: result.add('0')
+    result.add("\" showLastColumn=\"")
+    if table.styleInfo.showLastColumn: result.add('1') else: result.add('0')
+    result.add("\" showRowStripes=\"")
+    if table.styleInfo.showRowStripes: result.add('1') else: result.add('0')
+    result.add("\" showColumnStripes=\"")
+    if table.styleInfo.showColumnStripes: result.add('1') else: result.add('0')
+    result.add("\"/>")
+  result.add("</table>")
+
+proc validTableReference(value: string): bool =
+  let colon = value.find(':')
+  result = colon > 0 and colon < value.high and
+    value[0 ..< colon].strip.len > 0 and value[colon + 1 .. ^1].strip.len > 0
+
+proc setTables*(writer: XlStreamingWriter,
+                tables: openArray[readerTypes.XlTable]) =
+  ## Write typed worksheet tables and their OPC parts.
+  ##
+  ## Each table is emitted as `xl/tables/tableN.xml`, related from
+  ## `xl/worksheets/_rels/sheet1.xml.rels` and listed in one schema-ordered
+  ## `<tableParts count="N">` element. The caller does not control part names;
+  ## `XlTable.partName` is ignored. References, names and column names are
+  ## escaped once. Table ids and names must be unique, and column names must be
+  ## unique within a table (case-insensitively). Call this before `close`.
+  if writer.closed:
+    failWrite("writer is closed")
+  if tables.len == 0:
+    failWrite("setTables needs at least one table")
+  for i, table in tables:
+    if table.id < 1 or table.name.len == 0 or table.displayName.len == 0 or
+       not validTableReference(table.reference):
+      failWrite("table needs a positive id, names and a valid A1 reference")
+    if table.autoFilterRef.len > 0 and
+       not validTableReference(table.autoFilterRef):
+      failWrite("table autoFilter needs a valid A1 reference")
+    if table.columns.len == 0:
+      failWrite("table needs at least one column")
+    for j, column in table.columns:
+      if column.id < 1 or column.name.len == 0:
+        failWrite("table column needs a positive id and a name")
+      for other in table.columns[0 ..< j]:
+        if other.name.toLowerAscii == column.name.toLowerAscii:
+          failWrite("duplicate table column name: " & column.name)
+    for other in tables[0 ..< i]:
+      if other.id == table.id:
+        failWrite("duplicate table id: " & $table.id)
+      if other.name.toLowerAscii == table.name.toLowerAscii or
+         other.displayName.toLowerAscii == table.displayName.toLowerAscii:
+        failWrite("duplicate table name: " & table.name)
+
+  var fragment = newStringOfCap(64 + 40 * tables.len)
+  fragment.add("<tableParts count=\"")
+  fragment.add($tables.len)
+  fragment.add("\" xmlns:r=\"")
+  fragment.add(DocumentRelationships)
+  fragment.add("\">")
+  for i in 0 ..< tables.len:
+    fragment.add("<tablePart r:id=\"rId")
+    fragment.add($(i + 1))
+    fragment.add("\"/>")
+  fragment.add("</tableParts>")
+  writer.writeSheetElement(sekTableParts, fragment)
+  for table in tables:
+    writer.tables.add table
+
+proc sheetRelsXml(tableCount: int): string =
+  result = newStringOfCap(128 + 160 * tableCount)
+  result.add(XmlHeader & "<Relationships xmlns=\"" & RelationshipsNamespace &
+             "\">")
+  for i in 0 ..< tableCount:
+    result.add("<Relationship Id=\"rId")
+    result.add($(i + 1))
+    result.add("\" Type=\"" & DocumentRelationships & "/table\" Target=\"")
+    result.add("../tables/table")
+    result.add($(i + 1))
+    result.add(".xml\"/>")
+  result.add("</Relationships>")
+
 proc writeSheetChunk(writer: XlStreamingWriter, chunk: string) =
   if writer.options.compression:
     writer.deflatedSheet.writeChunk(chunk)
@@ -1728,7 +1845,7 @@ proc writeSharedStringsPart(writer: XlStreamingWriter) =
   removeFile(writer.stringPath)
   writer.stringPath = ""
 
-proc contentTypesXml(sharedStrings, theme: bool): string =
+proc contentTypesXml(sharedStrings, theme: bool, tableCount: int): string =
   result = newStringOfCap(1024)
   result.add(XmlHeader)
   result.add("<Types xmlns=\"")
@@ -1756,6 +1873,12 @@ proc contentTypesXml(sharedStrings, theme: bool): string =
   if theme:
     result.add("<Override PartName=\"/xl/theme/theme1.xml\" ContentType=\"")
     result.add(MimeTheme)
+    result.add("\"/>")
+  for i in 0 ..< tableCount:
+    result.add("<Override PartName=\"/xl/tables/table")
+    result.add($(i + 1))
+    result.add(".xml\" ContentType=\"")
+    result.add(MimeTable)
     result.add("\"/>")
   result.add("<Override PartName=\"/docProps/core.xml\" ContentType=\"")
   result.add(MimeCoreProperties)
@@ -1837,11 +1960,18 @@ proc appPropertiesXml(): string =
 
 proc writePackageParts(writer: XlStreamingWriter, theme: bool) =
   let shared = writer.options.stringMode == wsmSharedTemp
-  writer.zip.addEntry("[Content_Types].xml", contentTypesXml(shared, theme))
+  writer.zip.addEntry("[Content_Types].xml",
+    contentTypesXml(shared, theme, writer.tables.len))
   writer.zip.addEntry("_rels/.rels", packageRelsXml())
   writer.zip.addEntry("xl/workbook.xml",
     workbookXml(writer.sheetName, writer.definedNames))
   writer.zip.addEntry("xl/_rels/workbook.xml.rels", workbookRelsXml(shared, theme))
+  if writer.tables.len > 0:
+    writer.zip.addEntry("xl/worksheets/_rels/sheet1.xml.rels",
+      sheetRelsXml(writer.tables.len))
+    for i, table in writer.tables:
+      writer.zip.addEntry("xl/tables/table" & $(i + 1) & ".xml",
+        tableXml(table))
   writer.zip.addEntry("docProps/core.xml", corePropertiesXml())
   writer.zip.addEntry("docProps/app.xml", appPropertiesXml())
 

@@ -1,9 +1,10 @@
-## Unit tests for Phase 5.4a typed table reading.
+## Unit tests for Phase 5.4a–5.4b tables.
 ##
 ## The streaming reader resolves worksheet table relationships and exposes the
-## small `tableN.xml` parts as typed records without loading `sheetData`.
-## A legacy edit must leave the table part, its relationship and its content
-## type untouched.
+## small `tableN.xml` parts as typed records without loading `sheetData`. The
+## writer emits schema-ordered `<tableParts>`, related table parts and content
+## types with XML parity against the licensed fixture. A legacy edit must leave
+## the table part, its relationship and its content type untouched.
 
 import std/[os, strutils]
 import ../../xl
@@ -51,6 +52,27 @@ proc expectReadError(body: proc()) =
   except XlXmlFormatError:
     discard
 
+proc expectWriteError(body: proc()) =
+  try:
+    body()
+    doAssert false, "expected XlWriteError"
+  except XlWriteError:
+    discard
+
+proc sameTable(a, b: XlTable): bool =
+  result = a.id == b.id and a.name == b.name and
+    a.displayName == b.displayName and a.reference == b.reference and
+    a.autoFilterRef == b.autoFilterRef and
+    a.totalsRowShown == b.totalsRowShown and
+    a.columns.len == b.columns.len and
+    a.styleInfo.name == b.styleInfo.name and
+    a.styleInfo.showRowStripes == b.styleInfo.showRowStripes
+  if not result: return
+  for i in 0 ..< a.columns.len:
+    if a.columns[i].id != b.columns[i].id or
+       a.columns[i].name != b.columns[i].name:
+      return false
+
 proc testFixtureRead(root: string) =
   let reader = openReader(root / TableFixture)
   try:
@@ -94,6 +116,93 @@ proc testMetadataOption(root: string) =
     doAssert reader.sheet(0).tables.len == 0
   finally:
     reader.close()
+
+proc tableFromFixture(root: string): XlTable =
+  let reader = openReader(root / TableFixture)
+  try:
+    return reader.sheet(0).tables[0]
+  finally:
+    reader.close()
+
+proc testWriterParity(root: string) =
+  let expected = tableFromFixture(root)
+  let path = tempPath("written")
+  var writer = openStreamingWriter(path, "Sheet1",
+    XlWriteOptions(compression: false))
+  writer.setTables(@[expected])
+  writer.close()
+
+  let source = root / TableFixture
+  doAssert sameXml(parseXmlString(partText(source, "xl/tables/table1.xml")),
+                   parseXmlString(partText(path, "xl/tables/table1.xml")))
+  doAssert sameXml(
+    parseXmlString(childFragment(source, "xl/worksheets/sheet1.xml",
+                                 "tableParts")),
+    parseXmlString(childFragment(path, "xl/worksheets/sheet1.xml",
+                                 "tableParts")))
+  doAssert hasTableRelationship(path)
+  doAssert tableContentType(path) == tableContentType(source)
+
+  let reader = openReader(path)
+  try:
+    let sheet = reader.sheet(0)
+    doAssert sheet.tables.len == 1
+    doAssert sameTable(expected, sheet.tables[0])
+  finally:
+    reader.close()
+  removeFile(path)
+
+proc testWriterValidation(root: string) =
+  let expected = tableFromFixture(root)
+  var duplicateId = expected
+  duplicateId.name = "OtherTable"
+  duplicateId.displayName = "OtherTable"
+  var duplicateName = expected
+  duplicateName.id = 2
+  var badReference = expected
+  badReference.id = 3
+  badReference.name = "BadReference"
+  badReference.displayName = "BadReference"
+  badReference.reference = "A1"
+  var badFilter = expected
+  badFilter.id = 4
+  badFilter.name = "BadFilter"
+  badFilter.displayName = "BadFilter"
+  badFilter.autoFilterRef = "C3"
+  var badColumn = expected
+  badColumn.id = 5
+  badColumn.name = "BadColumn"
+  badColumn.displayName = "BadColumn"
+  badColumn.columns[0].id = 0
+  var duplicateColumn = expected
+  duplicateColumn.id = 6
+  duplicateColumn.name = "DuplicateColumn"
+  duplicateColumn.displayName = "DuplicateColumn"
+  duplicateColumn.columns[1].name = "COLUMN1"
+
+  let path = tempPath("invalid")
+  var writer = openStreamingWriter(path, "Sheet1",
+    XlWriteOptions(compression: false))
+  try:
+    expectWriteError(proc() = writer.setTables(@[]))
+    expectWriteError(proc() = writer.setTables(@[XlTable()]))
+    expectWriteError(proc() = writer.setTables(@[expected, duplicateId]))
+    expectWriteError(proc() = writer.setTables(@[expected, duplicateName]))
+    expectWriteError(proc() = writer.setTables(@[badReference]))
+    expectWriteError(proc() = writer.setTables(@[badFilter]))
+    expectWriteError(proc() = writer.setTables(@[badColumn]))
+    expectWriteError(proc() = writer.setTables(@[duplicateColumn]))
+    writer.setTables(@[expected])
+    expectWriteError(proc() = writer.setTables(@[expected]))
+  finally:
+    writer.close()
+
+  let reader = openReader(path)
+  try:
+    doAssert reader.sheet(0).tables.len == 1
+  finally:
+    reader.close()
+  removeFile(path)
 
 proc testLegacyPreservation(root: string) =
   let source = root / TableFixture
@@ -142,6 +251,8 @@ when isMainModule:
   let root = repoRoot()
   testFixtureRead(root)
   testMetadataOption(root)
+  testWriterParity(root)
+  testWriterValidation(root)
   testLegacyPreservation(root)
   testMalformedTable(root)
   echo "tests/unit/ttables.nim: OK"
