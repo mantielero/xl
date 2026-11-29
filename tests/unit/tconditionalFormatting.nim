@@ -1,9 +1,9 @@
-## Unit tests for Phase 5.3b typed conditional formatting.
+## Unit tests for Phase 5.3b–5.3c typed conditional formatting.
 ##
-## The streaming reader exposes core `<cfRule>` records with typed cfvo and
-## color data while still recognising compatibility rule types from licensed
-## fixtures. The writer emits schema-ordered `<conditionalFormatting>` blocks
-## and can copy opaque `<extLst>` fragments verbatim, including x14 rules.
+## The streaming reader exposes core and compatibility `<cfRule>` records with
+## typed cfvo and color data. The writer emits schema-ordered
+## `<conditionalFormatting>` blocks and can copy opaque `<extLst>` fragments
+## verbatim, including x14 rules.
 
 import std/[os, strutils, tables]
 import ../../xl
@@ -154,6 +154,29 @@ proc testFixtureRead(root: string) =
     doAssert textRule.operator == xcfopContainsText
     doAssert textRule.text == "3"
     doAssert textRule.formulas.len == 1
+
+    let percentRule = findFormat(sheet, "S1:S10").rules[0]
+    doAssert percentRule.kind == xcfTop10
+    doAssert percentRule.percent
+    doAssert not percentRule.bottom
+    doAssert percentRule.rank == 10
+
+    let bottomRule = findFormat(sheet, "T1:T10").rules[0]
+    doAssert bottomRule.kind == xcfTop10
+    doAssert not bottomRule.percent
+    doAssert bottomRule.bottom
+    doAssert bottomRule.rank == 4
+
+    doAssert findFormat(sheet, "U1:U10").rules[0].kind == xcfAboveAverage
+    let belowRule = findFormat(sheet, "V1:V10").rules[0]
+    doAssert not belowRule.aboveAverage
+    doAssert not belowRule.equalAverage
+    doAssert belowRule.stdDev == -1
+    doAssert findFormat(sheet, "W1:W10").rules[0].equalAverage
+    let stdDevRule = findFormat(sheet, "AA1:AA10").rules[0]
+    doAssert stdDevRule.stdDev == 2
+    doAssert findFormat(sheet, "AB1:AB10").rules[0].kind == xcfDuplicateValues
+    doAssert findFormat(sheet, "AC1:AC10").rules[0].kind == xcfUniqueValues
   finally:
     reader.close()
 
@@ -165,11 +188,11 @@ proc testFixtureParity(root: string) =
     let reader = openReader(source)
     defer: reader.close()
     let sheet = reader.sheet(0)
-    for sqref in ["A1:A1048576", "K1:K10", "L1:L10", "M1:M10", "O1:O10",
-                  "R1:R10", "AD1:AD10"]:
-      var format = findFormat(sheet, sqref)
+    for item in sheet.conditionalFormatting:
+      var format = item
       if format.rules[0].kind == xcfDataBar and format.rules[0].hasExtensions:
-        format.rules[0].extensionXml = ruleExtensionFragment(source, sqref)
+        format.rules[0].extensionXml = ruleExtensionFragment(source,
+                                                              format.sqref)
       formats.add format
     extensions = extensionFragment(source)
 
@@ -192,8 +215,12 @@ proc testFixtureParity(root: string) =
   try:
     let sheet = generated.sheet(0)
     doAssert sheet.conditionalFormatting.len == formats.len
+    doAssert sheet.conditionalFormatting.len == 30
     doAssert sheet.hasExtensions
     doAssert findFormat(sheet, "R1:R10").rules[0].formulas == @["2", "7"]
+    doAssert findFormat(sheet, "S1:S10").rules[0].percent
+    doAssert not findFormat(sheet, "V1:V10").rules[0].aboveAverage
+    doAssert findFormat(sheet, "AA1:AA10").rules[0].stdDev == 2
   finally:
     generated.close()
   removeFile(path)
@@ -275,7 +302,7 @@ proc testValidation() =
       XlConditionalFormatting(sqref: "A1")]))
     expectWriteError(proc() = writer.setConditionalFormatting(@[
       XlConditionalFormatting(sqref: "A1", rules: @[
-        XlCfRule(kind: xcfTop10, priority: 1)])]))
+        XlCfRule(kind: xcfUnknown, typeText: "futureRule", priority: 1)])]))
     expectWriteError(proc() = writer.setConditionalFormatting(@[
       XlConditionalFormatting(sqref: "A1", rules: @[
         XlCfRule(kind: xcfColorScale, priority: 1)])]))

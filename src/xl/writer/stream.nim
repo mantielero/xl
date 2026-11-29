@@ -1236,8 +1236,16 @@ proc cfRuleXml(rule: readerTypes.XlCfRule): string =
     result.add('"')
   addTextAttr(result, "text", rule.text)
   if rule.stopIfTrue: result.add(" stopIfTrue=\"1\"")
-  if rule.percent: result.add(" percent=\"1\"")
-  addIntAttr(result, "rank", rule.rank)
+  case rule.kind
+  of readerTypes.xcfTop10:
+    if rule.percent: result.add(" percent=\"1\"")
+    if rule.bottom: result.add(" bottom=\"1\"")
+    addIntAttr(result, "rank", rule.rank)
+  of readerTypes.xcfAboveAverage:
+    if not rule.aboveAverage: result.add(" aboveAverage=\"0\"")
+    if rule.equalAverage: result.add(" equalAverage=\"1\"")
+    addIntAttr(result, "stdDev", rule.stdDev)
+  else: discard
 
   var body = ""
   for formula in rule.formulas:
@@ -1266,7 +1274,9 @@ proc supportedCfRule(rule: readerTypes.XlCfRule): bool =
   case rule.kind
   of readerTypes.xcfCellIs, readerTypes.xcfExpression,
      readerTypes.xcfColorScale, readerTypes.xcfDataBar,
-     readerTypes.xcfIconSet: true
+     readerTypes.xcfIconSet, readerTypes.xcfTop10,
+     readerTypes.xcfAboveAverage, readerTypes.xcfDuplicateValues,
+     readerTypes.xcfUniqueValues, readerTypes.xcfContainsText: true
   else: false
 
 proc setConditionalFormatting*(writer: XlStreamingWriter,
@@ -1278,9 +1288,8 @@ proc setConditionalFormatting*(writer: XlStreamingWriter,
   ## `sheetData`, so blocks may be supplied before or after the first row but
   ## only before `close`. `sqref` and formulas are decoded and escaped once.
   ## A rule `extensionXml` must be a single `<extLst>` fragment and is emitted
-  ## verbatim after the rule body. This step supports `cellIs`, `expression`,
-  ## `colorScale`, `dataBar` and `iconSet`; compatibility rule kinds are read
-  ## without loss and can be written by later phases.
+  ## verbatim after the rule body. Core and compatibility rule kinds are
+  ## supported; only an unrecognised `xcfUnknown` rule is rejected.
   if writer.closed:
     failWrite("writer is closed")
   if formats.len == 0:

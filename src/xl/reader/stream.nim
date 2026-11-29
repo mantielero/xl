@@ -480,8 +480,16 @@ type
     stopIfTrue*: bool = false
     percent*: bool = false
       ## Raw `percent` flag of a `top10` rule.
+    bottom*: bool = false
+      ## Raw `bottom` flag of a `top10` rule.
     rank*: int = -1
       ## Raw `rank` of a `top10` rule.
+    aboveAverage*: bool = true
+      ## Raw `aboveAverage` flag; false selects below-average values.
+    equalAverage*: bool = false
+      ## Raw `equalAverage` flag of an `aboveAverage` rule.
+    stdDev*: int = -1
+      ## Raw `stdDev` value of an `aboveAverage` rule.
     colorScale*: XlCfColorScale
     dataBar*: XlCfDataBar
     iconSet*: XlCfIconSet
@@ -1126,7 +1134,11 @@ proc parseCfRule(token: XlXmlToken, part: string): XlCfRule =
   result.text = token.attrString("text")
   result.stopIfTrue = token.attrBool("stopIfTrue", false)
   result.percent = token.attrBool("percent", false)
+  result.bottom = token.attrBool("bottom", false)
   result.rank = token.attrInt("rank", -1)
+  result.aboveAverage = token.attrBool("aboveAverage", true)
+  result.equalAverage = token.attrBool("equalAverage", false)
+  result.stdDev = token.attrInt("stdDev", -1)
 
 proc parseCfDataBar(token: XlXmlToken): XlCfDataBar =
   result.showValue = token.attrBool("showValue", true)
