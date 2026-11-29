@@ -4,6 +4,26 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.5c legacy note writer
+
+- **Decision:** `setComments` writes one `xl/comments1.xml`, one
+  `xl/drawings/vmlDrawing1.vml`, a schema-ordered `<legacyDrawing>` element,
+  worksheet relationships and content types. Callers use `XlComment` records;
+  raw `textXml` and `shapeXml` subtrees are copied verbatim when they came from
+  a reader, so XML parity with the licensed fixture is exact for rich text and
+  VML anchors. New comments use once-escaped text and a default note shape.
+  Tables and comments allocate relationship ids from one shared `relCount`.
+- **Discarded alternative:** write only cell text and generate every VML shape
+  from scratch. That would lose rich-text runs and the original anchors when a
+  note is copied between files, and would break XML parity. A second
+  worksheet relationship counter for comments would also collide with the
+  table ids already emitted on close.
+- **Reason:** the small span DOM can expose raw subtrees cheaply, preserving
+  user formatting without a general VML writer. The shared allocator keeps
+  coexistence with `setTables` deterministic. Validation rejects malformed
+  references, inconsistent authors, invalid raw fragments and repeated calls,
+  while the generated file round-trips through the typed reader.
+
 ## 2026-11-29 — Phase 5.5b typed legacy note reader
 
 - **Decision:** resolve `.../comments` worksheet relationships beside tables and

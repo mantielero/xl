@@ -71,7 +71,7 @@ documents onto the elements and attributes the writer owns:
 | `mergeCells` | `openpyxl/sample.xlsx` | `sheet1.xml` | all 17 merge ranges |
 | `conditionalFormatting` | `openpyxl/conditional_formatting.xlsx` | `sheet1.xml` | all 30 core and compatibility rules, x14 `<extLst>` fragments |
 | Content types and relationships | `libxlsxwriter/types02.xlsx` | `[Content_Types].xml`, `.rels`, `workbook.xml`, `workbook.xml.rels`, `core.xml` | writer-owned entries only |
-| Legacy notes and VML | `openpyxl/comments.xlsx` | `comments1.xml`, `comments2.xml`, `vmlDrawing1.vml`, `vmlDrawing2.vml`, `legacyDrawing`, worksheet relationships, content types | typed author/reference/text plus comment and VML bytes unchanged after edit; XML fragments and OPC metadata preserved semantically |
+| Legacy notes and VML | `openpyxl/comments.xlsx` | `comments1.xml`, `comments2.xml`, `vmlDrawing1.vml`, `vmlDrawing2.vml`, `legacyDrawing`, worksheet relationships, content types | typed author/reference/text; comment and VML bytes unchanged after edit; writer XML parity for comments, VML, `legacyDrawing`, relationships and content types |
 
 Raw worksheet fragments (`mergeCells`, `tableParts`) are written verbatim by
 `writeSheetElement`; typed setters additionally emit `dataValidations` and core

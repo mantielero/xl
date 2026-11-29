@@ -1,5 +1,9 @@
 Unreleased
 ----------
+* Add Phase 5.5c legacy note writing. `setComments` emits comments, VML and
+  OPC bookkeeping with XML parity against the licensed fixture, raw rich text
+  and shape preservation, validation, reader round-trip and coexistence with
+  tables. Tests are in `tests/unit/tcomments.nim`.
 * Add Phase 5.5b typed legacy note reading. `sheet.comments` exposes authors,
   references, author ids, shape ids, part names and decoded run text from
   related comment parts. Tests are in `tests/unit/tcomments.nim`.

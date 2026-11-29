@@ -141,9 +141,12 @@ sub-tasks are merged.
   run text from `.../comments` relationships. `tests/unit/tcomments.nim` checks
   both licensed comment parts, the `readSheetMetadata` option and malformed
   parts.
-- [ ] **5.5c Legacy note writer** — add a setter that emits `commentsN.xml`,
-  VML shapes, `legacyDrawing`, relationships and content types with XML parity
-  against the licensed fixture and coexistence with the other sheet rules.
+- [x] **5.5c Legacy note writer** — `setComments` emits `xl/comments1.xml`,
+  a VML drawing, a schema-ordered `<legacyDrawing>` element, content types and
+  worksheet relationships from one shared id allocator also used by tables.
+  Raw `textXml` and `shapeXml` subtrees give XML parity with the licensed
+  fixture; generated fallback text and shapes are escaped once. Tests cover
+  parity, validation, reader round-trip and coexistence with tables.
 - [ ] **5.5d Threaded comments preserve only** — synthesize temporary
   threaded-comment, person and comments-extension parts at test time, verify
   byte-for-byte preservation on a legacy edit and document that creation is
