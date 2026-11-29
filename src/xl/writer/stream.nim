@@ -25,6 +25,8 @@
 ## `setImages` emit small table, note and drawing parts with shared worksheet
 ## relationship ids, VML shapes and content types in constant memory.
 ## `setProperties` writes core, extended and custom document properties on close.
+## `setSparklines` writes x14 sparkline groups into the worksheet extension
+## list, merging with a raw list supplied by `setWorksheetExtensions`.
 ##
 ## The writer creates a new workbook. Modifying an existing workbook stays in
 ## the legacy save path, which preserves parts that are not understood.
@@ -122,6 +124,11 @@ const
   VtPropertiesNamespace =
     "http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"
   CustomPropertyFormatId = "{D5CDD505-2E9C-101B-9397-08002B2CF9AE}"
+  SparklineExtensionUri = "{05C60535-1F16-4FD2-B633-F4F36F0B64E0F}"
+    ## OPC extension uri reserved by Excel for x14 sparkline groups.
+  SparklineNamespace =
+    "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"
+  SparklineDataNamespace = "http://schemas.microsoft.com/office/excel/2006/main"
 
 type
   XlSheetElementKind* = enum
@@ -280,6 +287,12 @@ type
       ## Content types, parallel to `images`.
     charts: seq[readerTypes.XlChart]
       ## Charts emitted as `xl/charts/chartN.xml` and a drawing on close.
+    rawExtensions: string
+      ## Raw worksheet `<extLst>` supplied by `setWorksheetExtensions`.
+    hasRawExtensions: bool
+      ## Whether `rawExtensions` was set, including an empty fragment.
+    sparklines: seq[readerTypes.XlSparklineGroup]
+      ## Sparkline groups emitted in the final worksheet extension list.
     rels: seq[XlSheetRelationship]
       ## Relationships from the worksheet to its added parts.
     relCount: int = 0
@@ -586,6 +599,169 @@ proc addFloatAttr(result: var string, name: string, value: float) =
   else:
     appendNumber(result, value)
   result.add('"')
+
+proc addStringAttr(result: var string, name, value, default: string) =
+  ## Append a string attribute when it differs from `default`.
+  if value.len == 0 or value == default:
+    return
+  result.add(' ')
+  result.add(name)
+  result.add("=\"")
+  addEscapedAttr(result, value)
+  result.add('"')
+
+proc sparklineTypeText(group: readerTypes.XlSparklineGroup): string =
+  case group.kind
+  of readerTypes.xskLine: "line"
+  of readerTypes.xskColumn: "column"
+  of readerTypes.xskStacked: "stacked"
+  of readerTypes.xskUnknown:
+    if group.kindText.len == 0:
+      failWrite("sparkline type is unknown and has no raw value")
+    group.kindText
+
+proc sparklineAxisText(kind: readerTypes.XlSparklineAxisKind,
+                       raw: string): string =
+  case kind
+  of readerTypes.xsakIndividual: "individual"
+  of readerTypes.xsakGroup: "group"
+  of readerTypes.xsakCustom: "custom"
+  of readerTypes.xsakUnknown:
+    if raw.len == 0:
+      failWrite("sparkline axis type is unknown and has no raw value")
+    raw
+
+proc sparklineColorName(kind: readerTypes.XlSparklineColorKind): string =
+  case kind
+  of readerTypes.xsckSeries: "colorSeries"
+  of readerTypes.xsckNegative: "colorNegative"
+  of readerTypes.xsckAxis: "colorAxis"
+  of readerTypes.xsckMarkers: "colorMarkers"
+  of readerTypes.xsckFirst: "colorFirst"
+  of readerTypes.xsckLast: "colorLast"
+  of readerTypes.xsckHigh: "colorHigh"
+  of readerTypes.xsckLow: "colorLow"
+
+proc sparklineColorXml(color: readerTypes.XlSparklineColor): string =
+  if color.rgb.len == 0 and color.theme.len == 0 and
+     color.indexed.len == 0 and color.tint.len == 0:
+    failWrite("sparkline color must set rgb, theme, indexed or tint")
+  result = newStringOfCap(96)
+  result.add "<x14:"
+  result.add sparklineColorName(color.kind)
+  addStringAttr(result, "rgb", color.rgb, "")
+  addStringAttr(result, "theme", color.theme, "")
+  addStringAttr(result, "indexed", color.indexed, "")
+  addStringAttr(result, "tint", color.tint, "")
+  result.add "/>"
+
+proc sparklineGroupXml(group: readerTypes.XlSparklineGroup): string =
+  if group.sparklines.len == 0:
+    failWrite("sparkline group must contain at least one sparkline")
+  result = newStringOfCap(256)
+  result.add "<x14:sparklineGroup type=\""
+  addEscapedAttr(result, sparklineTypeText(group))
+  result.add('"')
+  addBoolAttr(result, "displayHidden", group.displayHidden, false)
+  addStringAttr(result, "minAxisType", sparklineAxisText(group.minAxis,
+    group.minAxisText), "individual")
+  addStringAttr(result, "maxAxisType", sparklineAxisText(group.maxAxis,
+    group.maxAxisText), "group")
+  addStringAttr(result, "min", group.minValue, "")
+  addStringAttr(result, "max", group.maxValue, "")
+  addFloatAttr(result, "lineWeight", group.lineWeight)
+  addStringAttr(result, "displayEmptyCellsAs", group.emptyCells, "")
+  addBoolAttr(result, "markers", group.markers, false)
+  addBoolAttr(result, "high", group.high, false)
+  addBoolAttr(result, "low", group.low, false)
+  addBoolAttr(result, "first", group.first, false)
+  addBoolAttr(result, "last", group.last, false)
+  addBoolAttr(result, "negative", group.negative, false)
+  addBoolAttr(result, "displayXAxis", group.displayXAxis, false)
+  addBoolAttr(result, "rightToLeft", group.rightToLeft, false)
+  result.add '>'
+  for color in group.colors:
+    result.add sparklineColorXml(color)
+  result.add "<x14:sparklines>"
+  for item in group.sparklines:
+    if item.formula.len == 0 or item.location.len == 0:
+      failWrite("sparkline needs both a formula and a destination cell")
+    result.add "<x14:sparkline><xm:f>"
+    addEscapedText(result, item.formula)
+    result.add "</xm:f><xm:sqref>"
+    addEscapedText(result, item.location)
+    result.add "</xm:sqref></x14:sparkline>"
+  result.add "</x14:sparklines></x14:sparklineGroup>"
+
+proc sparklineExtXml(groups: seq[readerTypes.XlSparklineGroup]): string =
+  result = newStringOfCap(512 * groups.len)
+  result.add "<ext uri=\""
+  result.add SparklineExtensionUri
+  result.add "\"><x14:sparklineGroups xmlns:x14=\""
+  result.add SparklineNamespace
+  result.add "\" xmlns:xm=\""
+  result.add SparklineDataNamespace
+  result.add "\">"
+  for group in groups:
+    result.add sparklineGroupXml(group)
+  result.add "</x14:sparklineGroups></ext>"
+
+proc dropSparklineExtension(xml: string): string =
+  ## Remove a previous sparkline `<ext>` from a raw worksheet `<extLst>`.
+  let marker = "uri=\"" & SparklineExtensionUri & "\""
+  let uriPos = xml.find(marker)
+  if uriPos < 0:
+    return xml
+  var start = -1
+  var pos = uriPos
+  while pos >= 0:
+    if pos + 4 <= xml.len and xml[pos ..< pos + 4] == "<ext" and
+       (pos + 4 == xml.len or xml[pos + 4] in {' ', '\t', '\r', '\n', '>'}):
+      start = pos
+      break
+    dec pos
+  if start < 0:
+    failWrite("malformed worksheet extension list around sparkline uri")
+  let closePos = xml.find("</ext>", uriPos)
+  if closePos < 0:
+    failWrite("worksheet sparkline extension has no closing tag")
+  result = xml[0 ..< start] & xml[closePos + 6 ..< xml.len]
+
+proc mergeWorksheetExtensions(raw, sparklineExt: string): string =
+  ## Append a sparkline extension to a raw worksheet `<extLst>`.
+  let base = if sparklineExt.len == 0: raw else: dropSparklineExtension(raw)
+  let closePos = base.rfind("</extLst>")
+  if closePos < 0:
+    failWrite("worksheet extension list has no closing tag")
+  result = base[0 ..< closePos] & sparklineExt & base[closePos ..< base.len]
+
+proc flushWorksheetExtensions(writer: XlStreamingWriter) =
+  ## Emit the final worksheet `<extLst>` after `sheetData` has been closed.
+  if not writer.hasRawExtensions and writer.sparklines.len == 0:
+    return
+  var sparklineExt = ""
+  if writer.sparklines.len > 0:
+    sparklineExt = sparklineExtXml(writer.sparklines)
+  let xml = if writer.hasRawExtensions:
+    mergeWorksheetExtensions(writer.rawExtensions, sparklineExt)
+  else:
+    "<extLst>" & sparklineExt & "</extLst>"
+  writer.writeSheetElement(sekExtLst, xml)
+
+proc setSparklines*(writer: XlStreamingWriter,
+                    groups: seq[readerTypes.XlSparklineGroup]) =
+  ## Write typed x14 sparkline groups in the final worksheet `<extLst>`.
+  ##
+  ## Non-default options, colours and source/destination pairs are serialized
+  ## with escaped text. Calling this proc again appends more groups; a raw
+  ## worksheet `<extLst>` set with `setWorksheetExtensions` is preserved and the
+  ## generated sparkline extension replaces any earlier extension with the same
+  ## reserved uri.
+  if writer.closed:
+    failWrite("writer is closed")
+  for group in groups:
+    discard sparklineGroupXml(group)
+  writer.sparklines.add groups
 
 proc addPanePositionAttr(result: var string, name: string,
                          value: readerTypes.XlPanePosition) =
@@ -1403,14 +1579,19 @@ proc setConditionalFormatting*(writer: XlStreamingWriter,
   writer.writeSheetElement(sekConditionalFormatting, body)
 
 proc setWorksheetExtensions*(writer: XlStreamingWriter, xml: string) =
-  ## Write a raw worksheet-level `<extLst>` fragment verbatim.
+  ## Set a raw worksheet-level `<extLst>` fragment for the final schema slot.
   ##
   ## This preserves x14 conditional formatting and other opaque extensions
-  ## that the typed model does not interpret. The fragment is buffered in the
-  ## final ECMA-376 `<extLst>` position and cannot contain declarations or the
-  ## worksheet root element.
+  ## that the typed model does not interpret. The fragment is validated now and
+  ## emitted on close, after any typed sparkline groups have been merged into
+  ## it. It cannot contain declarations or the worksheet root element.
+  if writer.closed:
+    failWrite("writer is closed")
+  if writer.hasRawExtensions:
+    failWrite("worksheet extensions can only be set once")
   validateExtensionXml(xml, "worksheet")
-  writer.writeSheetElement(sekExtLst, xml)
+  writer.rawExtensions = xml
+  writer.hasRawExtensions = true
 
 proc autoFilterXml(filter: readerTypes.XlAutoFilter): string =
   result = newStringOfCap(160)
@@ -2813,6 +2994,7 @@ proc close*(writer: XlStreamingWriter) =
       writer.flushBuffer()
       writer.writeSheetChunk("<sheetData></sheetData>")
       writer.sheetDataStarted = true
+    writer.flushWorksheetExtensions()
     for kind in succ(sekSheetData) .. high(XlSheetElementKind):
       for fragment in writer.sheetElements[kind]:
         writer.writeSheetChunk(fragment)

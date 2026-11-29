@@ -9,16 +9,18 @@ import ../../xl
 import ../../src/xl/xmlio/spandom
 import ../../src/xl/zipio
 import ../../src/xl/zipwriter
+import ../../tools/xmlcmp
 
 const
   EmptyFixture = "tests/fixtures/calamine/empty_sheet.xlsx"
   FormattingFixture = "tests/fixtures/openpyxl/conditional_formatting.xlsx"
   SheetPart = "xl/worksheets/sheet1.xml"
+  SparklineUri = "{05C60535-1F16-4FD2-B633-F4F36F0B64E0F}"
+  FormattingUri = "{78C0D931-6437-407d-A8EE-F0AAD7539E65}"
   SparklineGroupLine = """<x14:sparklineGroup type="line" displayHidden="1" """ &
-    """minAxisType="individual" maxAxisType="custom" min="0" max="10" """ &
+    """maxAxisType="custom" min="0" max="10" """ &
     """lineWeight="1.5" displayEmptyCellsAs="zero" markers="1" high="1" """ &
-    """low="0" first="0" last="0" negative="1" displayXAxis="1" """ &
-    """rightToLeft="0">""" &
+    """negative="1" displayXAxis="1">""" &
     """<x14:colorSeries rgb="FF376092"/><x14:colorNegative rgb="FFD00000"/>""" &
     """<x14:colorAxis theme="3"/><x14:colorMarkers indexed="12" tint="0.5"/>""" &
     """<x14:sparklines><x14:sparkline><xm:f>Sheet1!A1:A4</xm:f>""" &
@@ -56,6 +58,22 @@ proc extensionFragment(path: string): string =
   let doc = parseSpandom(partText(path, SheetPart))
   let node = doc.root.findChild("extLst")
   if node == nil: "" else: doc.serializeNode(node)
+
+proc extensionByUri(path, uri: string): string =
+  let doc = parseSpandom(partText(path, SheetPart))
+  let list = doc.root.findChild("extLst")
+  if list == nil: return ""
+  for child in list.children:
+    if child.attrValue("uri") == uri:
+      return doc.serializeNode(child)
+  ""
+
+proc expectWriteError(body: proc()) =
+  try:
+    body()
+    doAssert false, "expected XlWriteError"
+  except XlWriteError:
+    discard
 
 proc makeSparklineSource(root: string): string =
   ## Add a licensed Excel-shaped sparkline extension to the empty fixture.
@@ -164,9 +182,86 @@ proc testTypedSparklineReading(root: string) =
   defer: noMetadata.close()
   doAssert noMetadata.sheet(0).sparklines.len == 0
 
+proc readSparklineGroups(path: string): seq[XlSparklineGroup] =
+  let reader = openReader(path)
+  defer: reader.close()
+  result = reader.sheet(0).sparklines
+
+proc testTypedSparklineWriting(root: string) =
+  ## Typed groups round-trip through the writer and keep XML parity.
+  let source = makeSparklineSource(root)
+  defer: removeFile(source)
+  let groups = readSparklineGroups(source)
+  let path = tempPath("written.xlsx")
+  var writer = openStreamingWriter(path, "Sheet1",
+                                   XlWriteOptions(compression: false))
+  writer.setSparklines(groups)
+  writer.writeRow(1, @[numberCell(1)])
+  writer.close()
+  doAssert sameXml(parseXmlString(extensionFragment(source)),
+                   parseXmlString(extensionFragment(path))),
+    "sparkline XML parity failed"
+  doAssert readSparklineGroups(path).len == 3
+  removeFile(path)
+
+proc testSparklineMerge(root: string) =
+  ## A raw x14 formatting extension and typed sparklines share one extLst.
+  var groups: seq[XlSparklineGroup]
+  block:
+    let sparkSource = makeSparklineSource(root)
+    groups = readSparklineGroups(sparkSource)
+    removeFile(sparkSource)
+  let source = root / FormattingFixture
+  let formatting = extensionByUri(source, FormattingUri)
+  doAssert formatting.len > 0
+  let path = tempPath("merged.xlsx")
+  var writer = openStreamingWriter(path, "Sheet1",
+                                   XlWriteOptions(compression: false))
+  writer.setWorksheetExtensions(extensionFragment(source))
+  writer.setSparklines(groups)
+  writer.writeRow(1, @[numberCell(1)])
+  writer.close()
+  let sparklinesAfter = extensionByUri(path, SparklineUri)
+  doAssert sparklinesAfter.len > 0
+  doAssert sameXml(parseXmlString(formatting),
+                   parseXmlString(extensionByUri(path, FormattingUri)))
+  doAssert extensionFragment(path).contains("<x14:sparklineGroups")
+  doAssert readSparklineGroups(path).len == 3
+  removeFile(path)
+
+proc testSparklineValidation() =
+  let path = tempPath("invalid.xlsx")
+  var writer = openStreamingWriter(path, "Sheet1",
+                                   XlWriteOptions(compression: false))
+  try:
+    expectWriteError(proc() = writer.setSparklines(@[XlSparklineGroup()]))
+    expectWriteError(proc() = writer.setSparklines(@[XlSparklineGroup(
+      kind: xskUnknown,
+      sparklines: @[XlSparkline(formula: "Sheet1!A1:A2", location: "B1")])]))
+    expectWriteError(proc() = writer.setSparklines(@[XlSparklineGroup(
+      sparklines: @[XlSparkline(formula: "Sheet1!A1:A2", location: "")])]))
+    expectWriteError(proc() = writer.setSparklines(@[XlSparklineGroup(
+      colors: @[XlSparklineColor(kind: xsckSeries)],
+      sparklines: @[XlSparkline(formula: "Sheet1!A1:A2", location: "B1")])]))
+    writer.setSparklines(@[XlSparklineGroup(
+      kind: xskUnknown, kindText: "future",
+      sparklines: @[XlSparkline(formula: "Sheet1!A1:A2", location: "B1")])])
+    writer.writeRow(1, @[numberCell(1)])
+  finally:
+    writer.close()
+  let reader = openReader(path)
+  defer: reader.close()
+  doAssert reader.sheet(0).sparklines.len == 1
+  doAssert reader.sheet(0).sparklines[0].kind == xskUnknown
+  doAssert reader.sheet(0).sparklines[0].kindText == "future"
+  removeFile(path)
+
 when isMainModule:
   let root = repoRoot()
   testLegacyPreservation(root)
   testNestedExtensionPreservation(root)
   testTypedSparklineReading(root)
+  testTypedSparklineWriting(root)
+  testSparklineMerge(root)
+  testSparklineValidation()
   echo "tests/unit/tsparklines.nim: OK"
