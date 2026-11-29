@@ -144,23 +144,6 @@ proc testEmptyDrawingPreservation(root: string) =
   root.preserveParts(EmptyDrawingFixture, "empty", parts,
     "xl/drawings/drawing1.xml", "xl/drawings/drawing1.xml")
 
-proc testGraphicFramePreservation(root: string) =
-  var parts = @["xl/drawings/drawing1.xml",
-                "xl/drawings/_rels/drawing1.xml.rels"]
-  for i in 1 .. 6:
-    parts.add "xl/charts/chart" & $i & ".xml"
-  root.preserveParts(GraphicFrameFixture, "graphic-frame", parts,
-    "xl/drawings/drawing1.xml", "xl/drawings/drawing1.xml")
-  let source = root / GraphicFrameFixture
-  let path = tempPath("chart-rels")
-  var workbook = xl.load(source)
-  workbook.sheet(0).cell("A1").value = "Changed"
-  workbook.save(path)
-  for i in 1 .. 6:
-    doAssert hasRelationshipSuffix(path, "xl/drawings/drawing1.xml",
-      "/chart", "xl/charts/chart" & $i & ".xml")
-  removeFile(path)
-
 proc testTypedImages(root: string) =
   let path = root / ImageFixture
   let reader = openReader(path, XlReaderOptions(readImageData: true))
@@ -561,7 +544,6 @@ when isMainModule:
   let root = repoRoot()
   testBmpImagePreservation(root)
   testEmptyDrawingPreservation(root)
-  testGraphicFramePreservation(root)
   testSyntheticAnchorPreservation(root)
   testTypedImages(root)
   testImageReaderOptions(root)

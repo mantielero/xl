@@ -62,7 +62,7 @@ limits or only as raw XML; **No** = no API; **N/A** = not a read/write feature.
 | Conditional formatting, including x14 extensions | Yes | Yes | Yes (OPC) | `XlConditionalFormatting` and `XlCfRule` expose core rules plus `containsText`, `top10`, `aboveAverage`, `duplicateValues` and `uniqueValues`. `setConditionalFormatting` writes all of them, keeping `percent`/`bottom`/`rank` and `aboveAverage`/`equalAverage`/`stdDev`; `extensionXml` and `setWorksheetExtensions` copy x14 fragments verbatim. Legacy preserves all fragments on edit; reference rewriting stays in Phase 7. |
 | Tables and structured references | Yes (metadata) | Yes (tables) | Yes (OPC) | `sheet.tables` exposes typed table, column and style records; `setTables` writes matching table parts, relationships and content types. Structured-reference formulas are written verbatim and verified with two tables alongside AutoFilter, validation, conditional formatting and defined names. There is no dedicated structured-reference parser yet. Legacy edits copy table parts unchanged. |
 | Images and drawing anchors | Yes | Yes | Yes (raw OPC) | `sheet.images` exposes anchor kinds, EMU geometry, resolved media parts and raw anchor XML; media bytes are opt-in via `readImageData`. `imageSize` decodes PNG, JPEG, GIF and BMP headers. `setImages` writes two-cell, one-cell and absolute pictures with media parts, drawing relationships, content types and XML parity against the licensed fixture. Drawing XML, relationships, media and chart parts survive a legacy cell edit byte for byte. `XlSheet.copy` deliberately drops drawings from the new sheet; the original keeps them byte for byte. |
-| Charts | No | No | Yes (OPC) | Chart XML is opaque; creation is a Phase 5 item. |
+| Charts | Yes (line, plus bar/column, pie and scatter metadata) | Yes (bar/column, line, pie and scatter) | Yes (raw OPC) | `sheet.charts` exposes chart type, cached title, series names and category/value references, anchor geometry, resolved chart parts and raw anchor XML; raw chart bytes are opt-in via `readChartData`. `setCharts` writes all four supported plot types with schema-ordered chart parts, shared drawing/worksheet relationships and content types. Chart XML, drawing relationships, embedded data and vendor extensions survive a legacy cell edit byte for byte. Unknown plot types remain readable as `xctUnknown` but are not authored. |
 | Comments and threaded comments | Yes (legacy notes) | Yes (legacy notes) | Yes (raw OPC) | `sheet.comments` exposes authors, references and decoded note text; `setComments` writes matching comment and VML parts with `<legacyDrawing>`, relationships and content types. Raw text and shape subtrees keep XML parity; new notes get escaped text and default shapes. Threaded comments, person parts and `<extLst>` survive edits byte for byte or semantically, but have no creation API. `XlSheet.copy` deliberately drops `legacyDrawing` from the new sheet; the original keeps its notes byte for byte. |
 | Defined names | Yes | Yes | Yes (OPC) | `reader.definedNames`, `definedNamesFor` and typed `printArea`/`printTitles` views; `setDefinedNames`, `setPrintArea`, `setPrintTitles` and AutoFilter share one deduplicated `<definedNames>` block that coexists with validation and conditional formatting. Names are not rewritten on sheet rename or insert/delete (Phase 7). |
 | Macros (`.xlsm`, `vbaProject.bin`) | No | No | Partial | Binary parts are opaque; legacy `save` does not select the macro-enabled content type reliably. |
@@ -77,7 +77,7 @@ limits or only as raw XML; **No** = no API; **N/A** = not a read/write feature.
 ## Gaps explicitly out of scope for Phase 4
 
 - High-level creation of panes, validation rules, conditional formatting rules,
-  tables, images and charts (Phase 5).
+  tables and the remaining chart customisations (Phase 5).
 - Encryption and modern password protection (Phase 6).
 - Reference rewriting after structural edits, `_xlfn.` prefixes, dynamic arrays
   and the formula evaluator (Phase 7). The evaluator belongs to a separate
@@ -165,6 +165,29 @@ writer.close()
 `writer.setColumnWidths(widths)` and `writer.writeRow(row, cells, height)` are
 the lower-level primitives. Direct writer users must call them before and while
 writing rows respectively.
+
+### Charts
+
+```nim
+import xl
+
+var series = XlChartSeries(name: "Revenue", nameRef: "Sheet1!$B$1",
+  categoryRef: "Sheet1!$A$2:$A$4", valueRef: "Sheet1!$B$2:$B$4")
+var chart = XlChart(chartType: xctLine, title: "Revenue by quarter",
+  series: @[series], anchor: XlImageAnchor(kind: xiakTwoCell,
+    fromCol: 0, fromRow: 0, fromColOffset: 0, fromRowOffset: 0,
+    toCol: 8, toRow: 16, toColOffset: 0, toRowOffset: 0))
+var writer = openStreamingWriter(path, "Sheet1")
+writer.setCharts(@[chart])
+writer.close()
+
+let reader = openReader(path)
+defer: reader.close()
+doAssert reader.sheet(0).charts[0].chartType == xctLine
+```
+
+`XlChartType` also covers `xctBar`, `xctPie` and `xctScatter`. Raw chart XML is
+available with `openReader(path, XlReaderOptions(readChartData: true))`.
 
 ### CLI
 

@@ -4,6 +4,81 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.7 closeout
+
+- **Decision:** close Phase 5.7 with preservation, typed reading and writing of
+  bar/column, line, pie and scatter charts, documented with an executable
+  example in `examples/compat.nim`.
+- **Discarded alternative:** leave chart creation as a later phase or add a
+  second generic XML dependency for chart parts. Preservation and the span DOM
+  already covered the required fidelity without new dependencies.
+- **Reason:** the licensed corpus, parity harness and streaming writer already
+  provide the tests and structure needed; the documented API is verified by
+  `nimble example` on every CI job.
+
+## 2026-11-29 — Phase 5.7d remaining chart types
+
+- **Decision:** reuse one `XlChart` record for bar/column, line, pie and scatter
+  charts, emitting schema-ordered plot elements and axes per kind. Pie charts
+  omit category/value axes. `setCharts` and `setImages` now share the worksheet
+  `<drawing>` element regardless of call order.
+- **Discarded alternative:** separate writer types per chart kind and a second
+  drawing part for charts. Both would duplicate the relationship and element
+  bookkeeping already covered by the image writer and would complicate mixed
+  drawings.
+- **Reason:** the licensed fixture has only line charts, so deriving synthetic
+  records from it validates all four serializers without adding unlicensed
+  fixtures. The mixed-drawing test proves that relationship ids remain unique.
+
+## 2026-11-29 — Phase 5.7c line chart writer
+
+- **Decision:** `setCharts` writes schema-ordered `c:chartSpace` line charts and
+  shares one `drawing1.xml` with `setImages`. The worksheet `<drawing>` element
+  and relationship are allocated only once, whichever setter is called first.
+  Vendor `a:extLst/creationId` elements are treated as opaque source data: they
+  are preserved by the legacy editor and exposed through `rawXml`, but a new
+  workbook does not invent them. Drawing relationship order is semantic-free,
+  so parity tests compare the relationship set rather than element order.
+- **Discarded alternative:** one drawing part per chart or retaining the raw
+  fixture chart XML verbatim. Per-chart drawings would add relationships and
+  content types not present in the reference file; copying unknown XML would
+  carry fixture-specific sheet names and cache values into new workbooks.
+- **Reason:** one shared drawing matches the licensed reference and the
+  existing image writer, keeps relationship ids stable, and avoids fabricating
+  vendor metadata while still preserving it on edit.
+
+## 2026-11-29 — Phase 5.7b typed chart reader
+
+- **Decision:** always parse small `chartN.xml` parts for metadata when sheet
+  metadata is enabled, and expose raw chart XML only through
+  `XlReaderOptions.readChartData`. Drawing parts are parsed once into both
+  `sheet.images` and `sheet.charts`; unsupported plot types are reported as
+  `xctUnknown` while their raw XML remains available. Anchor extents are read
+  from the picture's `spPr/xfrm/ext` or the graphic frame's `xfrm/ext`, never
+  from unrelated `a:ext` elements in extension lists.
+- **Discarded alternative:** always load and retain every chart part as a
+  string, or use a generic DOM for the Excel-critical drawing part. Both would
+  raise memory use for chart-heavy workbooks; the span DOM already preserves
+  unknown content without a new dependency.
+- **Reason:** chart metadata stays bounded and consistent with the existing
+  image reader options, while callers that need full chart XML can opt in.
+  Restricting extent lookup avoids confusing OOXML extension elements with
+  drawing geometry.
+
+## 2026-11-29 — Phase 5.7a chart preservation baseline
+
+- **Decision:** keep chart preservation in a dedicated `tests/unit/tcharts.nim`
+  and compare chart XML, drawing relationships and chart content types after a
+  legacy cell edit. Synthesise one chart `externalData` relationship and an
+  embedded workbook at test time from the licensed six-chart fixture.
+- **Discarded alternative:** compare the whole `[Content_Types].xml` byte for
+  byte or add a new binary fixture with embedded workbook data. The legacy
+  writer deliberately removes `calcChain`, so the whole file cannot match, and
+  the licensed corpus already covers six charts without a new download.
+- **Reason:** preservation is the first requirement for charts. The test keeps
+  image tests focused, covers chart-specific OPC bookkeeping that the fixture
+  lacks, and records that `calcChain` removal is expected rather than data loss.
+
 ## 2026-11-29 — Phase 5.6 closeout
 
 - **Decision:** mark Phase 5.6 complete with image preservation, typed reading,

@@ -195,3 +195,33 @@ sub-tasks are merged.
   and preservation support for images, `tests/PARITY.md` lists the parity
   checks, and the phase is marked complete in `AGENTS.md`. Chart creation and
   deep drawing clones remain separate tasks.
+
+### Phase 5.7 — Charts
+
+- [x] **5.7a Chart preservation baseline** — `tests/unit/tcharts.nim` pins all
+  six `chartN.xml` parts, drawing relationships and chart content types across
+  a legacy cell edit in `openpyxl/sample.xlsx`. A synthetic `externalData`
+  relationship and embedded workbook derived from that fixture are also kept
+  byte for byte. Content types are compared only for chart parts because the
+  legacy writer removes `calcChain` by design.
+- [x] **5.7b Typed chart reader** — `sheet.charts` reports chart type, cached
+  title, series with cached names and category/value references, anchor
+  geometry, drawing/chart part names and raw anchor XML. `readChartData` opts
+  into raw chart XML and `readSheetMetadata: false` skips chart parsing.
+  `tests/unit/tcharts.nim` covers the six licensed line charts, both option
+  values, chart-only drawings and malformed chart XML.
+- [x] **5.7c Streaming line chart writer** — `setCharts` emits line charts with
+  `graphicFrame` anchors, chart parts, shared drawing and worksheet
+  relationships, and content types. `tests/unit/tcharts.nim` proves parity of
+  drawing geometry and OPC metadata against the licensed six-chart fixture,
+  checks typed round-trip metadata and pins input validation. Vendor
+  `creationId` extensions are preserved on read but are not authored.
+- [x] **5.7d Bar/column, pie and scatter charts** — `setCharts` now writes all
+  four supported plot types with schema-ordered axes and series. Synthetic
+  records derived from the licensed line-chart fixture round-trip through
+  `sheet.charts`, input validation rejects unknown types, and a coexistence
+  test checks unique relationships with images, tables and notes.
+- [x] **5.7e Documentation closeout** — `docs/COMPAT.md` records chart read,
+  write and preservation support with an executable example, `tests/PARITY.md`
+  lists preservation, typed reading, line-chart and remaining-type parity, and
+  `AGENTS.md` marks Phase 5.7 complete.

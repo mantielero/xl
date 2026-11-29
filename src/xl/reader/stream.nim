@@ -52,6 +52,9 @@ type
     readImageData*: bool = false
       ## Load related image bytes into `XlImage.data`. Metadata is always read;
       ## bytes are opt-in so image-heavy workbooks stay bounded by default.
+    readChartData*: bool = false
+      ## Load raw chart XML into `XlChart.data`. Chart metadata is always read;
+      ## keeping the XML opt-in bounds memory for chart-heavy workbooks.
 
   XlStreamCellType* = enum
     ## Typed value of a streamed cell.
@@ -611,6 +614,59 @@ type
     rawXml*: string
       ## Raw anchor subtree, including unknown extensions.
 
+  XlChartType* = enum
+    ## Supported chart kinds reported by the typed reader.
+    xctUnknown
+      ## Chart kind not in the supported set; raw XML is still available.
+    xctBar
+      ## Bar or column chart, clustered/stacked variants included.
+    xctLine
+      ## Line chart.
+    xctPie
+      ## Pie chart.
+    xctScatter
+      ## Scatter (XY) chart.
+
+  XlChartSeries* = object
+    ## One series of a chart.
+    name*: string
+      ## Cached series title text, or an empty string when unavailable.
+    nameRef*: string
+      ## Formula of the series title reference.
+    categoryRef*: string
+      ## Formula of the category axis reference (`c:cat`).
+    valueRef*: string
+      ## Formula of the value axis reference (`c:val`).
+    index*: int = -1
+      ## `c:idx`, or -1 when absent.
+    order*: int = -1
+      ## `c:order`, or -1 when absent.
+
+  XlChart* = object
+    ## One chart read from a related `drawingN.xml` graphic frame.
+    chartType*: XlChartType
+      ## Chart kind derived from the plot area.
+    title*: string
+      ## Cached chart title text, or an empty string when unavailable.
+    series*: seq[XlChartSeries]
+      ## Series declared by the chart.
+    anchor*: XlImageAnchor
+      ## Parsed anchor geometry.
+    id*: int = -1
+      ## `cNvPr id`, or -1 when absent.
+    name*: string
+      ## `cNvPr name`.
+    description*: string
+      ## `cNvPr descr`.
+    drawingPart*: string
+      ## OPC part that supplied the graphic frame.
+    chartPart*: string
+      ## OPC part resolved through the drawing relationship.
+    data*: string
+      ## Raw chart XML when `readChartData` is enabled.
+    rawXml*: string
+      ## Raw anchor subtree, including unknown extensions.
+
   XlDefinedName* = object
     ## A workbook-scoped or sheet-scoped defined name.
     name*: string
@@ -694,6 +750,8 @@ type
       ## Legacy notes from the worksheet's comments relationships.
     images*: seq[XlImage]
       ## Pictures from the worksheet's drawing relationships.
+    charts*: seq[XlChart]
+      ## Charts from the worksheet's drawing relationships.
     hasExtensions*: bool = false
       ## Whether a worksheet-level `<extLst>` was present in the source sheet.
     extensionXml*: string
@@ -2135,7 +2193,18 @@ proc parseImageAnchor(node: XlSpandomNode, part: string): XlImageAnchor =
     result.toRow = toPoint.row
     result.toColOffset = toPoint.colOff
     result.toRowOffset = toPoint.rowOff
-    let extentNode = findDescendant(node, "ext")
+    var extentNode: XlSpandomNode = nil
+    let picNode = node.findChild("pic")
+    if picNode != nil:
+      let shape = findDescendant(picNode, "spPr")
+      let xfrmNode = (if shape == nil: nil else: shape.findChild("xfrm"))
+      extentNode = (if xfrmNode == nil: nil else: xfrmNode.findChild("ext"))
+    if extentNode == nil:
+      let frameNode = findDescendant(node, "graphicFrame")
+      let xfrmNode = (if frameNode == nil: nil else: frameNode.findChild("xfrm"))
+      extentNode = (if xfrmNode == nil: nil else: xfrmNode.findChild("ext"))
+    if extentNode == nil:
+      extentNode = node.findChild("ext")
     if extentNode != nil:
       let extent = imageExtent(extentNode, part)
       result.width = extent.width
@@ -2162,8 +2231,88 @@ proc parseImageAnchor(node: XlSpandomNode, part: string): XlImageAnchor =
     result.height = extent.height
   else: discard
 
-proc parseDrawingPart(reader: XlReader, partName, xml: string): seq[XlImage] =
-  ## Parse one small `drawingN.xml` part and resolve its image relationships.
+proc drawingInt(node: XlSpandomNode, part: string): int =
+  let value = node.attrValue("val")
+  if value.len == 0: return -1
+  try:
+    result = parseInt(value)
+  except ValueError:
+    failStream("invalid integer attribute in " & part)
+
+proc chartText(node: XlSpandomNode): string =
+  ## Concatenate every cached text run below `node`.
+  if node == nil: return ""
+  for child in node.children:
+    if child.name.len == 0:
+      result.add child.text
+    else:
+      result.add chartText(child)
+
+proc chartReference(parent: XlSpandomNode, name: string): string =
+  let node = parent.findChild(name)
+  if node == nil: return ""
+  let formula = findDescendant(node, "f")
+  if formula == nil: return ""
+  chartText(formula)
+
+proc chartSeriesOf(node: XlSpandomNode, part: string): XlChartSeries =
+  result.index = drawingInt(node.findChild("idx"), part)
+  result.order = drawingInt(node.findChild("order"), part)
+  let title = node.findChild("tx")
+  if title != nil:
+    let formula = findDescendant(title, "f")
+    if formula != nil:
+      result.nameRef = chartText(formula)
+    result.name = chartText(findDescendant(title, "strCache"))
+  result.categoryRef = chartReference(node, "cat")
+  result.valueRef = chartReference(node, "val")
+
+proc parseChartPart(partName, xml: string): (XlChartType, string,
+                                            seq[XlChartSeries]) =
+  ## Parse chart kind, cached title and series from one small chart part.
+  var doc: XlXmlSpanDom
+  try:
+    doc = parseSpandom(xml)
+  except CatchableError:
+    failStream("invalid chart XML in " & partName)
+  if doc.root.localName != "chartSpace":
+    failStream("chart part root is not <chartSpace> in " & partName)
+  let plot = findDescendant(doc.root, "plotArea")
+  if plot != nil:
+    for child in plot.children:
+      if child.name.len == 0: continue
+      case child.localName
+      of "barChart":
+        if result[0] == xctUnknown: result[0] = xctBar
+      of "lineChart":
+        if result[0] == xctUnknown: result[0] = xctLine
+      of "pieChart":
+        if result[0] == xctUnknown: result[0] = xctPie
+      of "scatterChart":
+        if result[0] == xctUnknown: result[0] = xctScatter
+      else: discard
+      if child.localName.endsWith("Chart"):
+        for series in child.children:
+          if series.localName == "ser":
+            result[2].add chartSeriesOf(series, partName)
+  let title = findDescendant(doc.root, "title")
+  if title != nil:
+    result[1] = chartText(findDescendant(title, "tx"))
+
+proc findDrawingRel(reader: XlReader, rels: seq[XlRelationship],
+                    rid, kind, partName: string): XlRelationship =
+  for rel in rels:
+    if rel.id == rid:
+      if rel.mode != tmInternal or not rel.kind.endsWith(kind):
+        failStream("drawing relationship target is not internal in " & partName)
+      if not reader.pkg.hasPart(rel.target):
+        failStream("drawing relationship target not found: " & rel.target)
+      return rel
+  failStream("drawing relationship not found in " & partName & ": " & rid)
+
+proc parseDrawingPart(reader: XlReader, partName,
+                      xml: string): (seq[XlImage], seq[XlChart]) =
+  ## Parse one small `drawingN.xml` part and resolve its image/chart relations.
   var doc: XlXmlSpanDom
   try:
     doc = parseSpandom(xml)
@@ -2180,27 +2329,46 @@ proc parseDrawingPart(reader: XlReader, partName, xml: string): seq[XlImage] =
        node.localName != "absoluteAnchor":
       continue
     let pic = findDescendant(node, "pic")
-    if pic == nil: continue
-    let blip = findDescendant(pic, "blip")
-    if blip == nil:
-      failStream("image anchor has no <a:blip> in " & partName)
-    let embed = blip.attrValue("embed")
-    if embed.len == 0:
-      failStream("image blip has no r:embed in " & partName)
-    var mediaRel: XlRelationship
-    var found = false
-    for rel in rels:
-      if rel.id == embed:
-        mediaRel = rel
-        found = true
-        break
-    if not found:
-      failStream("image relationship not found in " & partName & ": " & embed)
-    if mediaRel.mode != tmInternal or not mediaRel.kind.endsWith("/image"):
-      failStream("image relationship target is not internal in " & partName)
-    if not reader.pkg.hasPart(mediaRel.target):
-      failStream("image relationship target not found: " & mediaRel.target)
-    let properties = findDescendant(pic, "cNvPr")
+    if pic != nil:
+      let blip = findDescendant(pic, "blip")
+      if blip == nil:
+        failStream("image anchor has no <a:blip> in " & partName)
+      let embed = blip.attrValue("embed")
+      if embed.len == 0:
+        failStream("image blip has no r:embed in " & partName)
+      let mediaRel = reader.findDrawingRel(rels, embed, "/image", partName)
+      let properties = findDescendant(pic, "cNvPr")
+      var id = -1
+      if properties != nil:
+        let idValue = properties.attrValue("id")
+        if idValue.len > 0:
+          try:
+            id = parseInt(idValue)
+          except ValueError:
+            failStream("invalid image id in " & partName)
+      result[0].add XlImage(
+        id: id,
+        name: (if properties == nil: "" else: properties.attrValue("name")),
+        description: (if properties == nil: "" else: properties.attrValue("descr")),
+        anchor: parseImageAnchor(node, partName),
+        drawingPart: partName,
+        mediaPart: mediaRel.target,
+        mediaType: reader.pkg.part(mediaRel.target).contentType,
+        data: (if reader.options.readImageData:
+                 reader.pkg.readPart(mediaRel.target) else: ""),
+        rawXml: doc.serializeNode(node))
+      continue
+    let frame = findDescendant(node, "graphicFrame")
+    if frame == nil: continue
+    let chartNode = findDescendant(frame, "chart")
+    if chartNode == nil: continue
+    let rid = chartNode.attrValue("id")
+    if rid.len == 0:
+      failStream("chart frame has no r:id in " & partName)
+    let chartRel = reader.findDrawingRel(rels, rid, "/chart", partName)
+    let chartXml = reader.pkg.readPart(chartRel.target)
+    let parsed = parseChartPart(chartRel.target, chartXml)
+    let properties = findDescendant(frame, "cNvPr")
     var id = -1
     if properties != nil:
       let idValue = properties.attrValue("id")
@@ -2208,29 +2376,33 @@ proc parseDrawingPart(reader: XlReader, partName, xml: string): seq[XlImage] =
         try:
           id = parseInt(idValue)
         except ValueError:
-          failStream("invalid image id in " & partName)
-    result.add XlImage(
+          failStream("invalid chart id in " & partName)
+    result[1].add XlChart(
+      chartType: parsed[0],
+      title: parsed[1],
+      series: parsed[2],
+      anchor: parseImageAnchor(node, partName),
       id: id,
       name: (if properties == nil: "" else: properties.attrValue("name")),
       description: (if properties == nil: "" else: properties.attrValue("descr")),
-      anchor: parseImageAnchor(node, partName),
       drawingPart: partName,
-      mediaPart: mediaRel.target,
-      mediaType: reader.pkg.part(mediaRel.target).contentType,
-      data: (if reader.options.readImageData:
-               reader.pkg.readPart(mediaRel.target) else: ""),
+      chartPart: chartRel.target,
+      data: (if reader.options.readChartData: chartXml else: ""),
       rawXml: doc.serializeNode(node))
 
-proc loadImages(reader: XlReader, sheet: XlStreamSheet) =
-  ## Read picture metadata from small drawing parts related to `sheet`.
+proc loadDrawings(reader: XlReader, sheet: XlStreamSheet) =
+  ## Read picture and chart metadata from small drawing parts related to `sheet`.
   for rel in reader.pkg.relationships(sheet.part):
     if rel.mode != tmInternal or not rel.kind.endsWith("/drawing"):
       continue
     if not reader.pkg.hasPart(rel.target):
       failStream("drawing relationship target not found: " & rel.target)
-    for image in parseDrawingPart(reader, rel.target,
-                                  reader.pkg.readPart(rel.target)):
+    let parsed = reader.parseDrawingPart(rel.target,
+                                         reader.pkg.readPart(rel.target))
+    for image in parsed[0]:
       sheet.images.add image
+    for chart in parsed[1]:
+      sheet.charts.add chart
 
 proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
   ## Read `<dimension>`, `<sheetPr>`, `<sheetFormatPr>`, `<cols>`,
@@ -2611,7 +2783,7 @@ proc openReader*(path: string, options = defaultReaderOptions()): XlReader =
       for sheet in result.sheets:
         result.loadTables(sheet)
         result.loadComments(sheet)
-        result.loadImages(sheet)
+        result.loadDrawings(sheet)
         result.loadSheetMetadata(sheet)
   except CatchableError:
     result.cleanupSharedStrings()

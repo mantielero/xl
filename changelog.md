@@ -1,5 +1,20 @@
 Unreleased
 ----------
+* Close Phase 5.7 charts. Preservation, typed reading, streaming writing of
+  bar/column, line, pie and scatter charts, and documentation are complete;
+  `docs/COMPAT.md` includes an executable chart example.
+* Extend `setCharts` with bar/column, pie and scatter charts and mixed-drawing
+  support alongside images, tables and notes.
+* Add `setCharts` to the streaming writer. Line charts are emitted with typed
+  anchors, series references, chart/drawing relations and content types;
+  parity and validation tests cover the licensed six-chart fixture.
+* Add a typed chart reader. `sheet.charts` exposes chart type, title, series,
+  references, anchor geometry and raw XML; `readChartData` makes chart part
+  bytes opt-in. Tests cover the licensed six-chart fixture, option handling,
+  chart-only drawings and malformed chart parts.
+* Verify Phase 5.7a chart preservation. All six licensed chart parts, drawing
+  relationships and a synthetic `externalData` part survive a legacy cell edit
+  byte for byte. Tests are in `tests/unit/tcharts.nim`.
 * Close Phase 5.6 images. The feature matrix, parity list and phase checklist
   now record image preservation, typed reading, header sizes, `setImages` and
   the `XlSheet.copy` contract.

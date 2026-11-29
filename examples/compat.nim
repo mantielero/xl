@@ -105,10 +105,33 @@ proc cliExample() =
   doAssert runCli(@["validate", path]) == 0
   removeFile(path)
 
+proc chartExample() =
+  ## Write a line chart and read its typed metadata back.
+  let path = tempPath("charts")
+  var series = XlChartSeries(name: "Revenue", nameRef: "Sheet1!$B$1",
+    categoryRef: "Sheet1!$A$2:$A$4", valueRef: "Sheet1!$B$2:$B$4")
+  var chart = XlChart(chartType: xctLine, title: "Revenue by quarter",
+    series: @[series], anchor: XlImageAnchor(kind: xiakTwoCell,
+      fromCol: 0, fromRow: 0, fromColOffset: 0, fromRowOffset: 0,
+      toCol: 8, toRow: 16, toColOffset: 0, toRowOffset: 0))
+  var writer = openStreamingWriter(path, "Sheet1",
+    XlWriteOptions(compression: false))
+  writer.setCharts(@[chart])
+  writer.close()
+
+  let reader = openReader(path)
+  defer: reader.close()
+  doAssert reader.sheet(0).charts.len == 1
+  doAssert reader.sheet(0).charts[0].chartType == xctLine
+  doAssert reader.sheet(0).charts[0].title == "Revenue by quarter"
+  doAssert reader.sheet(0).charts[0].series[0].name == "Revenue"
+  removeFile(path)
+
 when isMainModule:
   legacyExample()
   streamingExample()
   typedExample()
   autofitExample()
   cliExample()
+  chartExample()
   echo "examples/compat.nim: OK"
