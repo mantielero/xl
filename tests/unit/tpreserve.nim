@@ -19,6 +19,14 @@ const
   SyntheticMacroRelsXml = """<Relationship Id="rIdMacro" Type="http://schemas.microsoft.com/office/2006/relationships/vbaProject" Target="vbaProject.bin"/>"""
   SyntheticMacroContentType = """<Override PartName="/xl/vbaProject.bin" ContentType="application/vnd.ms-office.vbaProject"/>"""
   SyntheticBinDefault = """<Default Extension="bin" ContentType="application/vnd.ms-office.vbaProject"/>"""
+  PivotTableXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><pivotTableDefinition xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" name="Pivot1" cacheId="1"><location ref="A1:B2" firstHeaderRow="1" firstDataRow="1" firstDataCol="1"/><pivotFields count="0"/><rowFields count="0"/><dataFields count="0"/></pivotTableDefinition>"""
+  PivotCacheDefinitionXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><pivotCacheDefinition xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" refreshOnLoad="0" recordCount="0"><cacheSource type="worksheet"><worksheetSource ref="A1:B5" sheet="Sheet1"/></cacheSource><cacheFields count="0"/></pivotCacheDefinition>"""
+  PivotCacheRecordsXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><pivotCacheRecords xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="0"/>"""
+  PivotTableRelsXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotCacheDefinition" Target="../pivotCache/pivotCacheDefinition1.xml"/></Relationships>"""
+  PivotCacheRelsXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotCacheRecords" Target="pivotCacheRecords1.xml"/></Relationships>"""
+  PivotWorksheetRel = """<Relationship Id="rIdPivot" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotTable" Target="../pivotTables/pivotTable1.xml"/>"""
+  PivotWorkbookRel = """<Relationship Id="rIdPivotCache" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotCacheDefinition" Target="pivotCache/pivotCacheDefinition1.xml"/>"""
+  PivotTypesXml = """<Override PartName="/xl/pivotTables/pivotTable1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.pivotTable+xml"/><Override PartName="/xl/pivotCache/pivotCacheDefinition1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.pivotCacheDefinition+xml"/><Override PartName="/xl/pivotCache/pivotCacheRecords1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.pivotCacheRecords+xml"/>"""
 
 proc repoRoot(): string =
   result = currentSourcePath().splitPath.head / ".." / ".."
@@ -130,8 +138,73 @@ proc testMacros(root: string) =
   removeFile(path)
   removeFile(plain)
 
+proc makePivotSource(root: string): string =
+  ## Add a complete pivot table/cache chain to the licensed empty workbook.
+  let source = root / EmptyFixture
+  result = tempPath("pivot-source")
+  let zip = openZip(source)
+  defer: zip.close()
+  var writer = openZipWriter(result)
+  for entry in zip.entries:
+    if entry.kind != zkFile: continue
+    var content = zip.readEntry(entry.name)
+    case entry.name
+    of "xl/worksheets/_rels/sheet1.xml.rels":
+      content = content.replace("</Relationships>",
+        PivotWorksheetRel & "</Relationships>")
+    of "xl/_rels/workbook.xml.rels":
+      content = content.replace("</Relationships>",
+        PivotWorkbookRel & "</Relationships>")
+    of "[Content_Types].xml":
+      content = content.replace("</Types>", PivotTypesXml & "</Types>")
+    else: discard
+    writer.addEntry(entry.name, content, stored = true)
+  writer.addEntry("xl/pivotTables/pivotTable1.xml", PivotTableXml, stored = true)
+  writer.addEntry("xl/pivotTables/_rels/pivotTable1.xml.rels",
+                  PivotTableRelsXml, stored = true)
+  writer.addEntry("xl/pivotCache/pivotCacheDefinition1.xml",
+                  PivotCacheDefinitionXml, stored = true)
+  writer.addEntry("xl/pivotCache/_rels/pivotCacheDefinition1.xml.rels",
+                  PivotCacheRelsXml, stored = true)
+  writer.addEntry("xl/pivotCache/pivotCacheRecords1.xml",
+                  PivotCacheRecordsXml, stored = true)
+  writer.close()
+
+proc testPivots(root: string) =
+  let source = makePivotSource(root)
+  let parts = @["xl/pivotTables/pivotTable1.xml",
+                "xl/pivotTables/_rels/pivotTable1.xml.rels",
+                "xl/pivotCache/pivotCacheDefinition1.xml",
+                "xl/pivotCache/_rels/pivotCacheDefinition1.xml.rels",
+                "xl/pivotCache/pivotCacheRecords1.xml"]
+  var before: seq[string] = @[]
+  for part in parts:
+    before.add partText(source, part)
+
+  let path = tempPath("pivots")
+  editAndSave(source, path)
+  for i, part in parts:
+    doAssert partText(path, part) == before[i], "changed part: " & part
+  doAssert hasRelationshipSuffix(path, "xl/worksheets/sheet1.xml", "/pivotTable",
+    "xl/pivotTables/pivotTable1.xml")
+  doAssert hasRelationshipSuffix(path, "xl/workbook.xml",
+    "/pivotCacheDefinition", "xl/pivotCache/pivotCacheDefinition1.xml")
+  doAssert hasRelationshipSuffix(path, "xl/pivotTables/pivotTable1.xml",
+    "/pivotCacheDefinition", "xl/pivotCache/pivotCacheDefinition1.xml")
+  doAssert hasRelationshipSuffix(path, "xl/pivotCache/pivotCacheDefinition1.xml",
+    "/pivotCacheRecords", "xl/pivotCache/pivotCacheRecords1.xml")
+  for part in parts:
+    if part.endsWith(".xml") and not part.contains("_rels"):
+      doAssert partContentType(path, part) == partContentType(source, part)
+  let reader = openReader(path)
+  defer: reader.close()
+  doAssert reader.sheet(0).name.len > 0
+  removeFile(source)
+  removeFile(path)
+
 when isMainModule:
   let root = repoRoot()
   testExternalLinks(root)
   testMacros(root)
+  testPivots(root)
   echo "tests/unit/tpreserve.nim: OK"
