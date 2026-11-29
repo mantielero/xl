@@ -2106,7 +2106,21 @@ proc imageExtent(node: XlSpandomNode, part: string): tuple[width, height: int64]
 
 proc parseImageAnchor(node: XlSpandomNode, part: string): XlImageAnchor =
   ## Convert one `xdr:*Anchor` element into typed geometry.
+  ##
+  ## Unspecified fields stay at -1 so callers can distinguish them from zero.
   result.kind = xiakUnknown
+  result.fromCol = -1
+  result.fromRow = -1
+  result.fromColOffset = -1
+  result.fromRowOffset = -1
+  result.toCol = -1
+  result.toRow = -1
+  result.toColOffset = -1
+  result.toRowOffset = -1
+  result.posX = -1
+  result.posY = -1
+  result.width = -1
+  result.height = -1
   case node.localName
   of "twoCellAnchor":
     result.kind = xiakTwoCell

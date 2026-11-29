@@ -1,10 +1,12 @@
-## Unit tests for Phase 5.6a–5.6b images.
+## Unit tests for Phase 5.6a–5.6e images.
 ##
 ## A legacy cell edit must keep drawing XML, drawing relationships and media
 ## bytes byte for byte. The worksheet `<drawing>` element, its relationships and
 ## content types are compared semantically because the legacy writer
 ## re-serialises those parts. Synthetic drawings cover anchor kinds and media
 ## headers absent from the licensed corpus without adding new binary fixtures.
+## The streaming writer emits drawings, media and OPC metadata with XML parity
+## against the licensed fixture and reads its own output back.
 
 import std/[os, strutils]
 import ../../xl
@@ -63,6 +65,26 @@ proc expectReadError(body: proc()) =
     doAssert false, "expected XlXmlFormatError"
   except XlXmlFormatError:
     discard
+
+proc expectWriteError(body: proc()) =
+  try:
+    body()
+    doAssert false, "expected XlWriteError"
+  except XlWriteError:
+    discard
+
+proc relationshipIds(path, sourcePart: string): seq[string] =
+  let pkg = openPackage(path)
+  defer: pkg.close()
+  for rel in pkg.relationships(sourcePart):
+    result.add rel.id
+
+proc imagesFromFixture(path: string): seq[XlImage] =
+  let reader = openReader(path, XlReaderOptions(readImageData: true))
+  try:
+    result = reader.sheet(0).images
+  finally:
+    reader.close()
 
 proc preserveParts(root, fixture, name: string, parts: openArray[string],
                    drawingPart, drawingRelTarget: string) =
@@ -163,6 +185,8 @@ proc testTypedImages(root: string) =
     doAssert image.anchor.toRow == 9
     doAssert image.anchor.toColOffset == 304800
     doAssert image.anchor.toRowOffset == 114300
+    doAssert image.anchor.posX == -1
+    doAssert image.anchor.posY == -1
     doAssert image.anchor.width == 304800
     doAssert image.anchor.height == 304800
     doAssert image.rawXml.contains("<xdr:twoCellAnchor")
@@ -284,6 +308,8 @@ proc testSyntheticImageReading(root: string) =
     doAssert images[1].name == "Picture 2"
     doAssert images[1].anchor.fromCol == 0
     doAssert images[1].anchor.fromRow == 0
+    doAssert images[1].anchor.posX == -1
+    doAssert images[1].anchor.posY == -1
     doAssert images[1].anchor.width == 914400
     doAssert images[1].anchor.height == 914400
     doAssert images[2].anchor.kind == xiakAbsolute
@@ -302,6 +328,168 @@ proc testSyntheticImageReading(root: string) =
     reader.close()
   removeFile(source)
 
+proc testImageWriterParity(root: string) =
+  let source = root / ImageFixture
+  let expectedImages = imagesFromFixture(source)
+  let path = tempPath("written-parity")
+  var writer = openStreamingWriter(path, "Sheet1",
+    XlWriteOptions(compression: false))
+  writer.setImages(expectedImages)
+  writer.close()
+
+  doAssert sameXml(
+    parseXmlString(partText(source, "xl/drawings/drawing1.xml")),
+    parseXmlString(partText(path, "xl/drawings/drawing1.xml")))
+  doAssert sameXml(
+    parseXmlString(partText(source, "xl/drawings/_rels/drawing1.xml.rels")),
+    parseXmlString(partText(path, "xl/drawings/_rels/drawing1.xml.rels")))
+  doAssert sameXml(
+    parseXmlString(childFragment(source, "xl/worksheets/sheet1.xml", "drawing")),
+    parseXmlString(childFragment(path, "xl/worksheets/sheet1.xml", "drawing")))
+  doAssert partText(path, "xl/media/image1.bmp") ==
+    partText(source, "xl/media/image1.bmp")
+  doAssert partContentType(path, "xl/media/image1.bmp") == "image/bmp"
+  doAssert partContentType(path, "xl/drawings/drawing1.xml") ==
+    partContentType(source, "xl/drawings/drawing1.xml")
+  doAssert hasRelationshipSuffix(path, "xl/worksheets/sheet1.xml", "/drawing",
+    "xl/drawings/drawing1.xml")
+  doAssert hasRelationshipSuffix(path, "xl/drawings/drawing1.xml", "/image",
+    "xl/media/image1.bmp")
+
+  let written = imagesFromFixture(path)
+  doAssert written.len == 1
+  doAssert written[0].name == "Picture 1"
+  doAssert written[0].description == "red.bmp"
+  doAssert written[0].mediaPart == "xl/media/image1.bmp"
+  doAssert written[0].data == expectedImages[0].data
+  doAssert written[0].anchor.kind == xiakTwoCell
+  doAssert written[0].anchor.width == 304800
+  doAssert written[0].anchor.height == 304800
+  removeFile(path)
+
+proc testSyntheticImageWriterRoundTrip(root: string) =
+  let source = makeSyntheticImageSource(root)
+  let expectedImages = imagesFromFixture(source)
+  let path = tempPath("written-synthetic")
+  var writer = openStreamingWriter(path, "Sheet1",
+    XlWriteOptions(compression: false))
+  writer.setImages(expectedImages)
+  writer.close()
+
+  let written = imagesFromFixture(path)
+  doAssert written.len == 4
+  for i, image in written:
+    doAssert image.anchor.kind == expectedImages[i].anchor.kind
+    doAssert image.name == expectedImages[i].name
+    doAssert image.description == expectedImages[i].description
+    doAssert image.data == expectedImages[i].data
+    doAssert image.anchor.width == expectedImages[i].anchor.width
+    doAssert image.anchor.height == expectedImages[i].anchor.height
+  doAssert written[0].anchor.kind == xiakTwoCell
+  doAssert written[1].anchor.kind == xiakOneCell
+  doAssert written[2].anchor.kind == xiakAbsolute
+  doAssert written[3].anchor.kind == xiakAbsolute
+  doAssert written[1].mediaPart == "xl/media/image2.png"
+  doAssert written[2].mediaPart == "xl/media/image3.jpeg"
+  doAssert written[3].mediaPart == "xl/media/image4.gif"
+  for item in @[("png", "xl/media/image2.png"),
+                 ("jpeg", "xl/media/image3.jpeg"),
+                 ("gif", "xl/media/image4.gif")]:
+    let extension = item[0]
+    let part = item[1]
+    doAssert hasRelationshipSuffix(path, "xl/drawings/drawing1.xml", "/image", part)
+    doAssert partContentType(path, part).endsWith("/" & extension)
+  let types = partText(path, "[Content_Types].xml")
+  doAssert types.count("Extension=\"jpeg\"") == 1
+  doAssert types.count("PartName=\"/xl/drawings/drawing1.xml\"") == 1
+  removeFile(path)
+  removeFile(source)
+
+proc testImageWriterExtentFallback(root: string) =
+  let zip = openZip(root / ImageFixture)
+  defer: zip.close()
+  let data = zip.readEntry("xl/media/image1.bmp")
+  var image = XlImage(
+    anchor: XlImageAnchor(kind: xiakOneCell, fromCol: 1, fromRow: 2,
+                          fromColOffset: 0, fromRowOffset: 0),
+    mediaType: "image/bmp", data: data)
+  let path = tempPath("written-fallback")
+  var writer = openStreamingWriter(path, "Sheet1",
+    XlWriteOptions(compression: false))
+  writer.setImages(@[image])
+  writer.close()
+
+  let written = imagesFromFixture(path)
+  doAssert written.len == 1
+  doAssert written[0].anchor.kind == xiakOneCell
+  doAssert written[0].anchor.width == 304800
+  doAssert written[0].anchor.height == 304800
+  doAssert written[0].mediaPart == "xl/media/image1.bmp"
+  doAssert written[0].name == "Picture 2"
+  removeFile(path)
+
+proc testImageWriterCoexistence(root: string) =
+  let images = imagesFromFixture(root / ImageFixture)
+  let table = XlTable(id: 1, name: "Items", displayName: "Items",
+    reference: "A1:B2", columns: @[XlTableColumn(id: 1, name: "A"),
+                                   XlTableColumn(id: 2, name: "B")])
+  let comment = XlComment(reference: "D1", author: "Reviewer", authorId: 0,
+                          text: "Note")
+  let path = tempPath("written-coexistence")
+  var writer = openStreamingWriter(path, "Sheet1",
+    XlWriteOptions(compression: false))
+  writer.setImages(images)
+  writer.setTables(@[table])
+  writer.setComments(@[comment])
+  writer.close()
+
+  let ids = relationshipIds(path, "xl/worksheets/sheet1.xml")
+  doAssert ids.len == 4
+  doAssert ids[0] != ids[1] and ids[0] != ids[2] and ids[0] != ids[3]
+  doAssert ids[1] != ids[2] and ids[1] != ids[3] and ids[2] != ids[3]
+  doAssert childFragment(path, "xl/worksheets/sheet1.xml", "drawing").contains(
+    "r:id=\"" & ids[0] & "\"")
+  doAssert hasRelationshipSuffix(path, "xl/worksheets/sheet1.xml", "/table",
+    "xl/tables/table1.xml")
+  doAssert hasRelationshipSuffix(path, "xl/worksheets/sheet1.xml", "/comments",
+    "xl/comments1.xml")
+  let sheet = partText(path, "xl/worksheets/sheet1.xml")
+  doAssert sheet.find("<drawing ") < sheet.find("<legacyDrawing")
+  doAssert sheet.find("<legacyDrawing") < sheet.find("<tableParts")
+
+  let reader = openReader(path)
+  try:
+    let sheetData = reader.sheet(0)
+    doAssert sheetData.images.len == 1
+    doAssert sheetData.tables.len == 1
+    doAssert sheetData.comments.len == 1
+  finally:
+    reader.close()
+  removeFile(path)
+
+proc testImageWriterValidation(root: string) =
+  let images = imagesFromFixture(root / ImageFixture)
+  let path = tempPath("written-validation")
+  var writer = openStreamingWriter(path, "Sheet1",
+    XlWriteOptions(compression: false))
+  try:
+    expectWriteError(proc() = writer.setImages(@[]))
+    var bad = images[0]
+    bad.data = ""
+    expectWriteError(proc() = writer.setImages(@[bad]))
+    bad = images[0]
+    bad.anchor.kind = xiakUnknown
+    expectWriteError(proc() = writer.setImages(@[bad]))
+    bad = images[0]
+    bad.mediaPart = ""
+    bad.mediaType = "text/plain"
+    expectWriteError(proc() = writer.setImages(@[bad]))
+    writer.setImages(images)
+    expectWriteError(proc() = writer.setImages(images))
+  finally:
+    writer.close()
+  removeFile(path)
+
 when isMainModule:
   let root = repoRoot()
   testBmpImagePreservation(root)
@@ -313,4 +501,9 @@ when isMainModule:
   testNonPictureDrawings(root)
   testMalformedDrawing(root)
   testSyntheticImageReading(root)
+  testImageWriterParity(root)
+  testSyntheticImageWriterRoundTrip(root)
+  testImageWriterExtentFallback(root)
+  testImageWriterCoexistence(root)
+  testImageWriterValidation(root)
   echo "tests/unit/timages.nim: OK"

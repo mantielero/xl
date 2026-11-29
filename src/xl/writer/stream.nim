@@ -21,15 +21,16 @@
 ## workbook's styles, named styles, differential formats and theme. Streamed
 ## parts are deflated in independent blocks compressed by a worker pool, which
 ## keeps output small without buffering a whole worksheet; stored output is
-## available by setting `compression` to false. `setTables` and `setComments`
-## emit small table and note parts with shared worksheet relationship ids,
-## VML shapes and content types in constant memory.
+## available by setting `compression` to false. `setTables`, `setComments` and
+## `setImages` emit small table, note and drawing parts with shared worksheet
+## relationship ids, VML shapes and content types in constant memory.
 ##
 ## The writer creates a new workbook. Modifying an existing workbook stays in
 ## the legacy save path, which preserves parts that are not understood.
 
 import std/[os, strutils, syncio, times]
 import ../reader/stream as readerTypes
+import ../features/imagedims
 import ../richtext
 import ../styles as styleDocument
 import ../zipwriter
@@ -82,6 +83,18 @@ const
     "application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml"
   MimeVml =
     "application/vnd.openxmlformats-officedocument.vmlDrawing"
+  MimeDrawing =
+    "application/vnd.openxmlformats-officedocument.drawing+xml"
+  DrawingNamespace =
+    "http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"
+  DrawingMlNamespace =
+    "http://schemas.openxmlformats.org/drawingml/2006/main"
+  EmuPerPixel = 9525
+    ## EMU units in one image pixel at 96 DPI.
+  DefaultColumnEmu = 609_600
+    ## Fallback width of one Excel column when an anchor has no explicit offset.
+  DefaultRowEmu = 190_500
+    ## Fallback height of one Excel row when an anchor has no explicit offset.
   VmlNamespaceV = "urn:schemas-microsoft-com:vml"
   VmlNamespaceO = "urn:schemas-microsoft-com:office:office"
   VmlNamespaceX = "urn:schemas-microsoft-com:office:excel"
@@ -244,6 +257,12 @@ type
       ## Tables emitted as `xl/tables/tableN.xml` parts on close.
     comments: seq[readerTypes.XlComment]
       ## Legacy notes emitted as `xl/comments1.xml` and VML on close.
+    images: seq[readerTypes.XlImage]
+      ## Pictures emitted as `xl/drawings/drawing1.xml` and media on close.
+    imageExtensions: seq[string]
+      ## Media file extensions, parallel to `images`.
+    imageMediaTypes: seq[string]
+      ## Content types, parallel to `images`.
     rels: seq[XlSheetRelationship]
       ## Relationships from the worksheet to its added parts.
     relCount: int = 0
@@ -1710,6 +1729,231 @@ proc setComments*(writer: XlStreamingWriter,
   for comment in comments:
     writer.comments.add comment
 
+proc mediaExtension(image: readerTypes.XlImage): string =
+  ## Derive a safe lowercase media extension from a part name or MIME type.
+  if image.mediaPart.len > 0:
+    let slash = image.mediaPart.rfind('/')
+    let name = if slash >= 0: image.mediaPart[slash + 1 .. ^1] else: image.mediaPart
+    let dot = name.rfind('.')
+    if dot > 0 and dot < name.high:
+      result = name[dot + 1 .. ^1].toLowerAscii
+  if result.len == 0:
+    case image.mediaType.toLowerAscii
+    of "image/png": result = "png"
+    of "image/jpeg", "image/jpg": result = "jpeg"
+    of "image/gif": result = "gif"
+    of "image/bmp": result = "bmp"
+    else: discard
+  if result.len == 0 or result.len > 10:
+    failWrite("image needs a known media extension or MIME type")
+  for character in result:
+    if not (character in {'a' .. 'z', '0' .. '9'}):
+      failWrite("invalid image media extension: " & result)
+
+proc mediaTypeFor(image: readerTypes.XlImage, extension: string): string =
+  ## Resolve the content type used for an emitted media part.
+  if image.mediaType.len > 0:
+    result = image.mediaType.toLowerAscii
+    if not result.startsWith("image/"):
+      failWrite("image media type must start with image/: " & image.mediaType)
+  else:
+    case extension
+    of "png": result = "image/png"
+    of "jpeg", "jpg": result = "image/jpeg"
+    of "gif": result = "image/gif"
+    of "bmp": result = "image/bmp"
+    else: discard
+  if result.len == 0:
+    failWrite("cannot determine image media type for ." & extension)
+
+proc imageExtentFor(image: readerTypes.XlImage): tuple[width, height: int64] =
+  ## Use typed extents when present, otherwise derive them from the header.
+  if image.anchor.width > 0 and image.anchor.height > 0:
+    result.width = image.anchor.width
+    result.height = image.anchor.height
+  else:
+    if image.data.len == 0:
+      failWrite("image needs data or explicit extents")
+    let size = imageSize(image.data)
+    if size.width <= 0 or size.height <= 0:
+      failWrite("cannot determine image dimensions from its header")
+    result.width = int64(size.width) * EmuPerPixel
+    result.height = int64(size.height) * EmuPerPixel
+  if result.width <= 0 or result.height <= 0:
+    failWrite("image extent must be positive")
+
+proc imageOrigin(image: readerTypes.XlImage): tuple[x, y: int64] =
+  ## Use explicit EMU coordinates, or default cell geometry for cell anchors.
+  if image.anchor.posX >= 0 and image.anchor.posY >= 0:
+    result.x = image.anchor.posX
+    result.y = image.anchor.posY
+    return
+  case image.anchor.kind
+  of readerTypes.xiakAbsolute:
+    failWrite("absolute image anchor needs posX and posY")
+  of readerTypes.xiakTwoCell, readerTypes.xiakOneCell:
+    if image.anchor.fromCol < 0 or image.anchor.fromRow < 0 or
+       image.anchor.fromCol >= MaxExcelColumns or
+       image.anchor.fromRow >= MaxExcelRows:
+      failWrite("image anchor needs a valid from cell")
+    if image.anchor.fromColOffset < 0 or image.anchor.fromRowOffset < 0:
+      failWrite("image anchor offsets cannot be negative")
+    result.x = int64(image.anchor.fromCol) * DefaultColumnEmu +
+      image.anchor.fromColOffset
+    result.y = int64(image.anchor.fromRow) * DefaultRowEmu +
+      image.anchor.fromRowOffset
+  else:
+    failWrite("unsupported image anchor kind")
+
+proc validateImageAnchor(image: readerTypes.XlImage) =
+  ## Validate anchor coordinates before any relationship id is allocated.
+  case image.anchor.kind
+  of readerTypes.xiakTwoCell:
+    if image.anchor.toCol < 0 or image.anchor.toRow < 0 or
+       image.anchor.toCol >= MaxExcelColumns or
+       image.anchor.toRow >= MaxExcelRows:
+      failWrite("two-cell image anchor needs a valid to cell")
+    if image.anchor.toColOffset < 0 or image.anchor.toRowOffset < 0:
+      failWrite("two-cell image anchor offsets cannot be negative")
+    if image.anchor.toCol < image.anchor.fromCol or
+       (image.anchor.toCol == image.anchor.fromCol and
+        image.anchor.toRow < image.anchor.fromRow):
+      failWrite("two-cell image anchor must end after it starts")
+    if image.anchor.editAs.len > 0 and image.anchor.editAs != "oneCell" and
+       image.anchor.editAs != "twoCell" and image.anchor.editAs != "absolute":
+      failWrite("invalid image editAs value: " & image.anchor.editAs)
+  of readerTypes.xiakOneCell:
+    discard
+  of readerTypes.xiakAbsolute:
+    discard
+  else:
+    failWrite("only two-cell, one-cell and absolute image anchors can be written")
+  discard imageExtentFor(image)
+  discard imageOrigin(image)
+
+proc addImagePoint(result: var string, name: string, col, row: int,
+                   colOffset, rowOffset: int64) =
+  ## Append one `<xdr:from>` or `<xdr:to>` cell point.
+  result.add("<xdr:" & name & "><xdr:col>" & $col & "</xdr:col><xdr:colOff>" &
+             $colOffset & "</xdr:colOff><xdr:row>" & $row & "</xdr:row>" &
+             "<xdr:rowOff>" & $rowOffset & "</xdr:rowOff></xdr:" & name & ">")
+
+proc addImagePicture(result: var string, image: readerTypes.XlImage, id: int,
+                     relId: string, origin: tuple[x, y: int64],
+                     extent: tuple[width, height: int64]) =
+  ## Append the common `<xdr:pic>` subtree of a drawing anchor.
+  let name = if image.name.len > 0: image.name else: "Picture " & $id
+  result.add("<xdr:pic><xdr:nvPicPr><xdr:cNvPr id=\"" & $id & "\" name=\"")
+  addEscapedAttr(result, name)
+  result.add('"')
+  if image.description.len > 0:
+    result.add(" descr=\"")
+    addEscapedAttr(result, image.description)
+    result.add('"')
+  result.add("/><xdr:cNvPicPr><a:picLocks noChangeAspect=\"1\"/>" &
+             "</xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"" &
+             relId & "\"/><a:stretch><a:fillRect/></a:stretch>" &
+             "</xdr:blipFill><xdr:spPr><a:xfrm><a:off x=\"" & $origin.x &
+             "\" y=\"" & $origin.y & "\"/><a:ext cx=\"" & $extent.width &
+             "\" cy=\"" & $extent.height &
+             "\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/>" &
+             "</a:prstGeom></xdr:spPr></xdr:pic>")
+
+proc drawingXml(images: openArray[readerTypes.XlImage]): string =
+  ## Serialize all pictures into one schema-ordered `drawingN.xml` part.
+  result = newStringOfCap(512 + 1024 * images.len)
+  result.add(XmlHeader & "<xdr:wsDr xmlns:xdr=\"" & DrawingNamespace &
+             "\" xmlns:a=\"" & DrawingMlNamespace & "\" xmlns:r=\"" &
+             DocumentRelationships & "\">")
+  for i, image in images:
+    let relId = "rId" & $(i + 1)
+    let extent = imageExtentFor(image)
+    let origin = imageOrigin(image)
+    let id = if image.id > 0: image.id else: i + 2
+    case image.anchor.kind
+    of readerTypes.xiakTwoCell:
+      result.add("<xdr:twoCellAnchor")
+      if image.anchor.editAs.len > 0:
+        result.add(" editAs=\"")
+        addEscapedAttr(result, image.anchor.editAs)
+        result.add('"')
+      result.add('>')
+      result.addImagePoint("from", image.anchor.fromCol,
+        image.anchor.fromRow, image.anchor.fromColOffset,
+        image.anchor.fromRowOffset)
+      result.addImagePoint("to", image.anchor.toCol,
+        image.anchor.toRow, image.anchor.toColOffset,
+        image.anchor.toRowOffset)
+      addImagePicture(result, image, id, relId, origin, extent)
+      result.add("<xdr:clientData/></xdr:twoCellAnchor>")
+    of readerTypes.xiakOneCell:
+      result.add("<xdr:oneCellAnchor>")
+      result.addImagePoint("from", image.anchor.fromCol,
+        image.anchor.fromRow, image.anchor.fromColOffset,
+        image.anchor.fromRowOffset)
+      result.add("<xdr:ext cx=\"" & $extent.width & "\" cy=\"" &
+                 $extent.height & "\"/>")
+      addImagePicture(result, image, id, relId, origin, extent)
+      result.add("<xdr:clientData/></xdr:oneCellAnchor>")
+    of readerTypes.xiakAbsolute:
+      result.add("<xdr:absoluteAnchor><xdr:pos x=\"" & $origin.x &
+                 "\" y=\"" & $origin.y & "\"/><xdr:ext cx=\"" &
+                 $extent.width & "\" cy=\"" & $extent.height & "\"/>")
+      addImagePicture(result, image, id, relId, origin, extent)
+      result.add("<xdr:clientData/></xdr:absoluteAnchor>")
+    else:
+      failWrite("unsupported image anchor kind")
+  result.add("</xdr:wsDr>")
+
+proc drawingRelsXml(extensions: openArray[string]): string =
+  ## Relate each drawing picture to its emitted media part.
+  result = newStringOfCap(128 + 160 * extensions.len)
+  result.add(XmlHeader & "<Relationships xmlns=\"" & RelationshipsNamespace &
+             "\">")
+  for i, extension in extensions:
+    result.add("<Relationship Id=\"rId" & $(i + 1) & "\" Type=\"" &
+               DocumentRelationships & "/image\" Target=\"../media/image" &
+               $(i + 1) & "." & extension & "\"/>")
+  result.add("</Relationships>")
+
+proc setImages*(writer: XlStreamingWriter,
+                images: openArray[readerTypes.XlImage]) =
+  ## Write pictures, their drawing part and the package bookkeeping.
+  ##
+  ## Each image becomes `xl/media/imageN.ext`, related from
+  ## `xl/drawings/drawing1.xml` and listed in one schema-ordered `<drawing>`
+  ## element. Two-cell, one-cell and absolute anchors are supported; extents
+  ## come from `XlImageAnchor` or, when absent, from `imageSize(data)` at 96
+  ## DPI. Cell anchors without explicit EMU offsets use default Excel column
+  ## and row sizes. The caller does not control part names. Call this before
+  ## `close`; relationship ids are shared with `setTables` and `setComments`.
+  if writer.closed:
+    failWrite("writer is closed")
+  if writer.images.len > 0:
+    failWrite("images have already been set")
+  if images.len == 0:
+    failWrite("setImages needs at least one image")
+  var extensions = newSeq[string](images.len)
+  var mediaTypes = newSeq[string](images.len)
+  for i, image in images:
+    if image.data.len == 0:
+      failWrite("image needs raw data")
+    extensions[i] = mediaExtension(image)
+    mediaTypes[i] = mediaTypeFor(image, extensions[i])
+    validateImageAnchor(image)
+
+  let drawingId = writer.allocRelId()
+  writer.rels.add XlSheetRelationship(
+    id: drawingId, kind: DocumentRelationships & "/drawing",
+    target: "../drawings/drawing1.xml")
+  writer.writeSheetElement(sekDrawing,
+    "<drawing r:id=\"" & drawingId & "\" xmlns:r=\"" &
+    DocumentRelationships & "\"/>")
+  for i, image in images:
+    writer.images.add image
+    writer.imageExtensions.add extensions[i]
+    writer.imageMediaTypes.add mediaTypes[i]
+
 proc writeSheetChunk(writer: XlStreamingWriter, chunk: string) =
   if writer.options.compression:
     writer.deflatedSheet.writeChunk(chunk)
@@ -2055,7 +2299,8 @@ proc writeSharedStringsPart(writer: XlStreamingWriter) =
   writer.stringPath = ""
 
 proc contentTypesXml(sharedStrings, theme: bool, tableCount: int,
-                     hasComments: bool): string =
+                     hasComments: bool, imageExtensions,
+                     imageMediaTypes: openArray[string]): string =
   result = newStringOfCap(1024)
   result.add(XmlHeader)
   result.add("<Types xmlns=\"")
@@ -2070,6 +2315,21 @@ proc contentTypesXml(sharedStrings, theme: bool, tableCount: int,
   if hasComments:
     result.add("<Default Extension=\"vml\" ContentType=\"")
     result.add(MimeVml)
+    result.add("\"/>")
+  var seenExtensions: seq[string] = @[]
+  for i, extension in imageExtensions:
+    var duplicate = false
+    for seen in seenExtensions:
+      if seen == extension:
+        duplicate = true
+        break
+    if duplicate:
+      continue
+    seenExtensions.add extension
+    result.add("<Default Extension=\"")
+    addEscapedAttr(result, extension)
+    result.add("\" ContentType=\"")
+    addEscapedAttr(result, imageMediaTypes[i])
     result.add("\"/>")
   result.add("<Override PartName=\"/xl/workbook.xml\" ContentType=\"")
   result.add(MimeSheetMain)
@@ -2087,6 +2347,10 @@ proc contentTypesXml(sharedStrings, theme: bool, tableCount: int,
   if theme:
     result.add("<Override PartName=\"/xl/theme/theme1.xml\" ContentType=\"")
     result.add(MimeTheme)
+    result.add("\"/>")
+  if imageExtensions.len > 0:
+    result.add("<Override PartName=\"/xl/drawings/drawing1.xml\" ContentType=\"")
+    result.add(MimeDrawing)
     result.add("\"/>")
   for i in 0 ..< tableCount:
     result.add("<Override PartName=\"/xl/tables/table")
@@ -2180,7 +2444,8 @@ proc writePackageParts(writer: XlStreamingWriter, theme: bool) =
   let shared = writer.options.stringMode == wsmSharedTemp
   writer.zip.addEntry("[Content_Types].xml",
     contentTypesXml(shared, theme, writer.tables.len,
-                    writer.comments.len > 0))
+                    writer.comments.len > 0, writer.imageExtensions,
+                    writer.imageMediaTypes))
   writer.zip.addEntry("_rels/.rels", packageRelsXml())
   writer.zip.addEntry("xl/workbook.xml",
     workbookXml(writer.sheetName, writer.definedNames))
@@ -2192,6 +2457,13 @@ proc writePackageParts(writer: XlStreamingWriter, theme: bool) =
     writer.zip.addEntry("xl/comments1.xml", commentsXml(writer.comments))
     writer.zip.addEntry("xl/drawings/vmlDrawing1.vml",
       vmlDrawingXml(writer.comments))
+  if writer.images.len > 0:
+    writer.zip.addEntry("xl/drawings/drawing1.xml", drawingXml(writer.images))
+    writer.zip.addEntry("xl/drawings/_rels/drawing1.xml.rels",
+      drawingRelsXml(writer.imageExtensions))
+    for i, image in writer.images:
+      writer.zip.addEntry("xl/media/image" & $(i + 1) & "." &
+        writer.imageExtensions[i], image.data)
   for i, table in writer.tables:
     writer.zip.addEntry("xl/tables/table" & $(i + 1) & ".xml",
       tableXml(table))
