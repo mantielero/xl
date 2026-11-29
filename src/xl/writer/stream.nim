@@ -24,6 +24,7 @@
 ## available by setting `compression` to false. `setTables`, `setComments` and
 ## `setImages` emit small table, note and drawing parts with shared worksheet
 ## relationship ids, VML shapes and content types in constant memory.
+## `setProperties` writes core, extended and custom document properties on close.
 ##
 ## The writer creates a new workbook. Modifying an existing workbook stays in
 ## the legacy save path, which preserves parts that are not understood.
@@ -65,6 +66,7 @@ const
     "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties"
   ExtendedPropertiesRelationship =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties"
+  CustomPropertiesRelationship = DocumentRelationships & "/custom-properties"
   MimeXml = "application/xml"
   MimeRelationships = "application/vnd.openxmlformats-package.relationships+xml"
   MimeSheetMain =
@@ -106,6 +108,8 @@ const
     "application/vnd.openxmlformats-package.core-properties+xml"
   MimeExtendedProperties =
     "application/vnd.openxmlformats-officedocument.extended-properties+xml"
+  MimeCustomProperties =
+    "application/vnd.openxmlformats-officedocument.custom-properties+xml"
   CoreNamespace =
     "http://schemas.openxmlformats.org/package/2006/metadata/core-properties"
   DublinCoreNamespace = "http://purl.org/dc/elements/1.1/"
@@ -113,6 +117,11 @@ const
   SchemaInstanceNamespace = "http://www.w3.org/2001/XMLSchema-instance"
   ExtendedPropertiesNamespace =
     "http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"
+  CustomPropertiesNamespace =
+    "http://schemas.openxmlformats.org/officeDocument/2006/custom-properties"
+  VtPropertiesNamespace =
+    "http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"
+  CustomPropertyFormatId = "{D5CDD505-2E9C-101B-9397-08002B2CF9AE}"
 
 type
   XlSheetElementKind* = enum
@@ -245,6 +254,8 @@ type
     deflatedSheet: XlZipDeflateEntry
     options: XlWriteOptions
     sheetName: string
+    properties: readerTypes.XlDocumentProperties
+    hasProperties: bool
     registry*: XlFormatRegistry
       ## Format registry; register styles before writing the cells that use them.
     buffer: string
@@ -453,6 +464,20 @@ proc appendPreSheetElements(writer: XlStreamingWriter) =
   for kind in low(XlSheetElementKind) ..< sekSheetData:
     for fragment in writer.sheetElements[kind]:
       writer.buffer.add(fragment)
+
+proc setProperties*(writer: XlStreamingWriter,
+                    properties: readerTypes.XlDocumentProperties) =
+  ## Set core, extended and custom document properties written on `close`.
+  ##
+  ## Custom property names must be non-empty and their kind must be one of the
+  ## supported `vt` value types. An empty string omits the corresponding field.
+  for item in properties.custom:
+    if item.name.len == 0:
+      failWrite("custom property name must not be empty")
+    if item.kind == readerTypes.xcptUnknown:
+      failWrite("unsupported custom property kind: " & item.name)
+  writer.properties = properties
+  writer.hasProperties = true
 
 proc setDimension*(writer: XlStreamingWriter, reference: string) =
   ## Set the worksheet `<dimension>` to an A1 range such as `A1:J100`.
@@ -2476,7 +2501,8 @@ proc writeSharedStringsPart(writer: XlStreamingWriter) =
   writer.stringPath = ""
 
 proc contentTypesXml(sharedStrings, theme: bool, tableCount, chartCount: int,
-                     hasComments: bool, imageExtensions,
+                     hasComments, hasCustomProperties: bool,
+                     imageExtensions,
                      imageMediaTypes: openArray[string]): string =
   result = newStringOfCap(1024)
   result.add(XmlHeader)
@@ -2550,16 +2576,25 @@ proc contentTypesXml(sharedStrings, theme: bool, tableCount, chartCount: int,
   result.add("\"/>")
   result.add("<Override PartName=\"/docProps/app.xml\" ContentType=\"")
   result.add(MimeExtendedProperties)
-  result.add("\"/></Types>")
+  result.add("\"/>")
+  if hasCustomProperties:
+    result.add("<Override PartName=\"/docProps/custom.xml\" ContentType=\"")
+    result.add(MimeCustomProperties)
+    result.add("\"/>")
+  result.add("</Types>")
 
-proc packageRelsXml(): string =
+proc packageRelsXml(hasCustomProperties: bool): string =
   XmlHeader & "<Relationships xmlns=\"" & RelationshipsNamespace & "\">" &
     "<Relationship Id=\"rId1\" Type=\"" & DocumentRelationships &
     "/officeDocument\" Target=\"xl/workbook.xml\"/>" &
     "<Relationship Id=\"rId2\" Type=\"" & CorePropertiesRelationship &
     "\" Target=\"docProps/core.xml\"/>" &
     "<Relationship Id=\"rId3\" Type=\"" & ExtendedPropertiesRelationship &
-    "\" Target=\"docProps/app.xml\"/></Relationships>"
+    "\" Target=\"docProps/app.xml\"/>" &
+    (if hasCustomProperties:
+      "<Relationship Id=\"rId4\" Type=\"" & CustomPropertiesRelationship &
+      "\" Target=\"docProps/custom.xml\"/>" else: "") &
+    "</Relationships>"
 
 proc workbookXml(sheetName: string,
                  names: seq[readerTypes.XlDefinedName]): string =
@@ -2612,24 +2647,119 @@ proc workbookRelsXml(sharedStrings, theme: bool): string =
     result.add("/theme\" Target=\"theme/theme1.xml\"/>")
   result.add("</Relationships>")
 
-proc corePropertiesXml(): string =
+proc addCoreField(result: var string, tag, value: string) =
+  if value.len == 0: return
+  result.add("<")
+  result.add(tag)
+  result.add(">")
+  addEscapedText(result, value)
+  result.add("</")
+  result.add(tag)
+  result.add(">")
+
+proc addCoreDateField(result: var string, tag, value: string) =
+  if value.len == 0: return
+  result.add("<dcterms:")
+  result.add(tag)
+  result.add(" xsi:type=\"dcterms:W3CDTF\">")
+  addEscapedText(result, value)
+  result.add("</dcterms:")
+  result.add(tag)
+  result.add(">")
+
+proc corePropertiesXml(properties: readerTypes.XlDocumentProperties): string =
+  result = newStringOfCap(512)
+  result.add(XmlHeader)
+  result.add("<cp:coreProperties xmlns:cp=\"")
+  result.add(CoreNamespace)
+  result.add("\" xmlns:dc=\"")
+  result.add(DublinCoreNamespace)
+  result.add("\" xmlns:dcterms=\"")
+  result.add(DublinTermsNamespace)
+  result.add("\" xmlns:xsi=\"")
+  result.add(SchemaInstanceNamespace)
+  result.add("\">")
+  result.addCoreField("dc:title", properties.title)
+  result.addCoreField("dc:subject", properties.subject)
+  result.addCoreField("dc:creator", properties.creator)
+  result.addCoreField("cp:keywords", properties.keywords)
+  result.addCoreField("dc:description", properties.description)
+  result.addCoreField("cp:lastModifiedBy", properties.lastModifiedBy)
+  result.addCoreDateField("created", properties.created)
+  result.addCoreDateField("modified", properties.modified)
+  result.addCoreField("cp:category", properties.category)
+  result.addCoreField("cp:contentStatus", properties.contentStatus)
+  result.add("</cp:coreProperties>")
+
+proc defaultCorePropertiesXml(): string =
   XmlHeader & "<cp:coreProperties xmlns:cp=\"" & CoreNamespace &
     "\" xmlns:dc=\"" & DublinCoreNamespace & "\" xmlns:dcterms=\"" &
     DublinTermsNamespace & "\" xmlns:xsi=\"" & SchemaInstanceNamespace &
     "\"><dc:creator>xl</dc:creator><cp:lastModifiedBy>xl</cp:lastModifiedBy>" &
     "</cp:coreProperties>"
 
-proc appPropertiesXml(): string =
+proc appPropertiesXml(properties: readerTypes.XlDocumentProperties): string =
+  result = newStringOfCap(256)
+  result.add(XmlHeader)
+  result.add("<Properties xmlns=\"")
+  result.add(ExtendedPropertiesNamespace)
+  result.add("\">")
+  if properties.application.len > 0:
+    result.add("<Application>")
+    addEscapedText(result, properties.application)
+    result.add("</Application>")
+  if properties.manager.len > 0:
+    result.add("<Manager>")
+    addEscapedText(result, properties.manager)
+    result.add("</Manager>")
+  if properties.company.len > 0:
+    result.add("<Company>")
+    addEscapedText(result, properties.company)
+    result.add("</Company>")
+  result.add("</Properties>")
+
+proc defaultAppPropertiesXml(): string =
   XmlHeader & "<Properties xmlns=\"" & ExtendedPropertiesNamespace &
     "\"><Application>xl</Application></Properties>"
 
+proc customPropertiesXml(properties: readerTypes.XlDocumentProperties): string =
+  result = newStringOfCap(512)
+  result.add(XmlHeader)
+  result.add("<Properties xmlns=\"")
+  result.add(CustomPropertiesNamespace)
+  result.add("\" xmlns:vt=\"")
+  result.add(VtPropertiesNamespace)
+  result.add("\">")
+  for i, item in properties.custom:
+    let tag = case item.kind
+      of readerTypes.xcptText: "lpwstr"
+      of readerTypes.xcptNumber: "r8"
+      of readerTypes.xcptBoolean: "bool"
+      of readerTypes.xcptDate: "date"
+      else: failWrite("unsupported custom property kind: " & item.name)
+    result.add("<property fmtid=\"")
+    result.add(CustomPropertyFormatId)
+    result.add("\" pid=\"")
+    result.add($(i + 2))
+    result.add("\" name=\"")
+    addEscapedAttr(result, item.name)
+    result.add("\"><vt:")
+    result.add(tag)
+    result.add(">")
+    addEscapedText(result, item.value)
+    result.add("</vt:")
+    result.add(tag)
+    result.add("></property>")
+  result.add("</Properties>")
+
 proc writePackageParts(writer: XlStreamingWriter, theme: bool) =
   let shared = writer.options.stringMode == wsmSharedTemp
+  let hasCustom = writer.hasProperties and writer.properties.custom.len > 0
   writer.zip.addEntry("[Content_Types].xml",
     contentTypesXml(shared, theme, writer.tables.len, writer.charts.len,
-                    writer.comments.len > 0, writer.imageExtensions,
+                    writer.comments.len > 0, hasCustom, writer.imageExtensions,
                     writer.imageMediaTypes))
-  writer.zip.addEntry("_rels/.rels", packageRelsXml())
+  writer.zip.addEntry("_rels/.rels", packageRelsXml(hasCustom))
   writer.zip.addEntry("xl/workbook.xml",
     workbookXml(writer.sheetName, writer.definedNames))
   writer.zip.addEntry("xl/_rels/workbook.xml.rels", workbookRelsXml(shared, theme))
@@ -2654,8 +2784,16 @@ proc writePackageParts(writer: XlStreamingWriter, theme: bool) =
   for i, table in writer.tables:
     writer.zip.addEntry("xl/tables/table" & $(i + 1) & ".xml",
       tableXml(table))
-  writer.zip.addEntry("docProps/core.xml", corePropertiesXml())
-  writer.zip.addEntry("docProps/app.xml", appPropertiesXml())
+  if writer.hasProperties:
+    writer.zip.addEntry("docProps/core.xml",
+                        corePropertiesXml(writer.properties))
+    writer.zip.addEntry("docProps/app.xml", appPropertiesXml(writer.properties))
+    if hasCustom:
+      writer.zip.addEntry("docProps/custom.xml",
+                          customPropertiesXml(writer.properties))
+  else:
+    writer.zip.addEntry("docProps/core.xml", defaultCorePropertiesXml())
+    writer.zip.addEntry("docProps/app.xml", defaultAppPropertiesXml())
 
 proc close*(writer: XlStreamingWriter) =
   ## Finish all parts and close the generated workbook.

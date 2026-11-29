@@ -9,6 +9,7 @@ import ../../xl
 import ../../src/xl/opc
 import ../../src/xl/zipio
 import ../../src/xl/zipwriter
+import ../../tools/xmlcmp
 
 const
   LegacyPropertyFixtures = [
@@ -41,6 +42,11 @@ proc hasPart(path, part: string): bool =
   let zip = openZip(path)
   defer: zip.close()
   zip.hasEntry(part)
+
+proc partContentType(path, part: string): string =
+  let pkg = openPackage(path)
+  defer: pkg.close()
+  pkg.part(part).contentType
 
 proc editAndSave(source, path: string) =
   var workbook = xl.load(source)
@@ -166,10 +172,125 @@ proc testChangedProperties(root: string) =
   doAssert hasEmptyElement(core, "dc:description")
   removeFile(path)
 
+proc testTypedWriting(root: string) =
+  let path = tempPath("written.xlsx")
+  var props = XlDocumentProperties(
+    title: "Quarterly & Costs <Q3>",
+    subject: "Sample \"subject\"",
+    creator: "Alice & Bob",
+    keywords: "alpha, beta",
+    description: "Line 1\nLine 2",
+    lastModifiedBy: "Carol",
+    created: "2020-01-02T03:04:05Z",
+    modified: "2021-06-07T08:09:10Z",
+    category: "Reports",
+    contentStatus: "Draft",
+    application: "xl",
+    manager: "Dana",
+    company: "Example Ltd")
+  props.custom.add XlCustomProperty(name: "Reviewer",
+    value: "Alice & Bob", kind: xcptText)
+  props.custom.add XlCustomProperty(name: "Score", value: "4.5",
+    kind: xcptNumber)
+  props.custom.add XlCustomProperty(name: "Approved", value: "true",
+    kind: xcptBoolean)
+  props.custom.add XlCustomProperty(name: "Due", value: "2026-01-31T00:00:00Z",
+    kind: xcptDate)
+
+  var writer = openStreamingWriter(path, "Sheet1",
+    XlWriteOptions(compression: false))
+  writer.setProperties(props)
+  writer.writeRow(1, @[numberCell(1)])
+  writer.close()
+
+  let expectedCore = """<?xml version="1.0" encoding="UTF-8" ?>""" &
+    """<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" """ &
+    """xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" """ &
+    """xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">""" &
+    """<dc:title>Quarterly &amp; Costs &lt;Q3&gt;</dc:title>""" &
+    """<dc:subject>Sample &quot;subject&quot;</dc:subject>""" &
+    """<dc:creator>Alice &amp; Bob</dc:creator>""" &
+    """<cp:keywords>alpha, beta</cp:keywords>""" &
+    """<dc:description>Line 1&#10;Line 2</dc:description>""" &
+    """<cp:lastModifiedBy>Carol</cp:lastModifiedBy>""" &
+    """<dcterms:created xsi:type="dcterms:W3CDTF">2020-01-02T03:04:05Z</dcterms:created>""" &
+    """<dcterms:modified xsi:type="dcterms:W3CDTF">2021-06-07T08:09:10Z</dcterms:modified>""" &
+    """<cp:category>Reports</cp:category><cp:contentStatus>Draft</cp:contentStatus>""" &
+    """</cp:coreProperties>"""
+  let expectedApp = """<?xml version="1.0" encoding="UTF-8" ?>""" &
+    """<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">""" &
+    """<Application>xl</Application><Manager>Dana</Manager>""" &
+    """<Company>Example Ltd</Company></Properties>"""
+  let expectedCustom = """<?xml version="1.0" encoding="UTF-8" ?>""" &
+    """<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" """ &
+    """xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">""" &
+    """<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="2" name="Reviewer">""" &
+    """<vt:lpwstr>Alice &amp; Bob</vt:lpwstr></property>""" &
+    """<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="3" name="Score">""" &
+    """<vt:r8>4.5</vt:r8></property>""" &
+    """<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="4" name="Approved">""" &
+    """<vt:bool>true</vt:bool></property>""" &
+    """<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="5" name="Due">""" &
+    """<vt:date>2026-01-31T00:00:00Z</vt:date></property></Properties>"""
+  doAssert sameXml(parseXmlString(expectedCore),
+                   parseXmlString(partText(path, "docProps/core.xml")))
+  doAssert sameXml(parseXmlString(expectedApp),
+                   parseXmlString(partText(path, "docProps/app.xml")))
+  doAssert sameXml(parseXmlString(expectedCustom),
+                   parseXmlString(partText(path, "docProps/custom.xml")))
+  doAssert partContentType(path, "docProps/custom.xml") ==
+    "application/vnd.openxmlformats-officedocument.custom-properties+xml"
+
+  let reader = openReader(path)
+  doAssert reader.properties.title == props.title
+  doAssert reader.properties.creator == props.creator
+  doAssert reader.properties.application == "xl"
+  doAssert reader.properties.company == "Example Ltd"
+  doAssert reader.properties.custom.len == 4
+  doAssert reader.properties.custom[2].kind == xcptBoolean
+  doAssert reader.properties.custom[3].kind == xcptDate
+  reader.close()
+  removeFile(path)
+
+  let defaultPath = tempPath("default-props.xlsx")
+  var defaultWriter = openStreamingWriter(defaultPath, "Sheet1",
+    XlWriteOptions(compression: false))
+  defaultWriter.writeRow(1, @[numberCell(1)])
+  defaultWriter.close()
+  doAssert "<dc:creator>xl</dc:creator>" in
+    partText(defaultPath, "docProps/core.xml")
+  doAssert not hasPart(defaultPath, "docProps/custom.xml")
+  removeFile(defaultPath)
+
+proc testPropertyValidation() =
+  let path = tempPath("bad-props.xlsx")
+  var writer = openStreamingWriter(path, "Sheet1",
+    XlWriteOptions(compression: false))
+  var props = XlDocumentProperties()
+  props.custom.add XlCustomProperty(name: "", value: "x", kind: xcptText)
+  var raised = false
+  try:
+    writer.setProperties(props)
+  except CatchableError:
+    raised = true
+  doAssert raised
+  props.custom[0].name = "valid"
+  props.custom[0].kind = xcptUnknown
+  raised = false
+  try:
+    writer.setProperties(props)
+  except CatchableError:
+    raised = true
+  doAssert raised
+  writer.close()
+  removeFile(path)
+
 when isMainModule:
   let root = repoRoot()
   testLegacyPreservation(root)
   testTypedReading(root)
+  testTypedWriting(root)
+  testPropertyValidation()
   testChangedProperties(root)
   testOpcPreservation(root)
   echo "tests/unit/tdocprops.nim: OK"
