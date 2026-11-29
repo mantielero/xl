@@ -240,7 +240,19 @@ proc testSpandomTextAndChildren() =
   doc.root.addChild(newSpandomElement("c"))
   doAssert doc.serialize() == "<r><a>1 &amp; 2</a><b>two</b><c/></r>"
 
+proc testMultipleDecodedAttributes() =
+  # Regression: decoded attribute values must not share the tokenizer's
+  # temporary decode buffer, otherwise the last value overwrites the rest.
+  var tokenizer = newXmlTokenizer()
+  tokenizer.addChunk("<r a=\"A &amp; B\" b=\"C &lt; D\" c=\"plain\"/>", final = true)
+  let token = tokenizer.next()
+  doAssert token.attrs.len == 3
+  doAssert token.attrs[0].value.sliceString == "A & B"
+  doAssert token.attrs[1].value.sliceString == "C < D"
+  doAssert token.attrs[2].value.sliceString == "plain"
+
 testEntities()
+testMultipleDecodedAttributes()
 testLineEndingNormalization()
 testSurrogatePair()
 testNamespacesAndStrict()

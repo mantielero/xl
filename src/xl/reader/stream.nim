@@ -331,6 +331,61 @@ type
       ## Caller-supplied raw `<extLst>` fragment for the writer; readers only
       ## report `hasExtensions` because tokens do not preserve raw markup.
 
+  XlDataValidationType* = enum
+    ## Value constraint of a `<dataValidation>` rule.
+    xdvNone
+    xdvWhole
+    xdvDecimal
+    xdvDate
+    xdvTime
+    xdvTextLength
+    xdvList
+    xdvCustom
+
+  XlDataValidationOperator* = enum
+    ## Comparison operator of a `<dataValidation>` rule.
+    xdvoNone
+    xdvoBetween
+    xdvoNotBetween
+    xdvoEqual
+    xdvoNotEqual
+    xdvoGreaterThan
+    xdvoLessThan
+    xdvoGreaterThanOrEqual
+    xdvoLessThanOrEqual
+
+  XlDataValidationErrorStyle* = enum
+    ## Icon shown when an invalid value is entered.
+    xdveStop
+    xdveWarning
+    xdveInformation
+
+  XlDataValidation* = object
+    ## A worksheet `<dataValidation>` rule.
+    sqref*: string
+      ## Comma-separated A1 cell ranges the rule applies to.
+    kind*: XlDataValidationType = xdvNone
+    operator*: XlDataValidationOperator = xdvoNone
+    allowBlank*: bool = false
+    showDropDown*: bool = false
+      ## Raw OOXML flag; `1` suppresses the in-cell dropdown.
+    showInputMessage*: bool = false
+    showErrorMessage*: bool = false
+    promptTitle*: string
+    prompt*: string
+    errorTitle*: string
+    error*: string
+    errorStyle*: XlDataValidationErrorStyle = xdveStop
+    formula1*: string
+      ## Decoded first formula or list literal.
+    formula2*: string
+      ## Decoded second formula for range operators.
+    hasExtensions*: bool = false
+      ## Whether a nested `<extLst>` was present in the source sheet.
+    extensionXml*: string
+      ## Caller-supplied raw `<extLst>` fragment for the writer; readers only
+      ## report `hasExtensions` because tokens do not preserve raw markup.
+
   XlDefinedName* = object
     ## A workbook-scoped or sheet-scoped defined name.
     name*: string
@@ -404,6 +459,8 @@ type
       ## Worksheet views from `<sheetViews>`.
     autoFilter*: Option[XlAutoFilter]
       ## Worksheet autoFilter, when `<autoFilter>` declares a range.
+    dataValidations*: seq[XlDataValidation]
+      ## Data validation rules from `<dataValidations>`.
     printOptions*: Option[XlPrintOptions]
       ## Worksheet print options, when `<printOptions>` is present.
     pageMargins*: Option[XlPageMargins]
@@ -823,6 +880,63 @@ proc parseFilterColumn(token: XlXmlToken, part: string): XlFilterColumn =
     failStream("invalid filter column in " & part & ": " & $result.colId)
   result.hiddenButton = token.attrBool("hiddenButton", false)
   result.showButton = token.attrBool("showButton", true)
+
+proc parseValidationType(value, part: string): XlDataValidationType =
+  case value.toLowerAscii
+  of "", "none": xdvNone
+  of "whole": xdvWhole
+  of "decimal": xdvDecimal
+  of "date": xdvDate
+  of "time": xdvTime
+  of "textlength": xdvTextLength
+  of "list": xdvList
+  of "custom": xdvCustom
+  else: failStream("invalid data validation type in " & part & ": " & value)
+
+proc parseValidationOperator(value, part: string): XlDataValidationOperator =
+  case value.toLowerAscii
+  of "": xdvoNone
+  of "between": xdvoBetween
+  of "notbetween": xdvoNotBetween
+  of "equal": xdvoEqual
+  of "notequal": xdvoNotEqual
+  of "greaterthan": xdvoGreaterThan
+  of "lessthan": xdvoLessThan
+  of "greaterthanorequal": xdvoGreaterThanOrEqual
+  of "lessthanorequal": xdvoLessThanOrEqual
+  else: failStream("invalid data validation operator in " & part & ": " & value)
+
+proc parseValidationErrorStyle(value, part: string): XlDataValidationErrorStyle =
+  case value.toLowerAscii
+  of "", "stop": xdveStop
+  of "warning": xdveWarning
+  of "information": xdveInformation
+  else: failStream("invalid data validation error style in " & part & ": " & value)
+
+proc parseDataValidation(token: XlXmlToken, part: string): XlDataValidation =
+  result.sqref = token.attrString("sqref")
+  if result.sqref.len == 0:
+    failStream("dataValidation without sqref in " & part)
+  var found = false
+  for segment in result.sqref.split(','):
+    let reference = segment.strip
+    if reference.len == 0:
+      failStream("empty data validation range in " & part)
+    discard parseCellRange(reference)
+    found = true
+  if not found:
+    failStream("dataValidation without sqref in " & part)
+  result.kind = parseValidationType(token.attrString("type"), part)
+  result.operator = parseValidationOperator(token.attrString("operator"), part)
+  result.allowBlank = token.attrBool("allowBlank", false)
+  result.showDropDown = token.attrBool("showDropDown", false)
+  result.showInputMessage = token.attrBool("showInputMessage", false)
+  result.showErrorMessage = token.attrBool("showErrorMessage", false)
+  result.promptTitle = token.attrString("promptTitle")
+  result.prompt = token.attrString("prompt")
+  result.errorTitle = token.attrString("errorTitle")
+  result.error = token.attrString("error")
+  result.errorStyle = parseValidationErrorStyle(token.attrString("errorStyle"), part)
 
 proc mergedRangeAt*(sheet: XlStreamSheet, reference: string): XlCellRange =
   ## First merged range that contains `reference`, or an empty range.
@@ -1445,9 +1559,9 @@ proc sharedStringRiches*(reader: XlReader, index: int): XlRiches =
 
 proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
   ## Read `<dimension>`, `<sheetPr>`, `<sheetFormatPr>`, `<cols>`,
-  ## `<sheetViews>`, `<autoFilter>`, `<mergeCells>` and page settings in one
-  ## bounded pass. The `sheetData` elements are ignored here, so memory use
-  ## does not depend on the number of cells.
+  ## `<sheetViews>`, `<autoFilter>`, `<mergeCells>`, `<dataValidations>` and
+  ## page settings in one bounded pass. The `sheetData` elements are ignored
+  ## here, so memory use does not depend on the number of cells.
   var
     stream = reader.pkg.openPartStream(sheet.part)
     tokenizer = newXmlTokenizer()
@@ -1464,6 +1578,9 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
     inCustomFilters = false
     filter: XlAutoFilter
     filterColumnIndex = -1
+    inDataValidations = false
+    validationIndex = -1
+    formulaField = ""
     inHeaderFooter = false
     headerFooter: XlHeaderFooter
     headerField = ""
@@ -1577,6 +1694,21 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
           if reference.len == 0:
             failStream("mergeCell without a ref in " & sheet.part)
           sheet.mergedCells.add parseCellRange(reference)
+        elif token.localIs("dataValidations"):
+          inDataValidations = true
+        elif inDataValidations and token.localIs("dataValidation"):
+          sheet.dataValidations.add parseDataValidation(token, sheet.part)
+          validationIndex = sheet.dataValidations.high
+          formulaField = ""
+        elif inDataValidations and validationIndex >= 0 and
+             token.localIs("formula1"):
+          formulaField = "formula1"
+        elif inDataValidations and validationIndex >= 0 and
+             token.localIs("formula2"):
+          formulaField = "formula2"
+        elif inDataValidations and validationIndex >= 0 and
+             token.localIs("extLst"):
+          sheet.dataValidations[validationIndex].hasExtensions = true
         elif token.localIs("printOptions"):
           sheet.printOptions = some(parsePrintOptions(token))
         elif token.localIs("pageMargins"):
@@ -1623,6 +1755,16 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
           if inAutoFilter:
             sheet.autoFilter = some(filter)
           inAutoFilter = false
+        elif inDataValidations:
+          if token.localIs("dataValidations"):
+            inDataValidations = false
+            validationIndex = -1
+            formulaField = ""
+          elif token.localIs("dataValidation"):
+            validationIndex = -1
+            formulaField = ""
+          elif formulaField.len > 0 and token.localIs(formulaField):
+            formulaField = ""
         elif inHeaderFooter:
           if token.localIs("headerFooter"):
             sheet.headerFooter = some(headerFooter)
@@ -1640,6 +1782,13 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
           of "evenFooter": headerFooter.evenFooter.add text
           of "firstHeader": headerFooter.firstHeader.add text
           of "firstFooter": headerFooter.firstFooter.add text
+          else: discard
+        elif inDataValidations and validationIndex >= 0 and
+             formulaField.len > 0 and token.text.len > 0:
+          let text = token.text.sliceString
+          case formulaField
+          of "formula1": sheet.dataValidations[validationIndex].formula1.add text
+          of "formula2": sheet.dataValidations[validationIndex].formula2.add text
           else: discard
       else:
         discard

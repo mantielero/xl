@@ -62,6 +62,8 @@ type
       ## Name without its prefix.
     value*: XlSlice
       ## Decoded value.
+    ownedValue: string
+      ## Stable storage when decoding needed a private buffer.
 
   XlXmlTokenKind* = enum
     xtStart
@@ -471,20 +473,26 @@ proc parseAttributes(t: XlXmlTokenizer, token: var XlXmlToken): bool =
     if token.attrs.len >= t.limits.maxAttributes:
       failLimit("too many attributes on an element")
 
-    let decoded = t.decodeSlice(sliceAt(t.buffer, valueStart, valueEnd - valueStart))
+    var decoded = t.decodeSlice(sliceAt(t.buffer, valueStart, valueEnd - valueStart))
+    var ownedValue = ""
+    if t.decoded.len > 0 and decoded.data == t.decoded[0].addr:
+      # The shared decode buffer is reused by the next attribute, so give this
+      # value stable storage before another decode overwrites it.
+      ownedValue = decoded.sliceString
+      if ownedValue.len > 0:
+        decoded = sliceAt(ownedValue, 0, ownedValue.len)
+      else:
+        decoded.data = nil
+        decoded.len = 0
     let split = splitName(nameSlice)
-    token.attrs.add XlXmlAttr(name: nameSlice, localName: split.local, value: decoded)
+    token.attrs.add XlXmlAttr(name: nameSlice, localName: split.local,
+                              value: decoded, ownedValue: ownedValue)
 
     let lowered = sliceString(split.local)
     if lowered == "xmlns":
       t.namespaces[""] = sliceString(decoded)
     elif sliceString(split.prefix) == "xmlns":
       t.namespaces[sliceString(split.local)] = sliceString(decoded)
-
-    if t.decoded.len > 0 and decoded.data == t.decoded[0].addr:
-      # A decoded attribute value may have invalidated earlier slices in this
-      # event; that is accepted by the API contract (read before advancing).
-      discard
     pos = t.pos
 
 proc registerNamespaces(t: XlXmlTokenizer, token: var XlXmlToken) =

@@ -360,6 +360,14 @@ proc elementLocalName(xml: string): string =
   else:
     result = raw
 
+proc validateExtensionXml(xml, owner: string) =
+  ## Validate a caller-supplied raw `<extLst>` fragment for `owner`.
+  if elementLocalName(xml) != "extLst":
+    failWrite(owner & " extension must be an <extLst> fragment")
+  if xml.find("<worksheet") >= 0 or xml.find("</worksheet") >= 0 or
+     xml.find("<!") >= 0 or xml.find("<?") >= 0:
+    failWrite(owner & " extension cannot contain declarations or the root")
+
 proc writeSheetElement*(writer: XlStreamingWriter, kind: XlSheetElementKind,
                         xml: string) =
   ## Add a worksheet child element in the correct ECMA-376 position.
@@ -1003,6 +1011,119 @@ proc setPrintTitles*(writer: XlStreamingWriter, rows, columns: string) =
     value.add(reference)
   writer.addDefinedName("_xlnm.Print_Titles", value, 0, true)
 
+proc validationTypeXml(value: readerTypes.XlDataValidationType): string =
+  case value
+  of readerTypes.xdvNone: ""
+  of readerTypes.xdvWhole: "whole"
+  of readerTypes.xdvDecimal: "decimal"
+  of readerTypes.xdvDate: "date"
+  of readerTypes.xdvTime: "time"
+  of readerTypes.xdvTextLength: "textLength"
+  of readerTypes.xdvList: "list"
+  of readerTypes.xdvCustom: "custom"
+
+proc validationOperatorXml(value: readerTypes.XlDataValidationOperator): string =
+  case value
+  of readerTypes.xdvoNone: ""
+  of readerTypes.xdvoBetween: "between"
+  of readerTypes.xdvoNotBetween: "notBetween"
+  of readerTypes.xdvoEqual: "equal"
+  of readerTypes.xdvoNotEqual: "notEqual"
+  of readerTypes.xdvoGreaterThan: "greaterThan"
+  of readerTypes.xdvoLessThan: "lessThan"
+  of readerTypes.xdvoGreaterThanOrEqual: "greaterThanOrEqual"
+  of readerTypes.xdvoLessThanOrEqual: "lessThanOrEqual"
+
+proc validationErrorStyleXml(value: readerTypes.XlDataValidationErrorStyle): string =
+  case value
+  of readerTypes.xdveStop: "stop"
+  of readerTypes.xdveWarning: "warning"
+  of readerTypes.xdveInformation: "information"
+
+proc addValidationTextAttr(result: var string, name, value: string) =
+  if value.len > 0:
+    result.add(' ')
+    result.add(name)
+    result.add("=\"")
+    addEscapedAttr(result, value)
+    result.add('"')
+
+proc dataValidationXml(validation: readerTypes.XlDataValidation): string =
+  result = newStringOfCap(160 + validation.sqref.len + validation.formula1.len +
+                          validation.formula2.len)
+  result.add("<dataValidation")
+  let kind = validationTypeXml(validation.kind)
+  if kind.len > 0:
+    result.add(" type=\"")
+    result.add(kind)
+    result.add('"')
+  let operator = validationOperatorXml(validation.operator)
+  if operator.len > 0:
+    result.add(" operator=\"")
+    result.add(operator)
+    result.add('"')
+  addBoolAttr(result, "allowBlank", validation.allowBlank, false)
+  addBoolAttr(result, "showDropDown", validation.showDropDown, false)
+  addBoolAttr(result, "showInputMessage", validation.showInputMessage, false)
+  addBoolAttr(result, "showErrorMessage", validation.showErrorMessage, false)
+  let errorStyle = validationErrorStyleXml(validation.errorStyle)
+  if errorStyle != "stop":
+    result.add(" errorStyle=\"")
+    result.add(errorStyle)
+    result.add('"')
+  addValidationTextAttr(result, "promptTitle", validation.promptTitle)
+  addValidationTextAttr(result, "prompt", validation.prompt)
+  addValidationTextAttr(result, "errorTitle", validation.errorTitle)
+  addValidationTextAttr(result, "error", validation.error)
+  result.add(" sqref=\"")
+  addEscapedAttr(result, validation.sqref)
+  result.add('"')
+
+  var body = ""
+  if validation.formula1.len > 0:
+    body.add("<formula1>")
+    addEscapedText(body, validation.formula1)
+    body.add("</formula1>")
+  if validation.formula2.len > 0:
+    body.add("<formula2>")
+    addEscapedText(body, validation.formula2)
+    body.add("</formula2>")
+  if validation.extensionXml.len > 0:
+    validateExtensionXml(validation.extensionXml, "dataValidation")
+    body.add validation.extensionXml
+  if body.len == 0:
+    result.add("/>")
+  else:
+    result.add('>')
+    result.add body
+    result.add("</dataValidation>")
+
+proc setDataValidations*(writer: XlStreamingWriter,
+                         validations: openArray[readerTypes.XlDataValidation]) =
+  ## Write typed worksheet data validation rules.
+  ##
+  ## One `<dataValidations>` element is emitted in its ECMA-376 position after
+  ## `sheetData`, so rules may be supplied before or after the first row but
+  ## only once and before `close`. `sqref` is escaped verbatim; callers should
+  ## use comma-separated A1 ranges. Formula text is decoded and escaped once.
+  ## An `extensionXml` field must be a single `<extLst>` fragment and is
+  ## inserted verbatim after the formulas.
+  if writer.closed:
+    failWrite("writer is closed")
+  if validations.len == 0:
+    failWrite("dataValidations needs at least one validation")
+  var body = newStringOfCap(128 * validations.len)
+  for validation in validations:
+    if validation.sqref.len == 0:
+      failWrite("dataValidation needs an sqref range")
+    for segment in validation.sqref.split(','):
+      if segment.strip.len == 0:
+        failWrite("dataValidation has an empty sqref range")
+    body.add dataValidationXml(validation)
+  let xml = "<dataValidations count=\"" & $validations.len & "\">" & body &
+            "</dataValidations>"
+  writer.writeSheetElement(sekDataValidations, xml)
+
 proc autoFilterXml(filter: readerTypes.XlAutoFilter): string =
   result = newStringOfCap(160)
   result.add("<autoFilter ref=\"")
@@ -1014,13 +1135,7 @@ proc autoFilterXml(filter: readerTypes.XlAutoFilter): string =
   for column in filter.columns:
     body.add filterColumnXml(column)
   if filter.extensionXml.len > 0:
-    if elementLocalName(filter.extensionXml) != "extLst":
-      failWrite("autoFilter extension must be an <extLst> fragment")
-    if filter.extensionXml.find("<worksheet") >= 0 or
-       filter.extensionXml.find("</worksheet") >= 0 or
-       filter.extensionXml.find("<!") >= 0 or
-       filter.extensionXml.find("<?") >= 0:
-      failWrite("autoFilter extension cannot contain declarations or the root")
+    validateExtensionXml(filter.extensionXml, "autoFilter")
     body.add filter.extensionXml
   if body.len == 0:
     result.add("/>")
