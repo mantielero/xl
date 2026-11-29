@@ -490,6 +490,73 @@ proc testImageWriterValidation(root: string) =
     writer.close()
   removeFile(path)
 
+proc testSheetCopyDropsDrawings(root: string) =
+  let source = root / ImageFixture
+  let drawingBefore = partText(source, "xl/drawings/drawing1.xml")
+  let relsBefore = partText(source, "xl/drawings/_rels/drawing1.xml.rels")
+  let mediaBefore = partText(source, "xl/media/image1.bmp")
+  let drawingElementBefore = childFragment(source, "xl/worksheets/sheet1.xml",
+                                           "drawing")
+
+  let workbook = xl.load(source)
+  let copied = workbook.sheet(0).copy("Image copy")
+  doAssert copied.name == "Image copy"
+  doAssert len(workbook) == 2
+
+  let path = tempPath("copy-drops-images")
+  workbook.save(path)
+  let zip = openZip(path)
+  doAssert zip.hasEntry("xl/worksheets/sheet1.xml")
+  doAssert zip.hasEntry("xl/worksheets/sheet2.xml")
+  doAssert not zip.hasEntry("xl/worksheets/_rels/sheet2.xml.rels")
+  doAssert partText(path, "xl/drawings/drawing1.xml") == drawingBefore
+  doAssert partText(path, "xl/drawings/_rels/drawing1.xml.rels") == relsBefore
+  doAssert partText(path, "xl/media/image1.bmp") == mediaBefore
+  doAssert sameXml(parseXmlString(drawingElementBefore),
+    parseXmlString(childFragment(path, "xl/worksheets/sheet1.xml", "drawing")))
+  doAssert childFragment(path, "xl/worksheets/sheet2.xml", "drawing") == ""
+  doAssert childFragment(path, "xl/worksheets/sheet2.xml", "legacyDrawing") == ""
+  doAssert hasRelationshipSuffix(path, "xl/worksheets/sheet1.xml", "/drawing",
+    "xl/drawings/drawing1.xml")
+  doAssert partContentType(path, "xl/drawings/drawing1.xml") ==
+    partContentType(source, "xl/drawings/drawing1.xml")
+
+  let reader = openReader(path, XlReaderOptions(readImageData: true))
+  try:
+    doAssert reader.sheet(0).images.len == 1
+    doAssert reader.sheet(1).images.len == 0
+  finally:
+    reader.close()
+  discard xl.load(path)
+  zip.close()
+  removeFile(path)
+
+proc testSheetCopyDropsLegacyDrawings(root: string) =
+  const CommentFixture = "tests/fixtures/openpyxl/comments.xlsx"
+  let source = root / CommentFixture
+  let commentsBefore = partText(source, "xl/comments1.xml")
+  let vmlBefore = partText(source, "xl/drawings/vmlDrawing1.vml")
+  let legacyElementBefore = childFragment(source, "xl/worksheets/sheet1.xml",
+                                          "legacyDrawing")
+  doAssert legacyElementBefore.len > 0
+
+  let workbook = xl.load(source)
+  discard workbook.sheet(0).copy("Notes copy")
+  let path = tempPath("copy-drops-notes")
+  workbook.save(path)
+
+  doAssert partText(path, "xl/comments1.xml") == commentsBefore
+  doAssert partText(path, "xl/drawings/vmlDrawing1.vml") == vmlBefore
+  doAssert sameXml(parseXmlString(legacyElementBefore),
+    parseXmlString(childFragment(path, "xl/worksheets/sheet1.xml",
+                                 "legacyDrawing")))
+  doAssert childFragment(path, "xl/worksheets/sheet2.xml", "legacyDrawing") == ""
+  let zip = openZip(path)
+  doAssert not zip.hasEntry("xl/worksheets/_rels/sheet2.xml.rels")
+  discard xl.load(path)
+  zip.close()
+  removeFile(path)
+
 when isMainModule:
   let root = repoRoot()
   testBmpImagePreservation(root)
@@ -506,4 +573,6 @@ when isMainModule:
   testImageWriterExtentFallback(root)
   testImageWriterCoexistence(root)
   testImageWriterValidation(root)
+  testSheetCopyDropsDrawings(root)
+  testSheetCopyDropsLegacyDrawings(root)
   echo "tests/unit/timages.nim: OK"

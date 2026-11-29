@@ -2620,7 +2620,13 @@ proc move*(xs: XlSheet, index: int) =
 
 proc copy*(xs: XlSheet, name = ""): XlSheet {.discardable.} =
   ## Copy a sheet into new name and return it.
-  ## Copy drawing of a sheet (include images and comments) is not support now.
+  ##
+  ## Drawings are deliberately not copied: the new sheet has no `<drawing>` or
+  ## `<legacyDrawing>` element and no worksheet relationships. The source sheet
+  ## keeps its drawing, comment and media parts unchanged. Cloning those parts
+  ## needs unique part names and rewritten relationships; sharing them between
+  ## sheets risks cross-sheet edits and repair prompts. Use `setImages` or
+  ## `setComments` on a new streaming sheet to add pictures or notes.
   let
     xw = xs.workbook
     index = xs.index()
