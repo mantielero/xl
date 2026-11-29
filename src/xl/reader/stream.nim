@@ -550,6 +550,10 @@ type
       ## Optional `<comment shapeId>` value.
     text*: string
       ## Decoded note text with runs concatenated.
+    textXml*: string
+      ## Raw `<text>` subtree from the comments part, when available.
+    shapeXml*: string
+      ## Raw `<v:shape>` subtree from the related VML drawing, when found.
     partName*: string
       ## OPC part that supplied this note.
 
@@ -1932,23 +1936,77 @@ proc parseCommentsPart(partName, xml: string): seq[XlComment] =
         failStream("invalid comment authorId in " & partName)
     if authorId < 0 or authorId >= authors.len:
       failStream("comment authorId out of range in " & partName)
+    let textNode = node.findChild("text")
     result.add XlComment(
       reference: reference,
       author: authors[authorId],
       authorId: authorId,
       shapeId: node.attrValue("shapeId"),
-      text: commentTextOf(node.findChild("text")),
+      text: commentTextOf(textNode),
+      textXml: (if textNode == nil: "" else: doc.serializeNode(textNode)),
       partName: partName)
+
+proc findDescendant(node: XlSpandomNode, localName: string): XlSpandomNode =
+  ## First descendant element with `localName`, or nil.
+  if node == nil: return nil
+  for child in node.children:
+    if child.name.len == 0: continue
+    if child.localName == localName: return child
+    let found = findDescendant(child, localName)
+    if found != nil: return found
+  nil
+
+proc parseVmlInt(node: XlSpandomNode, part: string): int =
+  ## Parse an integer from a decoded VML `<x:Row>` or `<x:Column>` node.
+  if node == nil: return -1
+  try:
+    result = parseInt(commentTextOf(node).strip())
+  except ValueError:
+    failStream("invalid VML anchor in " & part)
+
+proc parseVmlDrawing(partName, xml: string, comments: var seq[XlComment]) =
+  ## Attach raw note shapes to comments by their zero-based row and column.
+  var doc: XlXmlSpanDom
+  try:
+    doc = parseSpandom(xml)
+  except CatchableError:
+    failStream("invalid VML XML in " & partName)
+  if doc.root.localName != "xml":
+    failStream("VML part root is not <xml> in " & partName)
+  for shape in doc.root.children:
+    if shape.name.len == 0 or shape.localName != "shape":
+      continue
+    let client = findDescendant(shape, "ClientData")
+    if client == nil or client.attrValue("ObjectType") != "Note":
+      continue
+    let row = parseVmlInt(findDescendant(client, "Row"), partName)
+    let col = parseVmlInt(findDescendant(client, "Column"), partName)
+    if row < 0 or col < 0:
+      continue
+    for comment in comments.mitems:
+      let position = parseCellRef(comment.reference)
+      if position.row == row and position.col == col:
+        comment.shapeXml = doc.serializeNode(shape)
+        break
 
 proc loadComments(reader: XlReader, sheet: XlStreamSheet) =
   ## Read small comments parts related to `sheet` without touching `sheetData`.
-  for rel in reader.pkg.relationships(sheet.part):
+  let rels = reader.pkg.relationships(sheet.part)
+  for rel in rels:
     if rel.mode != tmInternal or not rel.kind.endsWith("/comments"):
       continue
     if not reader.pkg.hasPart(rel.target):
       failStream("comments relationship target not found: " & rel.target)
-    for comment in parseCommentsPart(rel.target,
-                                     reader.pkg.readPart(rel.target)):
+    var partComments = parseCommentsPart(rel.target,
+                                         reader.pkg.readPart(rel.target))
+    for vmlRel in rels:
+      if vmlRel.mode != tmInternal or not vmlRel.kind.endsWith("/vmlDrawing"):
+        continue
+      if not reader.pkg.hasPart(vmlRel.target):
+        failStream("VML relationship target not found: " & vmlRel.target)
+      parseVmlDrawing(vmlRel.target, reader.pkg.readPart(vmlRel.target),
+                      partComments)
+    for comment in partComments:
       sheet.comments.add comment
 
 proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =

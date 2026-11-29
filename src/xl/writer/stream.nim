@@ -21,8 +21,9 @@
 ## workbook's styles, named styles, differential formats and theme. Streamed
 ## parts are deflated in independent blocks compressed by a worker pool, which
 ## keeps output small without buffering a whole worksheet; stored output is
-## available by setting `compression` to false. `setTables` emits small table
-## parts with their relationships and content types in constant memory.
+## available by setting `compression` to false. `setTables` and `setComments`
+## emit small table and note parts with shared worksheet relationship ids,
+## VML shapes and content types in constant memory.
 ##
 ## The writer creates a new workbook. Modifying an existing workbook stays in
 ## the legacy save path, which preserves parts that are not understood.
@@ -77,6 +78,13 @@ const
     "application/vnd.openxmlformats-officedocument.theme+xml"
   MimeTable =
     "application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"
+  MimeComments =
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml"
+  MimeVml =
+    "application/vnd.openxmlformats-officedocument.vmlDrawing"
+  VmlNamespaceV = "urn:schemas-microsoft-com:vml"
+  VmlNamespaceO = "urn:schemas-microsoft-com:office:office"
+  VmlNamespaceX = "urn:schemas-microsoft-com:office:excel"
   MimeCoreProperties =
     "application/vnd.openxmlformats-package.core-properties+xml"
   MimeExtendedProperties =
@@ -207,6 +215,12 @@ type
     collapsed*: bool = false
       ## Whether the outline group starting at this row is collapsed.
 
+  XlSheetRelationship = object
+    ## One worksheet relationship emitted on close.
+    id*: string
+    kind*: string
+    target*: string
+
   XlStreamingWriter* = ref object
     ## Writer for a new workbook with one worksheet.
     zip: XlZipWriter
@@ -228,6 +242,12 @@ type
       ## Defined names emitted in `xl/workbook.xml`, including built-in names.
     tables: seq[readerTypes.XlTable]
       ## Tables emitted as `xl/tables/tableN.xml` parts on close.
+    comments: seq[readerTypes.XlComment]
+      ## Legacy notes emitted as `xl/comments1.xml` and VML on close.
+    rels: seq[XlSheetRelationship]
+      ## Relationships from the worksheet to its added parts.
+    relCount: int = 0
+      ## Number of allocated relationship ids.
     sheetElements: array[XlSheetElementKind, seq[string]]
     elementBytes: int
       ## Bounded size of the buffered worksheet elements around `sheetData`.
@@ -1437,6 +1457,11 @@ proc validTableReference(value: string): bool =
   result = colon > 0 and colon < value.high and
     value[0 ..< colon].strip.len > 0 and value[colon + 1 .. ^1].strip.len > 0
 
+proc allocRelId(writer: XlStreamingWriter): string =
+  ## Allocate the next unique worksheet relationship id.
+  inc writer.relCount
+  result = "rId" & $writer.relCount
+
 proc setTables*(writer: XlStreamingWriter,
                 tables: openArray[readerTypes.XlTable]) =
   ## Write typed worksheet tables and their OPC parts.
@@ -1473,33 +1498,217 @@ proc setTables*(writer: XlStreamingWriter,
          other.displayName.toLowerAscii == table.displayName.toLowerAscii:
         failWrite("duplicate table name: " & table.name)
 
+  var relIds: seq[string] = @[]
+  for i in 0 ..< tables.len:
+    relIds.add writer.allocRelId()
   var fragment = newStringOfCap(64 + 40 * tables.len)
   fragment.add("<tableParts count=\"")
   fragment.add($tables.len)
   fragment.add("\" xmlns:r=\"")
   fragment.add(DocumentRelationships)
   fragment.add("\">")
-  for i in 0 ..< tables.len:
-    fragment.add("<tablePart r:id=\"rId")
-    fragment.add($(i + 1))
+  for relId in relIds:
+    fragment.add("<tablePart r:id=\"")
+    fragment.add(relId)
     fragment.add("\"/>")
   fragment.add("</tableParts>")
   writer.writeSheetElement(sekTableParts, fragment)
-  for table in tables:
+  for i, table in tables:
     writer.tables.add table
+    writer.rels.add XlSheetRelationship(
+      id: relIds[i],
+      kind: DocumentRelationships & "/table",
+      target: "../tables/table" & $(writer.tables.len) & ".xml")
 
-proc sheetRelsXml(tableCount: int): string =
-  result = newStringOfCap(128 + 160 * tableCount)
+proc sheetRelsXml(rels: seq[XlSheetRelationship]): string =
+  result = newStringOfCap(128 + 160 * rels.len)
   result.add(XmlHeader & "<Relationships xmlns=\"" & RelationshipsNamespace &
              "\">")
-  for i in 0 ..< tableCount:
-    result.add("<Relationship Id=\"rId")
-    result.add($(i + 1))
-    result.add("\" Type=\"" & DocumentRelationships & "/table\" Target=\"")
-    result.add("../tables/table")
-    result.add($(i + 1))
-    result.add(".xml\"/>")
+  for rel in rels:
+    result.add("<Relationship Id=\"")
+    result.add(rel.id)
+    result.add("\" Type=\"")
+    result.add(rel.kind)
+    result.add("\" Target=\"")
+    result.add(rel.target)
+    result.add("\"/>")
   result.add("</Relationships>")
+
+proc validCommentReference(value: string): bool =
+  ## Accept a plain A1 cell reference without a sheet qualifier.
+  var pos = 0
+  while pos < value.len and value[pos] in {'A' .. 'Z'}:
+    inc pos
+  result = pos > 0 and pos < value.len
+  if not result: return
+  for i in pos ..< value.len:
+    if value[i] notin {'0' .. '9'}:
+      return false
+
+proc commentPosition(value: string): tuple[row, col: int] =
+  ## Convert a plain A1 reference to zero-based row and column.
+  result.row = -1
+  result.col = -1
+  var pos = 0
+  var col = 0
+  while pos < value.len and value[pos] in {'A' .. 'Z'}:
+    col = col * 26 + ord(value[pos]) - ord('A') + 1
+    inc pos
+  if pos >= value.len: return
+  var row = 0
+  for i in pos ..< value.len:
+    if value[i] notin {'0' .. '9'}:
+      return
+    row = row * 10 + ord(value[i]) - ord('0')
+  if row < 1: return
+  result.row = row - 1
+  result.col = col - 1
+
+proc validateCommentFragment(xml, expected: string) =
+  if elementLocalName(xml) != expected or xml.find("<!") >= 0 or
+     xml.find("<?") >= 0:
+    failWrite("comment fragment must be a raw <" & expected & "> element")
+
+proc commentAuthors(comments: openArray[readerTypes.XlComment]): seq[string] =
+  ## Build the `<authors>` list from stable, consistent author ids.
+  var maxId = -1
+  for comment in comments:
+    if comment.authorId > maxId:
+      maxId = comment.authorId
+  if maxId < 0:
+    failWrite("comment authorId must be non-negative")
+  result = newSeq[string](maxId + 1)
+  var assigned = newSeq[bool](maxId + 1)
+  for comment in comments:
+    if comment.authorId < 0 or comment.authorId > maxId or
+       comment.author.len == 0:
+      failWrite("comment needs a non-negative authorId and an author")
+    let index = comment.authorId
+    if assigned[index]:
+      if result[index] != comment.author:
+        failWrite("conflicting author for authorId " & $index)
+    else:
+      result[index] = comment.author
+      assigned[index] = true
+  for i in 0 .. maxId:
+    if not assigned[i]:
+      failWrite("missing author for authorId " & $i)
+
+proc commentsXml(comments: openArray[readerTypes.XlComment]): string =
+  let authors = commentAuthors(comments)
+  result = newStringOfCap(512 + 128 * comments.len)
+  result.add(XmlHeader & "<comments xmlns=\"" & MainNamespace &
+             "\"><authors>")
+  for author in authors:
+    result.add("<author>")
+    addEscapedText(result, author)
+    result.add("</author>")
+  result.add("</authors><commentList>")
+  for comment in comments:
+    result.add("<comment ref=\"")
+    addEscapedAttr(result, comment.reference)
+    result.add("\" authorId=\"")
+    result.add($comment.authorId)
+    result.add("\"")
+    if comment.shapeId.len > 0:
+      result.add(" shapeId=\"")
+      addEscapedAttr(result, comment.shapeId)
+      result.add("\"")
+    result.add(">")
+    if comment.textXml.len > 0:
+      validateCommentFragment(comment.textXml, "text")
+      result.add comment.textXml
+    else:
+      result.add("<text><t>")
+      addEscapedText(result, comment.text)
+      result.add("</t></text>")
+    result.add("</comment>")
+  result.add("</commentList></comments>")
+
+proc fallbackShapeXml(comment: readerTypes.XlComment, index: int): string =
+  let position = commentPosition(comment.reference)
+  if position.row < 0 or position.col < 0:
+    failWrite("comment needs a valid A1 reference: " & comment.reference)
+  let left = 59.25 + 48.0 * float(position.col)
+  let top = max(1.5, 15.0 * float(position.row) - 7.5)
+  result = "<v:shape id=\"_x0000_s" & $(1026 + index) &
+    "\" type=\"#_x0000_t202\" style='position:absolute;margin-left:" &
+    $left & "pt;margin-top:" & $top &
+    "pt;width:108pt;height:59.25pt;z-index:" & $(index + 1) &
+    ";visibility:hidden' fillcolor=\"#ffffe1\" o:insetmode=\"auto\">" &
+    "<v:fill color2=\"#ffffe1\"/><v:shadow color=\"black\" obscured=\"t\"/>" &
+    "<v:path o:connecttype=\"none\"/><v:textbox " &
+    "style='mso-direction-alt:auto'><div style='text-align:left'></div>" &
+    "</v:textbox><x:ClientData ObjectType=\"Note\">" &
+    "<x:MoveWithCells/><x:SizeWithCells/><x:Anchor>" &
+    $(position.col + 1) & ", 15, " & $max(0, position.row - 1) &
+    ", 2, " & $(position.col + 3) & ", 31, " & $(position.row + 1) &
+    ", 1</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>" &
+    $position.row & "</x:Row><x:Column>" & $position.col &
+    "</x:Column></x:ClientData></v:shape>"
+
+proc vmlDrawingXml(comments: openArray[readerTypes.XlComment]): string =
+  result = newStringOfCap(512 + 512 * comments.len)
+  result.add("<xml xmlns:v=\"" & VmlNamespaceV & "\"\n xmlns:o=\"" &
+    VmlNamespaceO & "\"\n xmlns:x=\"" & VmlNamespaceX & "\">\n" &
+    " <o:shapelayout v:ext=\"edit\">\n" &
+    "  <o:idmap v:ext=\"edit\" data=\"1\"/>\n" &
+    " </o:shapelayout><v:shapetype id=\"_x0000_t202\" " &
+    "coordsize=\"21600,21600\" o:spt=\"202\"\n" &
+    "  path=\"m,l,21600r21600,l21600,xe\">\n" &
+    "  <v:stroke joinstyle=\"miter\"/>\n" &
+    "  <v:path gradientshapeok=\"t\" o:connecttype=\"rect\"/>\n" &
+    " </v:shapetype>")
+  for i, comment in comments:
+    if comment.shapeXml.len > 0:
+      validateCommentFragment(comment.shapeXml, "shape")
+      if comment.shapeXml.find("ClientData") < 0:
+        failWrite("comment VML shape needs <x:ClientData>")
+      result.add comment.shapeXml
+    else:
+      result.add fallbackShapeXml(comment, i)
+  result.add("</xml>")
+
+proc setComments*(writer: XlStreamingWriter,
+                  comments: openArray[readerTypes.XlComment]) =
+  ## Write legacy notes, their VML drawing and the package bookkeeping.
+  ##
+  ## The setter emits one `xl/comments1.xml` part, one
+  ## `xl/drawings/vmlDrawing1.vml` part, a schema-ordered `<legacyDrawing>`
+  ## element and the matching worksheet relationships and content types.
+  ## Raw `textXml` and `shapeXml` fragments are copied verbatim; otherwise
+  ## text is escaped once and a default note shape is generated. Author ids
+  ## must be consistent and gap-free. Call this before `close`.
+  if writer.closed:
+    failWrite("writer is closed")
+  if writer.comments.len > 0:
+    failWrite("comments have already been set")
+  if comments.len == 0:
+    failWrite("setComments needs at least one comment")
+  for comment in comments:
+    if not validCommentReference(comment.reference):
+      failWrite("comment needs a plain A1 reference: " & comment.reference)
+    if comment.textXml.len > 0:
+      validateCommentFragment(comment.textXml, "text")
+    if comment.shapeXml.len > 0:
+      validateCommentFragment(comment.shapeXml, "shape")
+      if comment.shapeXml.find("ClientData") < 0:
+        failWrite("comment VML shape needs <x:ClientData>")
+  discard commentAuthors(comments)
+
+  let legacyId = writer.allocRelId()
+  writer.rels.add XlSheetRelationship(
+    id: legacyId, kind: DocumentRelationships & "/vmlDrawing",
+    target: "../drawings/vmlDrawing1.vml")
+  let commentsId = writer.allocRelId()
+  writer.rels.add XlSheetRelationship(
+    id: commentsId, kind: DocumentRelationships & "/comments",
+    target: "../comments1.xml")
+  writer.writeSheetElement(sekLegacyDrawing,
+    "<legacyDrawing r:id=\"" & legacyId & "\" xmlns:r=\"" &
+    DocumentRelationships & "\"/>")
+  for comment in comments:
+    writer.comments.add comment
 
 proc writeSheetChunk(writer: XlStreamingWriter, chunk: string) =
   if writer.options.compression:
@@ -1845,7 +2054,8 @@ proc writeSharedStringsPart(writer: XlStreamingWriter) =
   removeFile(writer.stringPath)
   writer.stringPath = ""
 
-proc contentTypesXml(sharedStrings, theme: bool, tableCount: int): string =
+proc contentTypesXml(sharedStrings, theme: bool, tableCount: int,
+                     hasComments: bool): string =
   result = newStringOfCap(1024)
   result.add(XmlHeader)
   result.add("<Types xmlns=\"")
@@ -1857,6 +2067,10 @@ proc contentTypesXml(sharedStrings, theme: bool, tableCount: int): string =
   result.add("<Default Extension=\"xml\" ContentType=\"")
   result.add(MimeXml)
   result.add("\"/>")
+  if hasComments:
+    result.add("<Default Extension=\"vml\" ContentType=\"")
+    result.add(MimeVml)
+    result.add("\"/>")
   result.add("<Override PartName=\"/xl/workbook.xml\" ContentType=\"")
   result.add(MimeSheetMain)
   result.add("\"/>")
@@ -1879,6 +2093,10 @@ proc contentTypesXml(sharedStrings, theme: bool, tableCount: int): string =
     result.add($(i + 1))
     result.add(".xml\" ContentType=\"")
     result.add(MimeTable)
+    result.add("\"/>")
+  if hasComments:
+    result.add("<Override PartName=\"/xl/comments1.xml\" ContentType=\"")
+    result.add(MimeComments)
     result.add("\"/>")
   result.add("<Override PartName=\"/docProps/core.xml\" ContentType=\"")
   result.add(MimeCoreProperties)
@@ -1961,17 +2179,22 @@ proc appPropertiesXml(): string =
 proc writePackageParts(writer: XlStreamingWriter, theme: bool) =
   let shared = writer.options.stringMode == wsmSharedTemp
   writer.zip.addEntry("[Content_Types].xml",
-    contentTypesXml(shared, theme, writer.tables.len))
+    contentTypesXml(shared, theme, writer.tables.len,
+                    writer.comments.len > 0))
   writer.zip.addEntry("_rels/.rels", packageRelsXml())
   writer.zip.addEntry("xl/workbook.xml",
     workbookXml(writer.sheetName, writer.definedNames))
   writer.zip.addEntry("xl/_rels/workbook.xml.rels", workbookRelsXml(shared, theme))
-  if writer.tables.len > 0:
+  if writer.rels.len > 0:
     writer.zip.addEntry("xl/worksheets/_rels/sheet1.xml.rels",
-      sheetRelsXml(writer.tables.len))
-    for i, table in writer.tables:
-      writer.zip.addEntry("xl/tables/table" & $(i + 1) & ".xml",
-        tableXml(table))
+      sheetRelsXml(writer.rels))
+  if writer.comments.len > 0:
+    writer.zip.addEntry("xl/comments1.xml", commentsXml(writer.comments))
+    writer.zip.addEntry("xl/drawings/vmlDrawing1.vml",
+      vmlDrawingXml(writer.comments))
+  for i, table in writer.tables:
+    writer.zip.addEntry("xl/tables/table" & $(i + 1) & ".xml",
+      tableXml(table))
   writer.zip.addEntry("docProps/core.xml", corePropertiesXml())
   writer.zip.addEntry("docProps/app.xml", appPropertiesXml())
 
