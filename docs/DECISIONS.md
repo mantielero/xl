@@ -4,6 +4,19 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-30 — CI: macOS compat on demand
+
+- **Decision:** macOS compatibility smoke tests (`nimble testCompat`, Nim 2.0.16
+  and 2.2.14) no longer run on every push/PR. They run only via
+  `workflow_dispatch` when input `run_macos` is true. Linux full tests,
+  sanitizers and Windows compat smoke remain on push/PR.
+- **Discarded alternative:** keep macOS on every PR with reruns, or remove macOS
+  coverage entirely. Reruns were consuming time and blocking merges; removing
+  coverage entirely would lose a platform signal.
+- **Reason:** macOS runners showed repeated queue/cancellation instability and
+  high cost relative to the project's OS-independent core. On-demand runs keep
+  the signal available before releases or when touching platform-sensitive code.
+
 ## 2026-11-30 — CI: Linux full, macOS/Windows OS-compat smoke
 
 - **Decision:** normal CI runs the full `nimble test` + `nimble example` on

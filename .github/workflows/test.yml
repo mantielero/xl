@@ -3,6 +3,12 @@ name: test
 on:
   push:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      run_macos:
+        description: "Run macOS compatibility smoke tests"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -45,13 +51,47 @@ jobs:
       - name: Build examples
         run: nimble example
 
-  os-compat:
-    name: os-compat / ${{ matrix.os }} / Nim ${{ matrix.nim }}
-    runs-on: ${{ matrix.os }}
+  windows-compat:
+    name: windows-compat / Nim ${{ matrix.nim }}
+    runs-on: windows-latest
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        nim: ["2.0.16", "2.2.14"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Nim
+        uses: jiro4989/setup-nim-action@v2
+        with:
+          nim-version: ${{ matrix.nim }}
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Cache Nimble packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nimble
+          key: nimble-${{ runner.os }}-${{ matrix.nim }}-${{ hashFiles('xl.nimble') }}
+          restore-keys: |
+            nimble-${{ runner.os }}-${{ matrix.nim }}-
+            nimble-${{ runner.os }}-
+
+      - name: Show Nim version
+        run: nim --version
+
+      - name: Install dependencies
+        run: nimble install -y --depsOnly
+
+      - name: Run OS-compatibility smoke tests
+        run: nimble testCompat
+
+  macos-compat:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_macos
+    name: macos-compat / Nim ${{ matrix.nim }}
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
         nim: ["2.0.16", "2.2.14"]
     steps:
       - uses: actions/checkout@v4
