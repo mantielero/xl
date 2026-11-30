@@ -4,6 +4,64 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-29 — Phase 5.10 closeout
+
+- **Decision:** Phase 5.10 is considered done with lossless byte preservation,
+  typed streaming reads and typed writes of x14 sparkline groups. The licensed
+  corpus has no sparkline fixture, so `tests/unit/tsparklines.nim` synthesizes an
+  Excel-shaped extension from `calamine/empty_sheet.xlsx` and documents it in
+  `tests/PARITY.md`.
+- **Discarded alternative:** add an unlicensed Excel-generated sparkline file to
+  the corpus, or leave Phase 5.10 open until one is available. The first would
+  violate the fixture licence rule; the second would block a feature whose uri
+  and element structure are already pinned by the existing reference XML.
+- **Reason:** the executable test pins the exact namespace, uri, child names and
+  typed values, while the licensed conditional-formatting fixture supplies a
+  real x14 extension to prove that merging does not corrupt unknown content.
+
+## 2026-11-29 — Phase 5.10c typed sparkline writing
+
+- **Decision:** `setSparklines` serializes only non-default group attributes and
+  defers both typed and raw worksheet `<extLst>` fragments until `close`, where
+  the sparkline extension is merged into the raw list. An earlier sparkline
+  extension with the reserved uri is replaced; every other `<ext>` is copied
+  verbatim.
+- **Discarded alternative:** write the typed extension immediately through a
+  second `sekExtLst` element, or rebuild the whole extension list from a DOM.
+  Duplicate `<extLst>` elements violate the worksheet schema, and a DOM would
+  reorder attributes and whitespace in extensions the writer does not own.
+- **Reason:** the merge keeps the final schema slot unique and preserves opaque
+  x14 conditional formatting supplied by `setWorksheetExtensions`. Emitting
+  only non-default attributes lets generated XML match a real Excel-shaped
+  extension fragment under the parity harness.
+
+## 2026-11-29 — Phase 5.10b typed sparkline reading
+
+- **Decision:** parse `x14:sparklineGroups` inside the existing bounded
+  `loadSheetMetadata` token pass and expose `XlSparklineGroup` values on
+  `XlStreamSheet.sparklines`. Enum fields carry the semantic value, while
+  `kindText`, `minAxisText` and `maxAxisText` keep raw attribute strings.
+- **Discarded alternative:** parse the worksheet with the span-based DOM used
+  for small parts, or add a second full pass dedicated to extensions. Both
+  allocate a document model or duplicate I/O for a feature that already appears
+  inside the metadata token stream.
+- **Reason:** the reader stays bounded and keeps one pass per worksheet. Raw
+  strings prevent silent loss when Excel or another generator emits an
+  unrecognised sparkline type or axis mode.
+
+## 2026-11-29 — Phase 5.10a lossless sparkline preservation
+
+- **Decision:** legacy `load` snapshots the raw bytes of the worksheet-level
+  `<extLst>` element using a lightweight element-depth scan, and `$` restores
+  those bytes after the worksheet DOM is serialised. Nested `<extLst>` blocks
+  inside conditional formatting rules are explicitly skipped.
+- **Discarded alternative:** let the XML DOM re-serialise the extension, or add
+  a typed sparkline model to the legacy editor. The DOM reorders attributes and
+  normalises empty tags, changing user bytes on every unrelated cell edit.
+- **Reason:** x14 sparklines and future worksheet extensions are opaque to the
+  legacy path. Restoring the original span keeps the lossless default without
+  parsing or expanding those extensions.
+
 ## 2026-11-29 — Phase 5.9 closeout
 
 - **Decision:** close Phase 5.9 with lossless preservation, typed reading and

@@ -274,3 +274,30 @@ sub-tasks are merged.
   read/write/preserve support, `tests/PARITY.md` lists preservation, typed read
   and typed write parity, and `docs/DECISIONS.md`, `changelog.md`, `AGENTS.md`
   and `docs/TODO.md` close the phase.
+
+### Phase 5.10 — Sparklines
+
+- [x] **5.10a Lossless sparkline preservation** — `tests/unit/tsparklines.nim`
+  synthesises an Excel-shaped x14 sparkline extension and pins it byte for byte
+  after a legacy cell edit. A conditional-formatting fixture verifies that
+  nested rule-level `<extLst>` blocks are not mistaken for the worksheet one.
+  Legacy `load` now snapshots the worksheet-level extension bytes and restores
+  them after DOM serialisation.
+- [x] **5.10b Typed sparkline reading** — `XlStreamSheet.sparklines` exposes
+  `XlSparklineGroup` values parsed inside the existing worksheet extension pass.
+  `XlSparklineKind`, `XlSparklineAxisKind`, `XlSparklineColorKind` and the item
+  types cover type, axis modes, colours, formulas and destination references.
+  Raw attribute text is kept for unrecognised values; `readSheetMetadata: false`
+  skips the pass. Tests in `tests/unit/tsparklines.nim` cover three group types,
+  all colour roles, custom axes, boolean options and the no-metadata option.
+- [x] **5.10c Typed sparkline writing** — `setSparklines` serializes
+  `XlSparklineGroup` values into the reserved x14 extension, escaping formulas
+  and destination cells and omitting schema-default attributes. Raw
+  `<extLst>` fragments supplied through `setWorksheetExtensions` are now held
+  until close so typed sparklines can be merged without losing other x14
+  extensions. Tests in `tests/unit/tsparklines.nim` cover XML parity, a typed
+  round-trip, merging with the conditional-formatting fixture and validation.
+- [x] **5.10d Documentation closeout** — `docs/COMPAT.md` records the full
+  read/write/preserve matrix, `tests/PARITY.md` documents the synthetic
+  Excel-shaped reference and its coverage, `AGENTS.md` marks Phase 5.10 done,
+  and the rationale is kept in `docs/DECISIONS.md` and `changelog.md`.

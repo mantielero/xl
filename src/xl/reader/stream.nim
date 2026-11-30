@@ -718,6 +718,112 @@ type
     hidden*: bool = false
       ## Whether the name is hidden in Excel's Name Manager.
 
+  XlSparklineKind* = enum
+    ## Sparkline chart type from `x14:sparklineGroup/@type`.
+    xskUnknown
+      ## Unrecognised type; `kindText` keeps the original value.
+    xskLine
+      ## Line sparkline, the ECMA-376 default.
+    xskColumn
+      ## Column sparkline.
+    xskStacked
+      ## Stacked column sparkline.
+
+  XlSparklineAxisKind* = enum
+    ## Vertical scale mode of a sparkline group.
+    xsakUnknown
+      ## Unrecognised mode; the raw text is kept for writing.
+    xsakIndividual
+      ## Each sparkline has its own scale.
+    xsakGroup
+      ## All sparklines share one automatically computed scale.
+    xsakCustom
+      ## All sparklines share the explicit `min`/`max` scale.
+
+  XlSparklineColorKind* = enum
+    ## Role of a colour inside a sparkline group.
+    xsckSeries
+      ## Main series colour (`x14:colorSeries`).
+    xsckNegative
+      ## Negative-value colour (`x14:colorNegative`).
+    xsckAxis
+      ## Axis colour (`x14:colorAxis`).
+    xsckMarkers
+      ## Marker colour (`x14:colorMarkers`).
+    xsckFirst
+      ## First-point colour (`x14:colorFirst`).
+    xsckLast
+      ## Last-point colour (`x14:colorLast`).
+    xsckHigh
+      ## High-point colour (`x14:colorHigh`).
+    xsckLow
+      ## Low-point colour (`x14:colorLow`).
+
+  XlSparklineColor* = object
+    ## One coloured role of a sparkline group.
+    kind*: XlSparklineColorKind
+      ## Role whose colour is described.
+    rgb*: string
+      ## ARGB value from `rgb`, when present.
+    theme*: string
+      ## Theme colour index, when present.
+    indexed*: string
+      ## Indexed colour index, when present.
+    tint*: string
+      ## Colour tint, when present.
+
+  XlSparkline* = object
+    ## One sparkline: a source range and its destination cell.
+    formula*: string
+      ## Decoded `xm:f` formula text.
+    location*: string
+      ## Decoded `xm:sqref` destination reference.
+
+  XlSparklineGroup* = object
+    ## An `x14:sparklineGroup` and its sparklines.
+    kind*: XlSparklineKind = xskLine
+      ## Sparkline type.
+    kindText*: string
+      ## Raw `type` value; kept for unrecognised types.
+    minAxis*: XlSparklineAxisKind = xsakIndividual
+      ## Scale mode selected by `minAxisType`.
+    minAxisText*: string
+      ## Raw `minAxisType` value.
+    maxAxis*: XlSparklineAxisKind = xsakGroup
+      ## Scale mode selected by `maxAxisType`.
+    maxAxisText*: string
+      ## Raw `maxAxisType` value.
+    minValue*: string
+      ## Explicit lower bound for a custom axis.
+    maxValue*: string
+      ## Explicit upper bound for a custom axis.
+    lineWeight*: float = -1
+      ## `lineWeight` in points, or -1 when absent.
+    emptyCells*: string
+      ## Raw `displayEmptyCellsAs` value.
+    displayHidden*: bool = false
+      ## Whether sparklines are shown on hidden rows and columns.
+    markers*: bool = false
+      ## Whether markers are drawn.
+    high*: bool = false
+      ## Whether the high point is highlighted.
+    low*: bool = false
+      ## Whether the low point is highlighted.
+    first*: bool = false
+      ## Whether the first point is highlighted.
+    last*: bool = false
+      ## Whether the last point is highlighted.
+    negative*: bool = false
+      ## Whether negative points are highlighted.
+    displayXAxis*: bool = false
+      ## Whether the horizontal axis is drawn.
+    rightToLeft*: bool = false
+      ## Whether the series is drawn right to left.
+    colors*: seq[XlSparklineColor]
+      ## Colours declared for this group, in document order.
+    sparklines*: seq[XlSparkline]
+      ## Source ranges and destination cells in document order.
+
   XlStreamCell* = object
     ## One cell yielded by a streaming row.
     col*: int
@@ -792,6 +898,8 @@ type
       ## Pictures from the worksheet's drawing relationships.
     charts*: seq[XlChart]
       ## Charts from the worksheet's drawing relationships.
+    sparklines*: seq[XlSparklineGroup]
+      ## Sparkline groups from the worksheet's x14 extension.
     hasExtensions*: bool = false
       ## Whether a worksheet-level `<extLst>` was present in the source sheet.
     extensionXml*: string
@@ -1336,6 +1444,54 @@ proc parseCfColor(token: XlXmlToken): XlCfColor =
   result.theme = token.attrString("theme")
   result.indexed = token.attrString("indexed")
   result.tint = token.attrString("tint")
+
+proc parseSparklineKind(value: string, raw: var string): XlSparklineKind =
+  raw = value
+  case value.toLowerAscii
+  of "", "line": xskLine
+  of "column": xskColumn
+  of "stacked": xskStacked
+  else: xskUnknown
+
+proc parseSparklineAxis(value: string, raw: var string,
+                        default: XlSparklineAxisKind): XlSparklineAxisKind =
+  raw = value
+  if value.len == 0:
+    return default
+  case value.toLowerAscii
+  of "individual": xsakIndividual
+  of "group": xsakGroup
+  of "custom": xsakCustom
+  else: xsakUnknown
+
+proc parseSparklineGroup(token: XlXmlToken): XlSparklineGroup =
+  result.kind = parseSparklineKind(token.attrString("type"), result.kindText)
+  result.minAxis = parseSparklineAxis(token.attrString("minAxisType"),
+                                      result.minAxisText, xsakIndividual)
+  result.maxAxis = parseSparklineAxis(token.attrString("maxAxisType"),
+                                      result.maxAxisText, xsakGroup)
+  result.minValue = token.attrString("min")
+  result.maxValue = token.attrString("max")
+  result.lineWeight = token.attrFloat("lineWeight", -1)
+  result.emptyCells = token.attrString("displayEmptyCellsAs")
+  result.displayHidden = token.attrBool("displayHidden", false)
+  result.markers = token.attrBool("markers", false)
+  result.high = token.attrBool("high", false)
+  result.low = token.attrBool("low", false)
+  result.first = token.attrBool("first", false)
+  result.last = token.attrBool("last", false)
+  result.negative = token.attrBool("negative", false)
+  result.displayXAxis = token.attrBool("displayXAxis", false)
+  result.rightToLeft = token.attrBool("rightToLeft", false)
+
+proc parseSparklineColor(token: XlXmlToken,
+                         kind: XlSparklineColorKind): XlSparklineColor =
+  result.kind = kind
+  let color = parseCfColor(token)
+  result.rgb = color.rgb
+  result.theme = color.theme
+  result.indexed = color.indexed
+  result.tint = color.tint
 
 proc parseCfRule(token: XlXmlToken, part: string): XlCfRule =
   result.kind = parseCfRuleType(token.attrString("type"), part, result.typeText)
@@ -2478,6 +2634,9 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
     ruleElement = ""
     formulaIndex = -1
     extensionDepth = 0
+    sparkGroupIndex = -1
+    sparklineIndex = -1
+    sparkField = ""
     inHeaderFooter = false
     headerFooter: XlHeaderFooter
     headerField = ""
@@ -2502,7 +2661,45 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
       case token.kind
       of xtStart:
         if extensionDepth > 0:
-          if token.localIs("extLst"): inc extensionDepth
+          if token.localIs("extLst"):
+            inc extensionDepth
+          elif token.localIs("sparklineGroup"):
+            sheet.sparklines.add parseSparklineGroup(token)
+            sparkGroupIndex = sheet.sparklines.high
+            sparklineIndex = -1
+            sparkField = ""
+          elif sparkGroupIndex >= 0 and token.localIs("colorSeries"):
+            sheet.sparklines[sparkGroupIndex].colors.add parseSparklineColor(
+              token, xsckSeries)
+          elif sparkGroupIndex >= 0 and token.localIs("colorNegative"):
+            sheet.sparklines[sparkGroupIndex].colors.add parseSparklineColor(
+              token, xsckNegative)
+          elif sparkGroupIndex >= 0 and token.localIs("colorAxis"):
+            sheet.sparklines[sparkGroupIndex].colors.add parseSparklineColor(
+              token, xsckAxis)
+          elif sparkGroupIndex >= 0 and token.localIs("colorMarkers"):
+            sheet.sparklines[sparkGroupIndex].colors.add parseSparklineColor(
+              token, xsckMarkers)
+          elif sparkGroupIndex >= 0 and token.localIs("colorFirst"):
+            sheet.sparklines[sparkGroupIndex].colors.add parseSparklineColor(
+              token, xsckFirst)
+          elif sparkGroupIndex >= 0 and token.localIs("colorLast"):
+            sheet.sparklines[sparkGroupIndex].colors.add parseSparklineColor(
+              token, xsckLast)
+          elif sparkGroupIndex >= 0 and token.localIs("colorHigh"):
+            sheet.sparklines[sparkGroupIndex].colors.add parseSparklineColor(
+              token, xsckHigh)
+          elif sparkGroupIndex >= 0 and token.localIs("colorLow"):
+            sheet.sparklines[sparkGroupIndex].colors.add parseSparklineColor(
+              token, xsckLow)
+          elif sparkGroupIndex >= 0 and token.localIs("sparkline"):
+            sheet.sparklines[sparkGroupIndex].sparklines.add XlSparkline()
+            sparklineIndex = sheet.sparklines[sparkGroupIndex].sparklines.high
+            sparkField = ""
+          elif sparklineIndex >= 0 and token.localIs("f"):
+            sparkField = "formula"
+          elif sparklineIndex >= 0 and token.localIs("sqref"):
+            sparkField = "location"
         elif token.localIs("dimension"):
           let reference = token.attrString("ref")
           if reference.len > 0:
@@ -2697,6 +2894,13 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
           headerField = "firstFooter"
       of xtEnd:
         if extensionDepth > 0:
+          if sparkField.len > 0 and token.localIs(sparkField):
+            sparkField = ""
+          elif token.localIs("sparkline"):
+            sparklineIndex = -1
+          elif token.localIs("sparklineGroup"):
+            sparkGroupIndex = -1
+            sparklineIndex = -1
           if token.localIs("extLst"): dec extensionDepth
         elif token.localIs("sheetPr"):
           inSheetPr = false
@@ -2774,6 +2978,18 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
           case formulaField
           of "formula1": sheet.dataValidations[validationIndex].formula1.add text
           of "formula2": sheet.dataValidations[validationIndex].formula2.add text
+          else: discard
+        elif extensionDepth > 0 and sparkGroupIndex >= 0 and
+             sparklineIndex >= 0 and sparkField.len > 0 and
+             token.text.len > 0:
+          let text = token.text.sliceString
+          case sparkField
+          of "formula":
+            sheet.sparklines[sparkGroupIndex].sparklines[
+              sparklineIndex].formula.add text
+          of "location":
+            sheet.sparklines[sparkGroupIndex].sparklines[
+              sparklineIndex].location.add text
           else: discard
         elif extensionDepth == 0 and formulaIndex >= 0 and token.text.len > 0:
           sheet.conditionalFormatting[formatIndex].rules[ruleIndex].formulas[

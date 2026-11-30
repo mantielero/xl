@@ -1,5 +1,18 @@
 Unreleased
 ----------
+* Close Phase 5.10 sparklines. `docs/COMPAT.md`, `tests/PARITY.md` and
+  `docs/DECISIONS.md` document read, write and preservation support with an
+  Excel-shaped synthetic reference based on licensed fixtures.
+* Add `setSparklines` to the streaming writer. Typed x14 sparkline groups are
+  emitted with escaped formulas and cell references, merged into any raw
+  worksheet `<extLst>` and validated before writing.
+* Add typed sparkline reading to the streaming reader. `XlStreamSheet.sparklines`
+  exposes groups, axis modes, colours, source formulas and destination cells
+  parsed from worksheet x14 extensions without building a worksheet DOM.
+* Fix: legacy `save` now restores the original worksheet-level `<extLst>` bytes
+  after a cell edit, so x14 sparklines and other opaque extensions survive
+  byte for byte; nested rule-level extension lists are not affected.
+* Pin Phase 5.10a sparkline preservation in `tests/unit/tsparklines.nim`.
 * Close Phase 5.9 document properties. `docs/COMPAT.md` and `tests/PARITY.md`
   document read, write and preservation support, with tests in
   `tests/unit/tdocprops.nim`.

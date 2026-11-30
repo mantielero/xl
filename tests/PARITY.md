@@ -92,6 +92,12 @@ documents onto the elements and attributes the writer owns:
 | Document property preservation | `openpyxl/sample.xlsx`, `calamine/date_1904.xlsx`, `apache_poi/SampleSS.strict.xlsx` | `core.xml`, `app.xml`, `custom.xml` | legacy cell edit leaves all property parts byte-identical; changing one field keeps unknown fields and empty elements; Strict parts are copied verbatim by the OPC layer |
 | Typed property reading | licensed transitional, Strict and custom-property fixtures | `core.xml`, `app.xml`, `custom.xml` | core/extended fields and custom values match the source parts, including Strict namespaces and all four supported `vt` kinds; dangling relationships and the disable option are handled |
 | Typed property writing | Excel-shaped reference parts based on licensed fixtures | `core.xml`, `app.xml`, `custom.xml`, package relationships and content types | generated parts match reference XML semantically, round-trip through `XlReader.properties`, and the default output remains the fixed minimal property set |
+| Sparkline preservation | Excel-shaped x14 extension synthesized into `calamine/empty_sheet.xlsx` | worksheet `<extLst>` | a legacy cell edit leaves the sparkline extension byte-identical; nested rule-level `<extLst>` blocks in `openpyxl/conditional_formatting.xlsx` are not mistaken for the worksheet extension |
+| Typed sparkline reading/writing | Excel-shaped extension synthesized from licensed fixtures | worksheet `<extLst>` | typed groups, axis modes, eight colour roles, formulas and destination cells round-trip; generated extension has XML parity with the reference fragment and merges with the x14 conditional-formatting `<ext>` without changing its bytes |
+
+The sparkline rows use an Excel-shaped synthetic extension because the licensed
+corpus has no sparkline fixture; its uri, namespaces and element structure match
+Excel's x14 sparkline extension.
 
 Raw worksheet fragments (`mergeCells`, `tableParts`) are written verbatim by
 `writeSheetElement`; typed setters additionally emit `dataValidations` and core

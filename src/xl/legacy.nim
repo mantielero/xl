@@ -102,6 +102,8 @@ type
     raw: string
     xn: XlNode
     postProcess: (string, string)
+    extensionRaw: string
+      ## Original worksheet-level `<extLst>` bytes, restored after a DOM edit.
 
   XlChange = ref object
     numFmt: Option[XlNumFmt]
@@ -607,12 +609,63 @@ proc isEmpty*(xs: XlSheet): bool {.inline.} =
   ## Check if a sheet is empty or not.
   result = xs.count == 0
 
+proc elementLocalName(xml: string, open: int): string =
+  ## Local name of the element starting at `open`, ignoring any prefix.
+  var pos = open + 1
+  while pos < xml.len and xml[pos] notin {' ', '\t', '\r', '\n', '>', '/'}:
+    inc pos
+  let name = xml[open + 1 ..< pos]
+  let colon = name.rfind(':')
+  if colon >= 0: name[colon + 1 .. ^1] else: name
+
+proc startsAt(xml: string, pos: int, prefix: string): bool {.inline.} =
+  pos >= 0 and pos + prefix.len <= xml.len and
+    xml[pos ..< pos + prefix.len] == prefix
+
+proc extractSheetExtensions(xml: string): string =
+  ## Return the raw bytes of the worksheet-level `<extLst>` element.
+  ## Nested extension lists (for example inside a conditional formatting rule)
+  ## are skipped; an empty result means the worksheet had none.
+  var pos = 0
+  var depth = 0
+  var start = -1
+  while pos < xml.len:
+    let open = xml.find('<', pos)
+    if open < 0: break
+    if startsAt(xml, open, "<!--"):
+      let endComment = xml.find("-->", open + 4)
+      if endComment < 0: break
+      pos = endComment + 3
+      continue
+    if startsAt(xml, open, "<![CDATA["):
+      let endCdata = xml.find("]]>", open + 9)
+      if endCdata < 0: break
+      pos = endCdata + 3
+      continue
+    let tagEnd = xml.find('>', open)
+    if tagEnd < 0: break
+    if startsAt(xml, open, "</"):
+      if depth > 0: dec depth
+      if start >= 0 and depth == 1: return xml[start .. tagEnd]
+    elif not startsAt(xml, open, "<?") and not startsAt(xml, open, "<!"):
+      let selfClosing = tagEnd > open and xml[tagEnd - 1] == '/'
+      if depth == 1 and elementLocalName(xml, open) == "extLst":
+        if selfClosing: return xml[open .. tagEnd]
+        start = open
+      if not selfClosing: inc depth
+    pos = tagEnd + 1
+  result = ""
+
 proc `$`(x: XlObject): string =
   if x.xn != nil:
     result.add xlHeader
     result.add $$x.xn
     if x.postProcess != ("", ""):
       result = result.replace(x.postProcess[0], x.postProcess[1])
+    if x.extensionRaw.len > 0:
+      let generated = extractSheetExtensions(result)
+      if generated.len > 0 and generated != x.extensionRaw:
+        result = result.replace(generated, x.extensionRaw)
   else:
     result = x.raw
 
@@ -2294,7 +2347,11 @@ proc load*(path: string, experimental = false): XlWorkbook =
   result = XlWorkbook(experimental: experimental)
   let reader = openZipArchive(path)
   for file in reader.walkFiles:
-    result.contents[file] = newXlObject(reader.extractFile(file))
+    let raw = reader.extractFile(file)
+    let obj = newXlObject(raw)
+    if file.startsWith("xl/worksheets/") and file.endsWith(".xml"):
+      obj.extensionRaw = raw.extractSheetExtensions()
+    result.contents[file] = obj
   reader.close()
 
   if ContentTypes in result.contents:
