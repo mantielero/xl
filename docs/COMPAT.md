@@ -1,6 +1,6 @@
 # Compatibility and feature matrix
 
-Status: 2026-11-29, after Phases 0–4, Phase 5.1a–5.1d, Phase 5.2a–5.2e and Phase 5.3a–5.3b. This document describes what the current
+Status: 2026-11-30, after Phases 0–5 and Phase 6.1a baseline. This document describes what the current
 repository actually supports; items planned for Phases 5–7 are listed as gaps,
 not as available functionality. The matrix follows the feature list in
 `AGENTS.md` section 2 and the baseline findings in `docs/AUDIT.md`.
@@ -79,7 +79,11 @@ limits or only as raw XML; **No** = no API; **N/A** = not a read/write feature.
 
 - High-level creation of panes, validation rules, conditional formatting rules,
   tables and the remaining chart customisations (Phase 5).
-- Encryption and modern password protection (Phase 6).
+- Encryption: MS-OFFCRYPTO Agile (4.4) password-encrypted OOXML packages can be
+  read via `openReader(..., XlReaderOptions(password: ...))`, `openPackage(...,
+  password: ...)` and legacy `load(..., password: ...)` (Phase 6.1a). Non-Agile
+  versions, write/encryption, and sheet/workbook protection remain pending
+  (6.1b–6.2).
 - Reference rewriting after structural edits, `_xlfn.` prefixes, dynamic arrays
   and the formula evaluator (Phase 7). The evaluator belongs to a separate
   `xl_calc` package and is not part of the core.

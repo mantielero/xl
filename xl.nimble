@@ -15,6 +15,7 @@ skipDirs      = @["examples", "docs"]
 # Dependencies
 requires "nim >= 2.0.16"
 requires "zippy >= 0.10.4"
+requires "nimcrypto >= 0.6.0"
 
 # Tests
 task test, "Run unit and integration tests":
@@ -24,6 +25,7 @@ task test, "Run unit and integration tests":
   exec "nim c -r --mm:orc tests/unit/txmlio.nim"
   exec "nim c -r --mm:orc tests/unit/tfastfloat.nim"
   exec "nim c -r --mm:orc tests/unit/tzipio.nim"
+  exec "nim c -r --mm:orc tests/unit/tencrypted.nim"
   exec "nim c -r --mm:orc tests/unit/tzipdeflate.nim"
   exec "nim c -r --mm:orc --threads:on tests/unit/tzipdeflate.nim"
   exec "nim c -r --mm:orc tests/unit/topc.nim"
@@ -72,6 +74,7 @@ task testCompat, "Run OS-compatibility smoke tests (macOS/Windows CI)":
   exec "nim check --mm:orc src/xl.nim"
   exec "nim check --mm:orc xl.nim"
   exec "nim c -r --mm:orc tests/unit/tzipio.nim"
+  exec "nim c -r --mm:orc tests/unit/tencrypted.nim"
   exec "nim c -r --mm:orc tests/unit/tzipdeflate.nim"
   exec "nim c -r --mm:orc tests/unit/topc.nim"
   exec "nim c -r --mm:orc tests/unit/tdirty.nim"

@@ -15,7 +15,9 @@
 import private/xn
 import zippy/ziparchives
 import std/[strutils, os, tables, options, strscans, strtabs, algorithm,
-  critbits, sets, hashes, streams, times, math]
+  critbits, sets, hashes, streams, times, math, tempfiles]
+import ./cfb
+import ./offcrypto
 
 template `/`(x: string): string =
   '/' & x
@@ -2342,17 +2344,34 @@ proc createProperties(xw: XlWorkbook) =
     var xExtendedProp = newXlRootNode(NsExtendedProperties\"Properties")
     xw.contents[DocPropsApp] = newXlObject(xExtendedProp)
 
-proc load*(path: string, experimental = false): XlWorkbook =
+proc load*(path: string, experimental = false, password = ""): XlWorkbook =
   ## Load xlsx or xltx file as XlWorkbook object.
+  ## When `path` is an MS-OFFCRYPTO Agile encrypted package, `password` is used
+  ## to decrypt it before reading the ZIP contents.
   result = XlWorkbook(experimental: experimental)
-  let reader = openZipArchive(path)
-  for file in reader.walkFiles:
-    let raw = reader.extractFile(file)
-    let obj = newXlObject(raw)
-    if file.startsWith("xl/worksheets/") and file.endsWith(".xml"):
-      obj.extensionRaw = raw.extractSheetExtensions()
-    result.contents[file] = obj
-  reader.close()
+  var tempPath = ""
+  let zipPath =
+    if isCfbFile(path):
+      let decrypted = decryptEncryptedPackage(path, password)
+      let (cfile, tmp) = createTempFile("xl-decrypted-", ".xlsx")
+      close(cfile)
+      tempPath = tmp
+      writeFile(tmp, cast[string](decrypted))
+      tmp
+    else:
+      path
+  try:
+    let reader = openZipArchive(zipPath)
+    for file in reader.walkFiles:
+      let raw = reader.extractFile(file)
+      let obj = newXlObject(raw)
+      if file.startsWith("xl/worksheets/") and file.endsWith(".xml"):
+        obj.extensionRaw = raw.extractSheetExtensions()
+      result.contents[file] = obj
+    reader.close()
+  finally:
+    if tempPath.len > 0:
+      removeFile(tempPath)
 
   if ContentTypes in result.contents:
     result.types.load(result{ContentTypes})

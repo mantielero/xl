@@ -1,5 +1,12 @@
 Unreleased
 ----------
+* Add Phase 6.1a Agile encrypted OOXML reading. `nimcrypto` is a pure Nim
+  dependency; `src/xl/cfb.nim` reads minimal CFB streams and
+  `src/xl/offcrypto.nim` decrypts MS-OFFCRYPTO Agile (4.4) packages.
+  `openPackage`, `openReader` (`XlReaderOptions.password`) and legacy
+  `load(password=...)` accept encrypted `.xlsx` files; wrong/missing passwords
+  raise `XlCryptoPasswordError`. `tests/unit/tencrypted.nim` covers the path
+  with an in-test generated encrypted package.
 * Move macOS compat smoke tests to on-demand `workflow_dispatch` (`run_macos`);
   Linux full tests, sanitizers and Windows compat remain on push/PR.
 * Reduce CI cost: Linux runs the full test suite on Nim 2.0.16/2.2.14 plus

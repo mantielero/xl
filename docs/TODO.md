@@ -301,3 +301,23 @@ sub-tasks are merged.
   read/write/preserve matrix, `tests/PARITY.md` documents the synthetic
   Excel-shaped reference and its coverage, `AGENTS.md` marks Phase 5.10 done,
   and the rationale is kept in `docs/DECISIONS.md` and `changelog.md`.
+
+### Phase 6.1 — Encrypted file reading
+
+- [x] **6.1a Agile 4.4 decryption baseline** — `nimcrypto` added as a pure Nim
+  dependency for AES-CBC/SHA/HMAC primitives; in-tree `src/xl/cfb.nim` reads
+  the minimal CFB streams needed by MS-OFFCRYPTO. `src/xl/offcrypto.nim`
+  decrypts Agile (4.4) password-encrypted OOXML packages. `openPackage`,
+  `openReader` (`XlReaderOptions.password`) and legacy `load(password=...)`
+  decrypt before ZIP parsing. `tests/unit/tencrypted.nim` generates an
+  encrypted Agile package in-test, verifies stream and legacy reads, and checks
+  wrong/missing password errors. No encrypted binary fixture committed.
+- [ ] **6.1b Standard/CryptoAPI encryption coverage** — add support or a clear
+  diagnosed error for non-Agile MS-OFFCRYPTO versions, with licensed/generated
+  fixtures and tests.
+- [ ] **6.1c Limits, fuzzing and hardening** — apply size/entry limits to CFB
+  and decrypted package paths; add malformed encrypted container tests/fuzz
+  targets as appropriate.
+- [ ] **6.1d Documentation closeout** — update `docs/COMPAT.md`,
+  `tests/PARITY.md`, `docs/DECISIONS.md`, `changelog.md` and `AGENTS.md` when
+  Phase 6.1 scope is complete.

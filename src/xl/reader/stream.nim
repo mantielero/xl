@@ -58,6 +58,9 @@ type
     readDocumentProperties*: bool = true
       ## Read `docProps/core.xml`, `app.xml` and `custom.xml` into
       ## `XlReader.properties`; disable when only cell data is needed.
+    password*: string = ""
+      ## Password for MS-OFFCRYPTO Agile encrypted packages. Empty means no
+      ## password; encrypted files without a password raise `XlCryptoPasswordError`.
 
   XlStreamCellType* = enum
     ## Typed value of a streamed cell.
@@ -3098,7 +3101,7 @@ proc openReader*(path: string, options = defaultReaderOptions()): XlReader =
   ## Open `path` for streaming reads without loading whole worksheets.
   ## `options` selects how `sharedStrings.xml` is stored and decoded.
   result = XlReader(options: options)
-  result.pkg = openPackage(path)
+  result.pkg = openPackage(path, password = options.password)
   try:
     var workbookPart = ""
     for rel in result.pkg.relationships():

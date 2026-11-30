@@ -4,6 +4,21 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-30 — Phase 6.1 encrypted file reading dependency
+
+- **Decision:** use `nimcrypto` (pure Nim, MIT) as a normal dependency for
+  MS-OFFCRYPTO decryption primitives (AES-CBC, SHA-1/256, HMAC, PBKDF2). The
+  CFB/OLE container reader is implemented in pure Nim inside `xl` because the
+  required subset is small (read two streams from an encrypted OOXML package).
+- **Discarded alternative:** make crypto optional behind `-d:xlCrypto` with a
+  runtime "not compiled with encryption support" error, or depend on a C
+  library/OpenSSL. The flag adds build complexity and a confusing failure mode
+  for a small pure-Nim dependency; C bindings conflict with the core no-C
+  rule.
+- **Reason:** nimcrypto is pure Nim, already commonly used in the ecosystem, and
+  covers the MS-OFFCRYPTO Agile primitives needed by 6.1. A small in-tree CFB
+  reader avoids another dependency and keeps limits/validation in one place.
+
 ## 2026-11-30 — CI: macOS compat on demand
 
 - **Decision:** macOS compatibility smoke tests (`nimble testCompat`, Nim 2.0.16

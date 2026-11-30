@@ -27,6 +27,8 @@ import xl/styles
 export styles
 import xl/features/imagedims
 export imagedims
+import xl/offcrypto
+export offcrypto
 
 runnableExamples:
   import std/os
