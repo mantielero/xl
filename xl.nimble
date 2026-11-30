@@ -80,6 +80,7 @@ task testCompat, "Run OS-compatibility smoke tests (macOS/Windows CI)":
   exec "nim c -r --mm:orc tests/integration/tcli.nim"
   exec "nim c -r --mm:orc tests/integration/troundtrip.nim"
   exec "nim c -r --mm:orc tests/integration/tstream.nim"
+  exec "nim c -r --mm:orc tests/integration/tparallel.nim"
   exec "nim c -r --mm:orc tests/integration/tparity.nim"
   exec "nim c -r --mm:orc tests/contract/tgolden.nim"
   exec "nim c -r --mm:orc tests/contract/tsrc.nim"

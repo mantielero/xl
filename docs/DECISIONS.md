@@ -8,10 +8,10 @@ the code.
 
 - **Decision:** normal CI runs the full `nimble test` + `nimble example` on
   Linux with Nim 2.0.16 and 2.2.14, and an AddressSanitizer/UndefinedBehaviorSanitizer
-  job on Linux. macOS and Windows run `nimble testCompat` on Nim 2.2.14 only:
-  a smoke suite covering file I/O, ZIP/OPC, streaming read/write, round-trip,
-  CLI and contract tests. `actions/cache` caches `~/.nimble` keyed by OS, Nim
-  version and `xl.nimble` hash.
+  job on Linux. macOS and Windows run `nimble testCompat` on Nim 2.0.16 and
+  2.2.14: a smoke suite covering file I/O, ZIP/OPC, streaming read/write,
+  round-trip, CLI, parallel read and contract tests. `actions/cache` caches
+  `~/.nimble` keyed by OS, Nim version and `xl.nimble` hash.
 - **Discarded alternative:** keep the full 3-OS × 2-Nim matrix for every test,
   or split tests into many parallel macOS jobs. The full matrix was slow and
   expensive, especially on macOS where queued/cancelled runners stalled merges.

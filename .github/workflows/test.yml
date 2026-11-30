@@ -52,7 +52,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-latest, windows-latest]
-        nim: ["2.2.14"]
+        nim: ["2.0.16", "2.2.14"]
     steps:
       - uses: actions/checkout@v4
 
