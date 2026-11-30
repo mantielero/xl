@@ -8,13 +8,12 @@ permissions:
   contents: read
 
 jobs:
-  tests:
-    name: ${{ matrix.os }} / Nim ${{ matrix.nim }}
-    runs-on: ${{ matrix.os }}
+  linux-full:
+    name: linux-full / Nim ${{ matrix.nim }}
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
         nim: ["2.0.16", "2.2.14"]
     steps:
       - uses: actions/checkout@v4
@@ -25,17 +24,61 @@ jobs:
           nim-version: ${{ matrix.nim }}
           repo-token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Cache Nimble packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nimble
+          key: nimble-${{ runner.os }}-${{ matrix.nim }}-${{ hashFiles('xl.nimble') }}
+          restore-keys: |
+            nimble-${{ runner.os }}-${{ matrix.nim }}-
+            nimble-${{ runner.os }}-
+
       - name: Show Nim version
         run: nim --version
 
       - name: Install dependencies
         run: nimble install -y --depsOnly
 
-      - name: Check and run tests
+      - name: Check and run full test suite
         run: nimble test
 
       - name: Build examples
         run: nimble example
+
+  os-compat:
+    name: os-compat / ${{ matrix.os }} / Nim ${{ matrix.nim }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+        nim: ["2.2.14"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Nim
+        uses: jiro4989/setup-nim-action@v2
+        with:
+          nim-version: ${{ matrix.nim }}
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Cache Nimble packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nimble
+          key: nimble-${{ runner.os }}-${{ matrix.nim }}-${{ hashFiles('xl.nimble') }}
+          restore-keys: |
+            nimble-${{ runner.os }}-${{ matrix.nim }}-
+            nimble-${{ runner.os }}-
+
+      - name: Show Nim version
+        run: nim --version
+
+      - name: Install dependencies
+        run: nimble install -y --depsOnly
+
+      - name: Run OS-compatibility smoke tests
+        run: nimble testCompat
 
   sanitizers:
     name: sanitizers / ubuntu-latest
@@ -52,6 +95,15 @@ jobs:
         with:
           nim-version: "2.2.14"
           repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Cache Nimble packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nimble
+          key: nimble-${{ runner.os }}-2.2.14-sanitizers-${{ hashFiles('xl.nimble') }}
+          restore-keys: |
+            nimble-${{ runner.os }}-2.2.14-
+            nimble-${{ runner.os }}-
 
       - name: Show Nim version
         run: nim --version

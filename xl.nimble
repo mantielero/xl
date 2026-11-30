@@ -68,6 +68,22 @@ task test, "Run unit and integration tests":
   exec "nim c -r --mm:orc tests/contract/tsrc.nim"
   exec "nim c -r --mm:orc tests/dates/tdates.nim"
 
+task testCompat, "Run OS-compatibility smoke tests (macOS/Windows CI)":
+  exec "nim check --mm:orc src/xl.nim"
+  exec "nim check --mm:orc xl.nim"
+  exec "nim c -r --mm:orc tests/unit/tzipio.nim"
+  exec "nim c -r --mm:orc tests/unit/tzipdeflate.nim"
+  exec "nim c -r --mm:orc tests/unit/topc.nim"
+  exec "nim c -r --mm:orc tests/unit/tdirty.nim"
+  exec "nim c -r --mm:orc tests/unit/tstreamingwriter.nim"
+  exec "nim c -r --mm:orc tests/unit/tschemaorder.nim"
+  exec "nim c -r --mm:orc tests/integration/tcli.nim"
+  exec "nim c -r --mm:orc tests/integration/troundtrip.nim"
+  exec "nim c -r --mm:orc tests/integration/tstream.nim"
+  exec "nim c -r --mm:orc tests/integration/tparity.nim"
+  exec "nim c -r --mm:orc tests/contract/tgolden.nim"
+  exec "nim c -r --mm:orc tests/contract/tsrc.nim"
+
 # Examples
 task example, "Build all the examples":
   withDir "examples":

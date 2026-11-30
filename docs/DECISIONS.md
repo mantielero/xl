@@ -4,6 +4,26 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-30 — CI: Linux full, macOS/Windows OS-compat smoke
+
+- **Decision:** normal CI runs the full `nimble test` + `nimble example` on
+  Linux with Nim 2.0.16 and 2.2.14, and an AddressSanitizer/UndefinedBehaviorSanitizer
+  job on Linux. macOS and Windows run `nimble testCompat` on Nim 2.2.14 only:
+  a smoke suite covering file I/O, ZIP/OPC, streaming read/write, round-trip,
+  CLI and contract tests. `actions/cache` caches `~/.nimble` keyed by OS, Nim
+  version and `xl.nimble` hash.
+- **Discarded alternative:** keep the full 3-OS × 2-Nim matrix for every test,
+  or split tests into many parallel macOS jobs. The full matrix was slow and
+  expensive, especially on macOS where queued/cancelled runners stalled merges.
+  Splitting into many macOS jobs multiplies runner cost and recompiles common
+  modules.
+- **Reason:** `xl` is mostly OS-independent; Linux provides full coverage while
+  macOS/Windows still exercise platform-sensitive paths (file I/O, path
+  handling, ZIP/streaming, CLI). This is a deliberate deviation from the
+  original AGENTS 0.6 full-matrix wording; AGENTS 0.6 and this entry record the
+  current policy. If platform-specific regressions appear, the compat suite
+  should be expanded or a targeted full run added.
+
 ## 2026-11-29 — Phase 5.10 closeout
 
 - **Decision:** Phase 5.10 is considered done with lossless byte preservation,

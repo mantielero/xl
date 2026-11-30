@@ -1,5 +1,9 @@
 Unreleased
 ----------
+* Reduce CI cost: Linux runs the full test suite on Nim 2.0.16/2.2.14 plus
+  sanitizers; macOS and Windows run `nimble testCompat` on Nim 2.2.14 for
+  OS-compatibility smoke coverage. Add Nimble package caching and document the
+  policy in `AGENTS.md` and `docs/DECISIONS.md`.
 * Close Phase 5.10 sparklines. `docs/COMPAT.md`, `tests/PARITY.md` and
   `docs/DECISIONS.md` document read, write and preservation support with an
   Excel-shaped synthetic reference based on licensed fixtures.
