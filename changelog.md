@@ -1,8 +1,10 @@
 Unreleased
 ----------
+* Move macOS compat smoke tests to on-demand `workflow_dispatch` (`run_macos`);
+  Linux full tests, sanitizers and Windows compat remain on push/PR.
 * Reduce CI cost: Linux runs the full test suite on Nim 2.0.16/2.2.14 plus
-  sanitizers; macOS and Windows run `nimble testCompat` on Nim 2.0.16/2.2.14
-  for OS-compatibility smoke coverage (file I/O, ZIP/OPC, streaming, round-trip,
+  sanitizers; Windows runs `nimble testCompat` on Nim 2.0.16/2.2.14 for
+  OS-compatibility smoke coverage (file I/O, ZIP/OPC, streaming, round-trip,
   CLI, parallel read, contracts). Add Nimble package caching and document the
   policy in `AGENTS.md` and `docs/DECISIONS.md`.
 * Close Phase 5.10 sparklines. `docs/COMPAT.md`, `tests/PARITY.md` and
