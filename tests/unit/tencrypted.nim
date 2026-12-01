@@ -369,6 +369,36 @@ block:
     missingPw = true
   doAssert missingPw
 
+  # Non-Agile / Standard versions get a clear diagnosed error.
+  block:
+    proc makeVersionedCfb(major, minor: uint16): seq[byte] =
+      var info: seq[byte] = @[]
+      var h2: array[2, byte]
+      littleEndian16(addr h2[0], unsafeAddr major); info.add h2[0]; info.add h2[1]
+      littleEndian16(addr h2[0], unsafeAddr minor); info.add h2[0]; info.add h2[1]
+      var flags = 0'u32
+      var h4: array[4, byte]
+      littleEndian32(addr h4[0], unsafeAddr flags)
+      for b in h4: info.add b
+      # minimal body
+      info.add byte('<'); info.add byte('/'); info.add byte('>')
+      let pkg = @[byte(0),0,0,0,0,0,0,0] # 8-byte size + no data
+      buildCfb({"EncryptionInfo": info, "EncryptedPackage": pkg}.toTable)
+
+    for ver in [(3'u16, 2'u16), (4'u16, 2'u16), (2'u16, 2'u16)]:
+      let path = dir / "nonagile.xlsx"
+      writeBytesFile(path, makeVersionedCfb(ver[0], ver[1]))
+      var gotFormatErr = false
+      var msg = ""
+      try:
+        discard openReader(path, XlReaderOptions(password: "password"))
+      except XlCryptoFormatError as e:
+        gotFormatErr = true
+        msg = e.msg
+      doAssert gotFormatErr
+      doAssert msg.contains($ver[0] & "." & $ver[1])
+      doAssert msg.contains("Agile (4.4)")
+
   removeDir(dir)
 
 echo "tencrypted: ok"

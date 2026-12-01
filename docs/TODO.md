@@ -312,9 +312,11 @@ sub-tasks are merged.
   decrypt before ZIP parsing. `tests/unit/tencrypted.nim` generates an
   encrypted Agile package in-test, verifies stream and legacy reads, and checks
   wrong/missing password errors. No encrypted binary fixture committed.
-- [ ] **6.1b Standard/CryptoAPI encryption coverage** — add support or a clear
-  diagnosed error for non-Agile MS-OFFCRYPTO versions, with licensed/generated
-  fixtures and tests.
+- [x] **6.1b Non-Agile encryption diagnosed error** — `decryptEncryptedPackage`
+  reports unsupported MS-OFFCRYPTO versions with a clear `XlCryptoFormatError`
+  including the detected major.minor version and that only Agile (4.4) is
+  supported. `tests/unit/tencrypted.nim` covers generated 2.2/3.2/4.2 CFB
+  containers. Standard/CryptoAPI decryption remains unsupported.
 - [ ] **6.1c Limits, fuzzing and hardening** — apply size/entry limits to CFB
   and decrypted package paths; add malformed encrypted container tests/fuzz
   targets as appropriate.

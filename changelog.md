@@ -1,5 +1,9 @@
 Unreleased
 ----------
+* Add Phase 6.1b diagnosed errors for non-Agile MS-OFFCRYPTO versions.
+  Unsupported encryption containers report a clear `XlCryptoFormatError` with
+  the detected major.minor version; Standard/CryptoAPI decryption remains
+  unsupported. `tests/unit/tencrypted.nim` covers generated 2.2/3.2/4.2 cases.
 * Add Phase 6.1a Agile encrypted OOXML reading. `nimcrypto` is a pure Nim
   dependency; `src/xl/cfb.nim` reads minimal CFB streams and
   `src/xl/offcrypto.nim` decrypts MS-OFFCRYPTO Agile (4.4) packages.
