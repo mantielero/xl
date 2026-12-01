@@ -325,3 +325,19 @@ sub-tasks are merged.
 - [x] **6.1d Documentation closeout** — `docs/COMPAT.md`, `tests/PARITY.md`,
   `docs/DECISIONS.md`, `changelog.md` and `AGENTS.md` record Agile 4.4 read
   support, clear diagnosed non-Agile errors, and hardening limits.
+
+### Phase 6.2 — Sheet and workbook protection
+
+- [x] **6.2a Legacy typed protection round-trip** — `XlSheetProtection` now
+  reads/writes modern hash attributes (`algorithmName`, `hashValue`,
+  `saltValue`, `spinCount`). Added `XlWorkbookProtection` with legacy and
+  modern hash fields, load/save snapshot wiring in legacy workbook save, and
+  public accessors. `tests/unit/tprotection.nim` covers sheet legacy password,
+  sheet modern hash attrs, and workbook protection round-trip.
+- [ ] **6.2b Stream reader/writer protection support** — expose typed sheet and
+  workbook protection in streaming reader/writer, including schema-ordered
+  emission and preservation on edit.
+- [ ] **6.2c Protection hash helpers and verification** — legacy XOR hash and
+  SHA-512 password verification/writing helpers as needed by the public API.
+- [ ] **6.2d Documentation closeout** — update COMPAT, PARITY, DECISIONS,
+  CHANGELOG and AGENTS when Phase 6.2 scope is complete.

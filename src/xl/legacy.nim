@@ -177,6 +177,20 @@ type
     autoFilter*: Option[bool]
     pivotTables*: Option[bool]
     password*: Option[string]
+    algorithmName*: Option[string]
+    hashValue*: Option[string]
+    saltValue*: Option[string]
+    spinCount*: Option[int]
+
+  XlWorkbookProtection* = object
+    ## Represent workbook protection properties.
+    lockStructure*: Option[bool]
+    lockWindows*: Option[bool]
+    workbookPassword*: Option[string]
+    workbookAlgorithmName*: Option[string]
+    workbookHashValue*: Option[string]
+    workbookSaltValue*: Option[string]
+    workbookSpinCount*: Option[int]
 
   XlWorkbook* = ref object
     ## Represent a workbook.
@@ -190,6 +204,9 @@ type
     propertiesSnapshot: XlProperties
     propertiesRaw: tuple[core, app: string]
     hasPropertySnapshot: bool
+    protection: XlWorkbookProtection
+    protectionSnapshot: XlWorkbookProtection
+    hasProtectionSnapshot: bool
     active: int
     experimental: bool
 
@@ -1622,6 +1639,17 @@ proc load(x: var XlSheetProtection, xProtection: XlNode) =
 
   if xProtection.hasAttr("password", password) and password != "":
     x.password = some password
+  if xProtection.hasAttr("algorithmName", algorithmName) and algorithmName != "":
+    x.algorithmName = some algorithmName
+  if xProtection.hasAttr("hashValue", hashValue) and hashValue != "":
+    x.hashValue = some hashValue
+  if xProtection.hasAttr("saltValue", saltValue) and saltValue != "":
+    x.saltValue = some saltValue
+  if xProtection.hasAttr("spinCount", spinCount) and spinCount != "":
+    try:
+      x.spinCount = some parseInt(spinCount)
+    except ValueError:
+      discard
 
 proc save(x: XlSheetProtection, xProtection: XlNode) =
   template saveOption(x, xn, sym: untyped): untyped =
@@ -1647,19 +1675,92 @@ proc save(x: XlSheetProtection, xProtection: XlNode) =
   x.saveOption(xProtection, pivotTables)
   x.saveOption(xProtection, selectUnlockedCells)
 
-  # password
-  #   none: keep old password
-  #   some "": clear all the password
-  #   some not "": set the new password
+  # password / modern hash
+  #   password some "": clear legacy password and modern hash attrs
+  #   password some not "": set legacy password, clear modern hash attrs
+  #   password none: keep legacy password unless modern hash fields are set
   if x.password.isSome:
     if x.password.get != "":
       xProtection["password"] = x.password.get
+      xProtection.deleteAttr("algorithmName")
+      xProtection.deleteAttr("hashValue")
+      xProtection.deleteAttr("saltValue")
+      xProtection.deleteAttr("spinCount")
     else:
       xProtection.deleteAttr("password")
-    xProtection.deleteAttr("algorithmName")
-    xProtection.deleteAttr("hashValue")
-    xProtection.deleteAttr("saltValue")
-    xProtection.deleteAttr("spinCount")
+      xProtection.deleteAttr("algorithmName")
+      xProtection.deleteAttr("hashValue")
+      xProtection.deleteAttr("saltValue")
+      xProtection.deleteAttr("spinCount")
+  else:
+    if x.algorithmName.isSome:
+      if x.algorithmName.get != "":
+        xProtection["algorithmName"] = x.algorithmName.get
+      else:
+        xProtection.deleteAttr("algorithmName")
+    if x.hashValue.isSome:
+      if x.hashValue.get != "":
+        xProtection["hashValue"] = x.hashValue.get
+      else:
+        xProtection.deleteAttr("hashValue")
+    if x.saltValue.isSome:
+      if x.saltValue.get != "":
+        xProtection["saltValue"] = x.saltValue.get
+      else:
+        xProtection.deleteAttr("saltValue")
+    if x.spinCount.isSome:
+      xProtection["spinCount"] = $x.spinCount.get
+
+proc load(x: var XlWorkbookProtection, xProtection: XlNode) =
+  x.lockStructure = xProtection.hasBoolOptionAttr("lockStructure")
+  x.lockWindows = xProtection.hasBoolOptionAttr("lockWindows")
+  if xProtection.hasAttr("workbookPassword", password) and password != "":
+    x.workbookPassword = some password
+  if xProtection.hasAttr("workbookAlgorithmName", v) and v != "":
+    x.workbookAlgorithmName = some v
+  if xProtection.hasAttr("workbookHashValue", v) and v != "":
+    x.workbookHashValue = some v
+  if xProtection.hasAttr("workbookSaltValue", v) and v != "":
+    x.workbookSaltValue = some v
+  if xProtection.hasAttr("workbookSpinCount", v) and v != "":
+    try:
+      x.workbookSpinCount = some parseInt(v)
+    except ValueError:
+      discard
+
+proc save(x: XlWorkbookProtection, xProtection: XlNode) =
+  template saveBool(sym, attr: untyped): untyped =
+    if x.sym.isSome:
+      xProtection[attr] = if x.sym.get: "1" else: "0"
+    else:
+      xProtection.deleteAttr(attr)
+  saveBool(lockStructure, "lockStructure")
+  saveBool(lockWindows, "lockWindows")
+  if x.workbookPassword.isSome:
+    if x.workbookPassword.get != "":
+      xProtection["workbookPassword"] = x.workbookPassword.get
+      xProtection.deleteAttr("workbookAlgorithmName")
+      xProtection.deleteAttr("workbookHashValue")
+      xProtection.deleteAttr("workbookSaltValue")
+      xProtection.deleteAttr("workbookSpinCount")
+    else:
+      xProtection.deleteAttr("workbookPassword")
+      xProtection.deleteAttr("workbookAlgorithmName")
+      xProtection.deleteAttr("workbookHashValue")
+      xProtection.deleteAttr("workbookSaltValue")
+      xProtection.deleteAttr("workbookSpinCount")
+  else:
+    if x.workbookAlgorithmName.isSome:
+      if x.workbookAlgorithmName.get != "": xProtection["workbookAlgorithmName"] = x.workbookAlgorithmName.get
+      else: xProtection.deleteAttr("workbookAlgorithmName")
+    if x.workbookHashValue.isSome:
+      if x.workbookHashValue.get != "": xProtection["workbookHashValue"] = x.workbookHashValue.get
+      else: xProtection.deleteAttr("workbookHashValue")
+    if x.workbookSaltValue.isSome:
+      if x.workbookSaltValue.get != "": xProtection["workbookSaltValue"] = x.workbookSaltValue.get
+      else: xProtection.deleteAttr("workbookSaltValue")
+    if x.workbookSpinCount.isSome:
+      xProtection["workbookSpinCount"] = $x.workbookSpinCount.get
 
 proc getRootXlNode(xs: XlSheet): XlNode =
   var x: XmlParser
@@ -2202,6 +2303,15 @@ proc saveSheetRecords(xw: XlWorkbook, mime = MimeSheetMain): seq[(string, XlObje
   xWorkbook.addNameSpace(NsDocumentRelationships, "r")
   xWorkbook.expand(NsMain, order)
 
+  # workbook protection
+  if xw.hasProtectionSnapshot and xw.protection != xw.protectionSnapshot:
+    if xw.protection != default(XlWorkbookProtection):
+      let xProt = xWorkbook.child(NsMain\"workbookProtection")
+      xw.protection.save(xProt)
+      xWorkbook.replace(xProt)
+    else:
+      xWorkbook.delete(NsMain\"workbookProtection")
+
   var xSheets = xWorkbook.newXlNode(NsMain\"sheets")
   xWorkbook.replace(xSheets)
 
@@ -2436,6 +2546,13 @@ proc load*(path: string, experimental = false, password = ""): XlWorkbook =
   result.propertiesRaw = (core: coreRaw, app: appRaw)
   result.hasPropertySnapshot = coreRaw.len > 0 and appRaw.len > 0
 
+  if xWorkbook.hasChild(NsMain\"workbookProtection", xWorkbookProtection):
+    result.protection.load(xWorkbookProtection)
+  else:
+    result.protection = default(XlWorkbookProtection)
+  result.protectionSnapshot = result.protection
+  result.hasProtectionSnapshot = true
+
 proc standardizeIndex(xw: XlWorkbook, index: int): int {.inline.} =
   result = if index < 0: xw.sheets.len + index else: index
 
@@ -2520,6 +2637,8 @@ proc newWorkbook*(experimental = false): XlWorkbook =
   result.createProperties()
   result.sharedStrings.load(result{SharedStrings})
   result.sharedStyles.load(result{Styles})
+  result.protectionSnapshot = default(XlWorkbookProtection)
+  result.hasProtectionSnapshot = true
 
 proc add*(xw: XlWorkbook, name: string): XlSheet {.discardable.} =
   ## Add a new sheet into workbook.
@@ -2610,6 +2729,15 @@ proc `properties=`*(xw: XlWorkbook, properties: XlProperties) {.inline.} =
   ## Set XlProperties object of a workbook.
   ## Assign default(XlProperties) to reset to default.
   xw.properties = properties
+
+proc protection*(xw: XlWorkbook): var XlWorkbookProtection {.inline.} =
+  ## Return modifiable XlWorkbookProtection var object of a workbook.
+  result = xw.protection
+
+proc `protection=`*(xw: XlWorkbook, protection: XlWorkbookProtection) {.inline.} =
+  ## Set XlWorkbookProtection object of a workbook.
+  ## Assign default(XlWorkbookProtection) to reset to default.
+  xw.protection = protection
 
 proc len*(xw: XlWorkbook): int {.inline.} =
   ## Return how many sheets in a workbook.
