@@ -79,6 +79,17 @@ proc rawLen*(n: XlNode): int {.inline.} =
   if n.kind == xnElement:
     return len(n.s)
 
+proc setInnerText*(n: XlNode, text: string) =
+  ## Replace an element's children with a single text node.
+  assert n.kind == xnElement
+  for child in n.s:
+    if child.kind == xnElement:
+      child.parent = nil
+  n.s.setLen(0)
+  n.childrenI.setLen(0)
+  n.s.add newText(text)
+  n.childrenOk = false
+
 iterator items(n: XlNode): XlNode {.inline.} =
   # remove * to avoid unexpected usage
   # use iterator children instead

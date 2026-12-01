@@ -1729,3 +1729,18 @@ the code.
   ignoring `$` avoids surprising users. Keeping the engine text-based makes it
   reusable for cell formulas and, later, for ranges stored in the worksheet DOM
   (7.1c) without touching the model.
+
+## 2026-12-01 — Phase 7.1c DOM range rewriting
+
+- **Decision:** On a structural edit, `insertRow`/`deleteRow`/`insertCol`/
+  `deleteCol` also rewrite reference ranges in the parsed worksheet DOM
+  (data-validation and conditional-formatting `sqref` plus `<formula>`,
+  `<formula1>`, `<formula2>`) and in the workbook `<definedNames>` block for
+  names scoped to the edited sheet. Shifts clamp at Excel's row/column limits so
+  whole-column ranges such as `A:A` or `A1:A1048576` do not overflow.
+  Hyperlink `ref` attributes are rebuilt from cells on save and need no rewrite.
+- **Discarded alternative:** rewriting opaque part bytes (table parts, drawing
+  anchors) by scanning their XML. Those parts are not parsed on the legacy path;
+  scanning raw bytes risks corrupting unknown content, so they stay opaque.
+- **Reason:** the DOM already round-trips unknown content losslessly, so touching
+  only the known range attributes keeps edits safe and byte-stable elsewhere.

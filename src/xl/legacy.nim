@@ -3499,11 +3499,74 @@ proc copy*(xr: XlRange, to: XlRC|string) {.inline.} =
   else:
     movecopy(xr, to, isMove=false)
 
+proc rewriteSqref(x: XlNode, attrName: string, edit: formulaRefs.XlRefEdit) =
+  ## Rewrite a space-separated `sqref`/`ref` attribute of `x` in place.
+  let value = x[attrName]
+  if value.len > 0:
+    x[attrName] = formulaRefs.rewriteReference(value, edit)
+
+proc isFormulaTag(name: string): bool {.inline.} =
+  name == "formula" or name == "formula1" or name == "formula2"
+
+proc rewriteFormulaNodes(x: XlNode, edit: formulaRefs.XlRefEdit, sheet: string) =
+  ## Rewrite formula text carried by `<formula>`, `<formula1>` and
+  ## `<formula2>` children (and attributes) anywhere under `x`, recursing into
+  ## `<cfRule>` and `<dataValidation>` containers.
+  for attrName in ["formula", "formula1", "formula2"]:
+    let attr = x[attrName]
+    if attr.len > 0:
+      let rewritten = formulaRefs.rewriteFormula(attr, edit, sheet)
+      if rewritten != attr:
+        x[attrName] = rewritten
+  for child in x.children:
+    if isFormulaTag(child.tag.name):
+      let text = child.innerText
+      if text.len > 0:
+        let rewritten = formulaRefs.rewriteFormula(text, edit, sheet)
+        if rewritten != text:
+          child.setInnerText(rewritten)
+    else:
+      rewriteFormulaNodes(child, edit, sheet)
+
+proc rewriteSheetRanges(xs: XlSheet, edit: formulaRefs.XlRefEdit) =
+  ## Rewrite reference ranges stored in the parsed worksheet DOM:
+  ## data-validation and conditional-formatting `sqref` attributes plus their
+  ## formula ranges. Hyperlink `ref` attributes are rebuilt from cells on save,
+  ## so they need no rewrite here.
+  if not xs.isParsed:
+    return
+  let xSheet = xs.obj.xn
+  for xValidations in xSheet.find(NsMain\"dataValidations"):
+    for xValidation in xValidations.find(NsMain\"dataValidation"):
+      xValidation.rewriteSqref("sqref", edit)
+      xValidation.rewriteFormulaNodes(edit, xs.name)
+  for xCf in xSheet.find(NsMain\"conditionalFormatting"):
+    xCf.rewriteSqref("sqref", edit)
+    xCf.rewriteFormulaNodes(edit, xs.name)
+
+proc rewriteDefinedNames(xs: XlSheet, edit: formulaRefs.XlRefEdit) =
+  ## Rewrite range references in the workbook `<definedNames>` block for names
+  ## that point at the edited sheet. Names qualified with another sheet are left
+  ## alone by `rewriteFormula`'s sheet filter.
+  if xs.workbook.isNil or Workbook notin xs.workbook.contents:
+    return
+  let xWorkbook = xs.workbook{Workbook}
+  for xNames in xWorkbook.find(NsMain\"definedNames"):
+    for xName in xNames.find(NsMain\"definedName"):
+      let text = xName.innerText
+      if text.len > 0:
+        let rewritten = formulaRefs.rewriteFormula(text, edit, xs.name)
+        if rewritten != text:
+          xName.setInnerText(rewritten)
+
 proc rewriteFormulas(xs: XlSheet, edit: formulaRefs.XlRefEdit) =
-  ## Rewrite the formula of every cell after a structural edit.
+  ## Rewrite cell formulas and worksheet/workbook DOM ranges after a structural
+  ## edit.
   for cell in xs.cells.values:
     if cell.formula.len > 0:
       cell.formula = formulaRefs.rewriteFormula(cell.formula, edit, xs.name)
+  xs.rewriteSheetRanges(edit)
+  xs.rewriteDefinedNames(edit)
 
 proc insertRow*(xs: XlSheet, at: int, count = 1) =
   ## Insert empty rows into a sheet.

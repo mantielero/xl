@@ -357,8 +357,13 @@ sub-tasks are merged.
   `insertRow`/`deleteRow`/`insertCol`/`deleteCol` rewrite the formulas of every
   cell that belongs to the edited sheet before moving cells. Tests in
   `tests/unit/trefrewrite.nim`, including a save/load round-trip.
-- [ ] **7.1c Ranges in the worksheet DOM** — rewrite defined names, data
-  validation ranges, conditional-formatting ranges, table references,
-  hyperlinks, drawing anchors and merged ranges that live in `sheet.obj`.
+- [x] **7.1c Worksheet/workbook DOM ranges** — structural edits now rewrite
+  data-validation `sqref` and formula ranges, conditional-formatting `sqref`
+  and formula ranges, and workbook defined names scoped to the edited sheet.
+  Shifts clamp at Excel's row/column limits. Hyperlink `ref` attributes are
+  rebuilt from cells on save, so they need no rewrite. Tests in
+  `tests/unit/trefdom.nim` use the licensed data-validation, conditional-
+  formatting and hidden-sheets fixtures. Merged ranges move with cells; table
+  parts and drawing anchors stay opaque (see 7.1d).
 - [ ] **7.1d Documentation closeout** — COMPAT, PARITY, DECISIONS, CHANGELOG and
   AGENTS when Phase 7.1 is complete.

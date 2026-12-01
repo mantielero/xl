@@ -181,7 +181,7 @@ marked done only when all of its sub-tasks are merged.
 
 ### Phase 7 — Formulas
 
-- [ ] **7.1 Reference rewriting.** Inserting/deleting rows and columns must rewrite: formulas, merged cells, defined names, conditional-formatting and validation ranges, tables, hyperlinks and drawing anchors. Tests with edge cases (ranges that get split, absolute/relative references, external sheets). *Progress:* 7.1a A1 reference engine (`xl/formula/refs.nim`) and 7.1b cell-formula rewriting on legacy insert/delete are done (`tests/unit/trefs.nim`, `tests/unit/trefrewrite.nim`); worksheet-DOM ranges (7.1c) remain.
+- [ ] **7.1 Reference rewriting.** Inserting/deleting rows and columns must rewrite: formulas, merged cells, defined names, conditional-formatting and validation ranges, tables, hyperlinks and drawing anchors. Tests with edge cases (ranges that get split, absolute/relative references, external sheets). *Progress:* 7.1a A1 reference engine (`xl/formula/refs.nim`), 7.1b cell-formula rewriting on legacy insert/delete, and 7.1c worksheet/workbook DOM ranges (data validation, conditional formatting, sheet-scoped defined names) are done (`tests/unit/trefs.nim`, `tests/unit/trefrewrite.nim`, `tests/unit/trefdom.nim`); table parts and drawing anchors stay opaque.
 - [ ] **7.2 Modern-function prefixes** when writing (`_xlfn.`, `_xlfn._xlws.`, `_xlpm.`) with a table maintained in a single file; without them Excel shows `#NAME?`.
 - [ ] **7.3 Array formulas and dynamic arrays** (`t="array"`, `cm` attribute, `metadata.xml`).
 - [ ] **7.4 Formula parser:** tokenizer + AST for A1, R1C1, 3D and structured references.

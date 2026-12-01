@@ -98,6 +98,11 @@ block: # validation rejects bad edits
     raised = true
   doAssert raised
 
+block: # shifts clamp at the Excel limits instead of overflowing
+  doAssert rewriteReference("A1:A1048576", insertRow(0, 2)) ==
+    "A3:A1048576"
+  doAssert rewriteReference("A:A", insertCol(0, 3)) == "D:D"
+
 block: # round-trip insert then delete restores the text
   let original = "SUM($A$1:$B$9)+Sheet2!C3*2"
   let inserted = rewriteFormula(original, insertRow(4, 3), "Sheet1")

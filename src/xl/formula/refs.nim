@@ -227,6 +227,12 @@ proc applySpan(first, last: int, edit: XlRefEdit):
       if newLast < newFirst: (false, 0, 0)
       else: (true, newFirst, newLast)
 
+proc clampRow(value: int): int {.inline.} =
+  if value > MaxRows - 1: MaxRows - 1 else: value
+
+proc clampCol(value: int): int {.inline.} =
+  if value > MaxCols - 1: MaxCols - 1 else: value
+
 proc shiftParsed(p: ParsedA1Ref, edit: XlRefEdit): string =
   case p.kind
   of rkCell:
@@ -242,8 +248,8 @@ proc shiftParsed(p: ParsedA1Ref, edit: XlRefEdit): string =
       if col < 0: deleted = true
     if deleted: return "#REF!"
     var ep = p.first
-    ep.row = row
-    ep.col = col
+    ep.row = clampRow(row)
+    ep.col = clampCol(col)
     formatCell(ep)
   of rkCellRange:
     var
@@ -252,13 +258,15 @@ proc shiftParsed(p: ParsedA1Ref, edit: XlRefEdit): string =
     if edit.axis == xraRow:
       let span = applySpan(first.row, last.row, edit)
       if not span.ok: return "#REF!"
-      first.row = span.first
-      last.row = span.last
+      first.row = clampRow(span.first)
+      last.row = clampRow(span.last)
     else:
       let span = applySpan(first.col, last.col, edit)
       if not span.ok: return "#REF!"
-      first.col = span.first
-      last.col = span.last
+      first.col = clampCol(span.first)
+      last.col = clampCol(span.last)
+    if first.row > last.row or first.col > last.col:
+      return "#REF!"
     formatCell(first) & ":" & formatCell(last)
   of rkColRange:
     if edit.axis != xraCol: return formatParsed(p)
@@ -267,8 +275,9 @@ proc shiftParsed(p: ParsedA1Ref, edit: XlRefEdit): string =
     var
       first = p.first
       last = p.last
-    first.col = span.first
-    last.col = span.last
+    first.col = clampCol(span.first)
+    last.col = clampCol(span.last)
+    if first.col > last.col: return "#REF!"
     formatCol(first) & ":" & formatCol(last)
   of rkRowRange:
     if edit.axis != xraRow: return formatParsed(p)
@@ -277,8 +286,9 @@ proc shiftParsed(p: ParsedA1Ref, edit: XlRefEdit): string =
     var
       first = p.first
       last = p.last
-    first.row = span.first
-    last.row = span.last
+    first.row = clampRow(span.first)
+    last.row = clampRow(span.last)
+    if first.row > last.row: return "#REF!"
     formatRow(first) & ":" & formatRow(last)
 
 proc normalizeSheet(name: string): string =

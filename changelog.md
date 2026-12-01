@@ -1,5 +1,10 @@
 Unreleased
 ----------
+* Add Phase 7.1c DOM range rewriting. Structural edits also rewrite
+  data-validation and conditional-formatting `sqref`/formula ranges and
+  sheet-scoped defined names; shifts clamp at Excel's row/column limits.
+  `tests/unit/trefdom.nim` covers the licensed fixtures. Table parts and drawing
+  anchors stay opaque.
 * Add Phase 7.1a/b formula reference rewriting. `xl/formula/refs.nim` exposes
   `rewriteFormula`/`rewriteReference` plus the `XlRefEdit` descriptor, and
   legacy `insertRow`/`deleteRow`/`insertCol`/`deleteCol` now rewrite the

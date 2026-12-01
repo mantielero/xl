@@ -117,9 +117,12 @@ committed.
 `tests/unit/trefs.nim` covers the `rewriteFormula`/`rewriteReference` engine:
 cell, cell-range, whole-row and whole-column shifts, absolute markers, split and
 collapsed ranges, `#REF!` for deleted targets, string/structured/function/
-external/other-sheet exclusions and edit validation. `tests/unit/trefrewrite.nim`
-checks that legacy insert/delete rewrite the formulas of the edited sheet and
-that the result survives a save/load round-trip.
+external/other-sheet exclusions, edit validation and clamping at Excel's
+row/column limits. `tests/unit/trefrewrite.nim` checks that legacy insert/delete
+rewrite the formulas of the edited sheet and that the result survives a
+save/load round-trip. `tests/unit/trefdom.nim` checks that data-validation and
+conditional-formatting `sqref`/formula ranges and sheet-scoped defined names are
+rewritten in the licensed fixtures.
 
 ## Sheet and workbook protection (Phase 6.2)
 
