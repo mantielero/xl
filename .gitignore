@@ -1,4 +1,5 @@
 nimcache/
+.commandcode/
 *.o
 *.a
 *.so
@@ -44,6 +45,8 @@ nimcache/
 /tests/unit/tpreserve
 /tests/unit/tdocprops
 /tests/unit/tsparklines
+/tests/unit/tencrypted
+/tests/unit/tprotection
 /tests/integration/tcli
 /tests/integration/tdifferential
 /tests/integration/tdifferential_stream

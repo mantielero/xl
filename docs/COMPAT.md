@@ -68,7 +68,7 @@ limits or only as raw XML; **No** = no API; **N/A** = not a read/write feature.
 | Macros (`.xlsm`, `vbaProject.bin`) | No (opaque) | No | Yes (raw OPC) | The VBA project stays opaque: its bytes, workbook relationship and content type survive a legacy cell edit byte for byte. Legacy `save` selects the macro-enabled workbook MIME for `.xlsm` paths and keeps the normal MIME for `.xlsx`/`.xltx`. No creation or editing API. |
 | Document properties (`core.xml`, `app.xml`, `custom.xml`) | Yes | Yes | Yes (raw OPC) | `XlReader.properties` and `XlDocumentProperties` expose 13 core/extended fields plus typed custom properties (text, number, boolean, date); `setProperties` writes all of them with escaped values and OPC metadata. Legacy keeps 13 typed fields and now copies the original parts byte for byte when they are unchanged; unknown fields and empty elements survive edits. Strict namespaces and dangling property relationships are tolerated. |
 | Sparklines (x14 extension) | Yes | Yes | Yes (restored bytes) | `sheet.sparklines` exposes groups, chart kinds, axis modes, all eight colour roles, source formulas and destination cells from the streaming pass. `setSparklines` writes escaped, schema-ordered groups into the reserved extension and merges with raw `<extLst>` content supplied by `setWorksheetExtensions`. Legacy cell edits restore the original worksheet-level `<extLst>` bytes; unknown types keep their raw attribute text. |
-| Sheet and workbook protection | Yes | Yes | Partial | Legacy and streaming APIs read/write typed sheet and workbook protection, including modern hash attributes. Password hash generation/verification helpers remain Phase 6.2c. |
+| Sheet and workbook protection | Yes | Yes | Partial | Legacy and streaming APIs read/write typed sheet and workbook protection, including modern hash attributes. Legacy XOR and modern SHA-512/SHA-384/SHA-256/SHA-1 hash helpers are provided; full UI/workflow protection semantics remain Excel-defined. |
 | Hidden sheets, rows, columns, outline metadata | Yes | Yes | Yes (OPC) | Streaming reports visibility, `collapsed`, `XlOutlinePr` and `XlSheetFormatPr`; the writer offers `setColumns`, `setOutlinePr`, `setSheetFormatPr` and `XlWriteRowOptions`; legacy has typed row/column accessors and keeps `<outlinePr>` in the DOM. |
 | Pivot tables, slicers, form controls, OLE objects, external links | No (opaque) | No | Yes (raw OPC) | Pivot tables/caches/records, slicers and their caches, form-control properties, ActiveX binaries, OLE embeddings and external links are opaque. All parts, workbook/worksheet/drawing relationships and content types survive a legacy cell edit byte for byte; tests use licensed fixtures plus synthetic OPC parts. No creation or editing API. |
 | Typed object/tuple mapping | Yes | Yes | N/A | `toSheet` / `fromSheet`; `Option.none` becomes an empty cell. |
@@ -86,8 +86,6 @@ limits or only as raw XML; **No** = no API; **N/A** = not a read/write feature.
   `XlCryptoFormatError` including the detected major.minor version (6.1b).
   CFB/decrypted-package size and chain limits are enforced (6.1c).
   Standard/CryptoAPI decryption and write/encryption remain pending.
-  Sheet/workbook protection hash generation/verification helpers remain pending
-  (6.2c).
 - Reference rewriting after structural edits, `_xlfn.` prefixes, dynamic arrays
   and the formula evaluator (Phase 7). The evaluator belongs to a separate
   `xl_calc` package and is not part of the core.

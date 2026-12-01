@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Close Phase 6.2 sheet and workbook protection. COMPAT, PARITY, TODO, DECISIONS
+  and AGENTS record typed legacy/streaming protection, modern hash attributes and
+  the legacy XOR plus modern SpreadsheetML hash helpers.
 * Add Phase 6.2c protection hash helpers. `xl/protection.nim` provides
   legacy XOR sheet/workbook password hashing/verification and modern
   SpreadsheetML protection hash generation/verification (SHA-512/SHA-384/

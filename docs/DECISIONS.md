@@ -1681,3 +1681,33 @@ the code.
   serializers keeps the editor and the new-file writer consistent. The full
   164-record `dxfs` round-trip over the conditional-formatting fixture verifies
   parity without introducing a dependency.
+
+## 2026-12-01 — Phase 6.1 Agile encrypted OOXML reading
+
+- **Decision:** Phase 6.1 uses `nimcrypto` (pure Nim, MIT) for Agile 4.4
+  cryptographic primitives. A minimal in-tree CFB reader (`src/xl/cfb.nim`)
+  and MS-OFFCRYPTO Agile decryptor (`src/xl/offcrypto.nim`) decrypt the
+  `EncryptionInfo`/`EncryptedPackage` streams into a temporary decrypted ZIP.
+  `password` is wired through `openPackage`, `openReader` and legacy `load`.
+  Non-Agile MS-OFFCRYPTO versions are diagnosed with `XlCryptoFormatError`.
+- **Discarded alternative:** shelling out to external tools or adding a C
+  crypto/CFB dependency. That would complicate Windows/macOS builds and violate
+  the core "no C bindings as a shortcut" rule.
+- **Reason:** nimcrypto is already acceptable as a pure Nim dependency and the
+  Agile 4.4 path covers modern Excel-encrypted files. CFB and decrypted-package
+  size/chain limits reduce hostile-input risk.
+
+## 2026-12-01 — Phase 6.2 sheet and workbook protection
+
+- **Decision:** Sheet and workbook protection are represented as typed fields
+  in legacy and streaming APIs, including modern hash attributes. Legacy save
+  preserves unchanged protection DOM through snapshots. `src/xl/protection.nim`
+  provides legacy XOR hashing/verification and modern SpreadsheetML hash
+  generation/verification (SHA-512/SHA-384/SHA-256/SHA-1) using nimcrypto.
+  Random salts use `nimcrypto/sysrand`.
+- **Discarded alternative:** implement only opaque XML preservation. That would
+  not satisfy the typed read/write API goal; helpers are still needed for users
+  creating or verifying protected files.
+- **Reason:** typed fields keep API parity with existing `XlSheetProtection`
+  style while modern hash helpers make protection usable without exposing
+  low-level crypto details. Known-vector tests pin the SHA-512 iteration format.

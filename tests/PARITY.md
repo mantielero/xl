@@ -112,6 +112,13 @@ it through `openReader` and legacy `load`, and checks wrong/missing passwords
 and diagnosed non-Agile version errors. No encrypted binary fixture is
 committed.
 
+## Sheet and workbook protection (Phase 6.2)
+
+`tests/unit/tprotection.nim` pins legacy sheet/workbook protection round-trip,
+modern hash attributes, streaming reader/writer typed protection round-trip,
+legacy XOR hash vectors, and SHA-512 modern hash generation/verification. Files
+are generated in-test; no binary fixture is committed.
+
 ## Result of the comparison
 
 The content-type test found a real mismatch: the writer used
