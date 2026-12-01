@@ -867,6 +867,40 @@ type
     collapsed*: bool = false
       ## Whether the outline group is collapsed.
 
+  XlStreamSheetProtection* = object
+    ## Sheet protection attributes from `<sheetProtection>`.
+    sheet*: Option[bool]
+    objects*: Option[bool]
+    scenarios*: Option[bool]
+    selectLockedCells*: Option[bool]
+    selectUnlockedCells*: Option[bool]
+    formatCells*: Option[bool]
+    formatColumns*: Option[bool]
+    formatRows*: Option[bool]
+    insertColumns*: Option[bool]
+    insertRows*: Option[bool]
+    insertHyperlinks*: Option[bool]
+    deleteColumns*: Option[bool]
+    deleteRows*: Option[bool]
+    sort*: Option[bool]
+    autoFilter*: Option[bool]
+    pivotTables*: Option[bool]
+    password*: Option[string]
+    algorithmName*: Option[string]
+    hashValue*: Option[string]
+    saltValue*: Option[string]
+    spinCount*: Option[int]
+
+  XlStreamWorkbookProtection* = object
+    ## Workbook protection attributes from `<workbookProtection>`.
+    lockStructure*: Option[bool]
+    lockWindows*: Option[bool]
+    workbookPassword*: Option[string]
+    workbookAlgorithmName*: Option[string]
+    workbookHashValue*: Option[string]
+    workbookSaltValue*: Option[string]
+    workbookSpinCount*: Option[int]
+
   XlStreamSheet* = ref object
     ## A worksheet that can be streamed.
     name*: string
@@ -919,6 +953,8 @@ type
       ## Sheet-scoped `_xlnm.Print_Area`, when present.
     printTitles*: Option[XlPrintTitles]
       ## Sheet-scoped `_xlnm.Print_Titles`, when present.
+    protection*: Option[XlStreamSheetProtection]
+      ## Sheet protection from `<sheetProtection>`, when present.
     reader: XlReader
 
   SharedStringSpan = tuple[start, length: int, hasRuns: bool]
@@ -937,6 +973,8 @@ type
       ## All workbook and sheet-scoped defined names in workbook order.
     properties*: XlDocumentProperties
       ## Core, extended and custom document properties; empty when disabled.
+    workbookProtection*: XlStreamWorkbookProtection
+      ## Workbook protection from `<workbookProtection>`, when present.
     styleIsDate: seq[bool]
     sharedValues: seq[string]
     sharedRiches: seq[XlRiches]
@@ -970,6 +1008,12 @@ proc attrSlice(token: XlXmlToken, name: string): XlSlice =
       return attr.value
   result.data = nil
   result.len = 0
+
+proc hasAttr(token: XlXmlToken, name: string): bool =
+  for attr in token.attrs:
+    if sliceEquals(attr.localName, name):
+      return true
+  false
 
 proc attrString(token: XlXmlToken, name: string): string =
   let slice = token.attrSlice(name)
@@ -1809,7 +1853,8 @@ proc timeValue*(cell: XlStreamCell): Time =
   cell.dateTimeValue.toTime()
 
 proc parseWorkbookSheets(xml: string, date1904: var bool,
-                         definedNames: var seq[XlDefinedName]):
+                         definedNames: var seq[XlDefinedName],
+                         workbookProtection: var XlStreamWorkbookProtection):
     seq[tuple[name, rid: string, visibility: XlSheetVisibility]] =
   var
     tokenizer = newXmlTokenizer()
@@ -1828,6 +1873,19 @@ proc parseWorkbookSheets(xml: string, date1904: var bool,
       if token.localIs("workbookPr"):
         let value = token.attrString("date1904").toLowerAscii
         date1904 = value == "1" or value == "true"
+      elif token.localIs("workbookProtection"):
+        workbookProtection.lockStructure = some(token.attrBool("lockStructure", false))
+        workbookProtection.lockWindows = some(token.attrBool("lockWindows", false))
+        let pwd = token.attrString("workbookPassword")
+        if pwd.len > 0: workbookProtection.workbookPassword = some(pwd)
+        let alg = token.attrString("workbookAlgorithmName")
+        if alg.len > 0: workbookProtection.workbookAlgorithmName = some(alg)
+        let hv = token.attrString("workbookHashValue")
+        if hv.len > 0: workbookProtection.workbookHashValue = some(hv)
+        let sv = token.attrString("workbookSaltValue")
+        if sv.len > 0: workbookProtection.workbookSaltValue = some(sv)
+        if token.hasAttr("workbookSpinCount"):
+          workbookProtection.workbookSpinCount = some(token.attrInt("workbookSpinCount", 0))
       elif token.localIs("sheets"):
         inSheets = true
       elif inSheets and token.localIs("sheet"):
@@ -2617,6 +2675,7 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
     tokenizer = newXmlTokenizer()
     buffer: array[ChunkSize, byte]
     inSheetPr = false
+    inSheetProtection = false
     inCols = false
     inMerges = false
     inViews = false
@@ -2709,6 +2768,36 @@ proc loadSheetMetadata(reader: XlReader, sheet: XlStreamSheet) =
             sheet.dimension = parseCellRange(reference)
         elif token.localIs("sheetPr"):
           inSheetPr = true
+        elif token.localIs("sheetProtection"):
+          inSheetProtection = true
+          var p: XlStreamSheetProtection
+          p.sheet = some(token.attrBool("sheet", false))
+          p.objects = some(token.attrBool("objects", false))
+          p.scenarios = some(token.attrBool("scenarios", false))
+          p.selectLockedCells = some(token.attrBool("selectLockedCells", false))
+          p.selectUnlockedCells = some(token.attrBool("selectUnlockedCells", false))
+          p.formatCells = some(token.attrBool("formatCells", false))
+          p.formatColumns = some(token.attrBool("formatColumns", false))
+          p.formatRows = some(token.attrBool("formatRows", false))
+          p.insertColumns = some(token.attrBool("insertColumns", false))
+          p.insertRows = some(token.attrBool("insertRows", false))
+          p.insertHyperlinks = some(token.attrBool("insertHyperlinks", false))
+          p.deleteColumns = some(token.attrBool("deleteColumns", false))
+          p.deleteRows = some(token.attrBool("deleteRows", false))
+          p.sort = some(token.attrBool("sort", false))
+          p.autoFilter = some(token.attrBool("autoFilter", false))
+          p.pivotTables = some(token.attrBool("pivotTables", false))
+          let pwd = token.attrString("password")
+          if pwd.len > 0: p.password = some(pwd)
+          let alg = token.attrString("algorithmName")
+          if alg.len > 0: p.algorithmName = some(alg)
+          let hv = token.attrString("hashValue")
+          if hv.len > 0: p.hashValue = some(hv)
+          let sv = token.attrString("saltValue")
+          if sv.len > 0: p.saltValue = some(sv)
+          if token.hasAttr("spinCount"):
+            p.spinCount = some(token.attrInt("spinCount", 0))
+          sheet.protection = some(p)
         elif inSheetPr and token.localIs("outlinePr"):
           sheet.outlinePr = parseOutlinePr(token)
         elif token.localIs("sheetFormatPr"):
@@ -3119,7 +3208,8 @@ proc openReader*(path: string, options = defaultReaderOptions()): XlReader =
       rels = result.pkg.relationships(workbookPart)
     var date1904 = false
     for item in parseWorkbookSheets(workbookXml, date1904,
-                                    result.definedNames):
+                                    result.definedNames,
+                                    result.workbookProtection):
       result.sheets.add XlStreamSheet(
         name: item.name,
         part: relationshipTarget(rels, item.rid, "/worksheet"),

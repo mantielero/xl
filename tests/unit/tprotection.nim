@@ -74,4 +74,85 @@ block: # workbook protection round-trip
   doAssert wb2.protection.workbookSpinCount == some(100000)
   removeDir(dir)
 
+block: # stream writer/reader sheet protection round-trip
+  let dir = getTempDir() / "xl-protection-test4"
+  createDir(dir)
+  let path = dir / "stream-sheet.xlsx"
+  var writer = openStreamingWriter(path)
+  writer.setSheetProtection(XlStreamSheetProtection(
+    sheet: some(true),
+    formatCells: some(false),
+    algorithmName: some("SHA-512"),
+    hashValue: some("hash"),
+    saltValue: some("salt"),
+    spinCount: some(100000)
+  ))
+  writer.writeRow(1, @[textCell("ok")])
+  writer.close()
+
+  var reader = openReader(path)
+  try:
+    let sheet = reader.sheet(0)
+    doAssert sheet.protection.isSome
+    let p = sheet.protection.get
+    doAssert p.sheet == some(true)
+    doAssert p.formatCells == some(false)
+    doAssert p.algorithmName == some("SHA-512")
+    doAssert p.hashValue == some("hash")
+    doAssert p.saltValue == some("salt")
+    doAssert p.spinCount == some(100000)
+  finally:
+    reader.close()
+  removeDir(dir)
+
+block: # stream writer/reader workbook protection round-trip
+  let dir = getTempDir() / "xl-protection-test5"
+  createDir(dir)
+  let path = dir / "stream-wb.xlsx"
+  var writer = openStreamingWriter(path)
+  writer.setWorkbookProtection(XlStreamWorkbookProtection(
+    lockStructure: some(true),
+    lockWindows: some(false),
+    workbookAlgorithmName: some("SHA-512"),
+    workbookHashValue: some("h"),
+    workbookSaltValue: some("s"),
+    workbookSpinCount: some(100000)
+  ))
+  writer.writeRow(1, @[textCell("ok")])
+  writer.close()
+
+  var reader = openReader(path)
+  try:
+    let p = reader.workbookProtection
+    doAssert p.lockStructure == some(true)
+    doAssert p.lockWindows == some(false)
+    doAssert p.workbookAlgorithmName == some("SHA-512")
+    doAssert p.workbookHashValue == some("h")
+    doAssert p.workbookSaltValue == some("s")
+    doAssert p.workbookSpinCount == some(100000)
+  finally:
+    reader.close()
+  removeDir(dir)
+
+block: # stream reader reads legacy-written protection
+  let dir = getTempDir() / "xl-protection-test6"
+  createDir(dir)
+  let path = dir / "legacy.xlsx"
+  var wb = newWorkbook()
+  discard wb.add("Sheet1")
+  wb["Sheet1"].protection = XlSheetProtection(
+    sheet: some(true), password: some("ABCD"))
+  wb.protection = XlWorkbookProtection(lockStructure: some(true))
+  wb.save(path)
+
+  var reader = openReader(path)
+  try:
+    doAssert reader.sheet(0).protection.isSome
+    doAssert reader.sheet(0).protection.get.sheet == some(true)
+    doAssert reader.sheet(0).protection.get.password == some("ABCD")
+    doAssert reader.workbookProtection.lockStructure == some(true)
+  finally:
+    reader.close()
+  removeDir(dir)
+
 echo "tprotection: ok"

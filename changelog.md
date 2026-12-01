@@ -1,5 +1,14 @@
 Unreleased
 ----------
+* Add Phase 6.2b stream protection support. `XlStreamSheet.protection` and
+  `XlReader.workbookProtection` expose typed sheet/workbook protection;
+  `XlStreamingWriter.setSheetProtection`/`setWorkbookProtection` emit
+  schema-ordered protection elements. `tests/unit/tprotection.nim` covers
+  stream round-trip and reading legacy-written protection.
+* Add Phase 6.2a legacy protection fields. `XlSheetProtection` reads/writes
+  modern hash attributes (`algorithmName`, `hashValue`, `saltValue`,
+  `spinCount`); `XlWorkbookProtection` adds typed workbook protection with
+  snapshot-preserving legacy save wiring and public accessors.
 * Close Phase 6.1 encrypted OOXML reading docs. COMPAT, PARITY, TODO, DECISIONS
   and AGENTS record Agile 4.4 read support, diagnosed non-Agile version errors
   and hardening limits.

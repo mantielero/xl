@@ -31,7 +31,7 @@
 ## The writer creates a new workbook. Modifying an existing workbook stays in
 ## the legacy save path, which preserves parts that are not understood.
 
-import std/[os, strutils, syncio, times]
+import std/[options, os, strutils, syncio, times]
 import ../reader/stream as readerTypes
 import ../features/imagedims
 import ../richtext
@@ -287,6 +287,8 @@ type
       ## Content types, parallel to `images`.
     charts: seq[readerTypes.XlChart]
       ## Charts emitted as `xl/charts/chartN.xml` and a drawing on close.
+    workbookProtection: Option[readerTypes.XlStreamWorkbookProtection]
+      ## Workbook protection emitted in `xl/workbook.xml`, when present.
     rawExtensions: string
       ## Raw worksheet `<extLst>` supplied by `setWorksheetExtensions`.
     hasRawExtensions: bool
@@ -1070,6 +1072,65 @@ proc setHeaderFooter*(writer: XlStreamingWriter,
     fragment.add('>')
   fragment.add("</headerFooter>")
   writer.writeSheetElement(sekHeaderFooter, fragment)
+
+proc sheetProtectionXml(p: readerTypes.XlStreamSheetProtection): string =
+  result = "<sheetProtection"
+  template addOptBool(name: string, v: Option[bool]) =
+    if v.isSome:
+      result.add(' ')
+      result.add(name)
+      result.add(if v.get: "=\"1\"" else: "=\"0\"")
+  addOptBool("sheet", p.sheet)
+  addOptBool("objects", p.objects)
+  addOptBool("scenarios", p.scenarios)
+  addOptBool("selectLockedCells", p.selectLockedCells)
+  addOptBool("selectUnlockedCells", p.selectUnlockedCells)
+  addOptBool("formatCells", p.formatCells)
+  addOptBool("formatColumns", p.formatColumns)
+  addOptBool("formatRows", p.formatRows)
+  addOptBool("insertColumns", p.insertColumns)
+  addOptBool("insertRows", p.insertRows)
+  addOptBool("insertHyperlinks", p.insertHyperlinks)
+  addOptBool("deleteColumns", p.deleteColumns)
+  addOptBool("deleteRows", p.deleteRows)
+  addOptBool("sort", p.sort)
+  addOptBool("autoFilter", p.autoFilter)
+  addOptBool("pivotTables", p.pivotTables)
+  if p.password.isSome and p.password.get.len > 0:
+    result.add(" password=\"")
+    addEscapedAttr(result, p.password.get)
+    result.add('"')
+  if p.algorithmName.isSome and p.algorithmName.get.len > 0:
+    result.add(" algorithmName=\"")
+    addEscapedAttr(result, p.algorithmName.get)
+    result.add('"')
+  if p.hashValue.isSome and p.hashValue.get.len > 0:
+    result.add(" hashValue=\"")
+    addEscapedAttr(result, p.hashValue.get)
+    result.add('"')
+  if p.saltValue.isSome and p.saltValue.get.len > 0:
+    result.add(" saltValue=\"")
+    addEscapedAttr(result, p.saltValue.get)
+    result.add('"')
+  if p.spinCount.isSome:
+    result.add(" spinCount=\"")
+    result.add($p.spinCount.get)
+    result.add('"')
+  result.add("/>")
+
+proc setSheetProtection*(writer: XlStreamingWriter,
+                         protection: readerTypes.XlStreamSheetProtection) =
+  ## Write `<sheetProtection>` in the schema-ordered worksheet position.
+  if writer.closed:
+    failWrite("writer is closed")
+  writer.writeSheetElement(sekSheetProtection, sheetProtectionXml(protection))
+
+proc setWorkbookProtection*(writer: XlStreamingWriter,
+                            protection: readerTypes.XlStreamWorkbookProtection) =
+  ## Write `<workbookProtection>` in `xl/workbook.xml` on close.
+  if writer.closed:
+    failWrite("writer is closed")
+  writer.workbookProtection = some(protection)
 
 proc filterOperatorXml(value: readerTypes.XlFilterOperator): string =
   case value
@@ -2777,15 +2838,50 @@ proc packageRelsXml(hasCustomProperties: bool): string =
       "\" Target=\"docProps/custom.xml\"/>" else: "") &
     "</Relationships>"
 
+proc workbookProtectionXml(p: readerTypes.XlStreamWorkbookProtection): string =
+  result = "<workbookProtection"
+  template addOptBool(name: string, v: Option[bool]) =
+    if v.isSome:
+      result.add(' ')
+      result.add(name)
+      result.add(if v.get: "=\"1\"" else: "=\"0\"")
+  addOptBool("lockStructure", p.lockStructure)
+  addOptBool("lockWindows", p.lockWindows)
+  if p.workbookPassword.isSome and p.workbookPassword.get.len > 0:
+    result.add(" workbookPassword=\"")
+    addEscapedAttr(result, p.workbookPassword.get)
+    result.add('"')
+  if p.workbookAlgorithmName.isSome and p.workbookAlgorithmName.get.len > 0:
+    result.add(" workbookAlgorithmName=\"")
+    addEscapedAttr(result, p.workbookAlgorithmName.get)
+    result.add('"')
+  if p.workbookHashValue.isSome and p.workbookHashValue.get.len > 0:
+    result.add(" workbookHashValue=\"")
+    addEscapedAttr(result, p.workbookHashValue.get)
+    result.add('"')
+  if p.workbookSaltValue.isSome and p.workbookSaltValue.get.len > 0:
+    result.add(" workbookSaltValue=\"")
+    addEscapedAttr(result, p.workbookSaltValue.get)
+    result.add('"')
+  if p.workbookSpinCount.isSome:
+    result.add(" workbookSpinCount=\"")
+    result.add($p.workbookSpinCount.get)
+    result.add('"')
+  result.add("/>")
+
 proc workbookXml(sheetName: string,
-                 names: seq[readerTypes.XlDefinedName]): string =
+                 names: seq[readerTypes.XlDefinedName],
+                 protection: Option[readerTypes.XlStreamWorkbookProtection]): string =
   result = newStringOfCap(512)
   result.add(XmlHeader)
   result.add("<workbook xmlns=\"")
   result.add(MainNamespace)
   result.add("\" xmlns:r=\"")
   result.add(DocumentRelationships)
-  result.add("\"><sheets><sheet name=\"")
+  result.add("\">")
+  if protection.isSome:
+    result.add(workbookProtectionXml(protection.get))
+  result.add("<sheets><sheet name=\"")
   addEscapedAttr(result, sheetName)
   result.add("\" sheetId=\"1\" r:id=\"rId1\"/></sheets>")
   if names.len > 0:
@@ -2942,7 +3038,7 @@ proc writePackageParts(writer: XlStreamingWriter, theme: bool) =
                     writer.imageMediaTypes))
   writer.zip.addEntry("_rels/.rels", packageRelsXml(hasCustom))
   writer.zip.addEntry("xl/workbook.xml",
-    workbookXml(writer.sheetName, writer.definedNames))
+    workbookXml(writer.sheetName, writer.definedNames, writer.workbookProtection))
   writer.zip.addEntry("xl/_rels/workbook.xml.rels", workbookRelsXml(shared, theme))
   if writer.rels.len > 0:
     writer.zip.addEntry("xl/worksheets/_rels/sheet1.xml.rels",
