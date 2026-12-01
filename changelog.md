@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Harden Phase 6.1 encrypted reading. CFB and decrypted package paths enforce
+  size/chain limits and malformed encrypted containers fail with typed errors;
+  `tests/unit/tencrypted.nim` covers missing streams and invalid inputs.
 * Add Phase 6.1b diagnosed errors for non-Agile MS-OFFCRYPTO versions.
   Unsupported encryption containers report a clear `XlCryptoFormatError` with
   the detected major.minor version; Standard/CryptoAPI decryption remains

@@ -317,9 +317,11 @@ sub-tasks are merged.
   including the detected major.minor version and that only Agile (4.4) is
   supported. `tests/unit/tencrypted.nim` covers generated 2.2/3.2/4.2 CFB
   containers. Standard/CryptoAPI decryption remains unsupported.
-- [ ] **6.1c Limits, fuzzing and hardening** — apply size/entry limits to CFB
-  and decrypted package paths; add malformed encrypted container tests/fuzz
-  targets as appropriate.
+- [x] **6.1c Limits and malformed-container hardening** — `src/xl/cfb.nim`
+  enforces directory/FAT/stream size and chain bounds; `src/xl/offcrypto.nim`
+  enforces a decrypted package size limit and fails with typed crypto errors.
+  `tests/unit/tencrypted.nim` covers non-CFB input, missing required CFB streams
+  and wrong/missing passwords. Dedicated fuzz targets remain future work.
 - [ ] **6.1d Documentation closeout** — update `docs/COMPAT.md`,
   `tests/PARITY.md`, `docs/DECISIONS.md`, `changelog.md` and `AGENTS.md` when
   Phase 6.1 scope is complete.
