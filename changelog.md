@@ -1,5 +1,10 @@
 Unreleased
 ----------
+* Add Phase 7.1a/b formula reference rewriting. `xl/formula/refs.nim` exposes
+  `rewriteFormula`/`rewriteReference` plus the `XlRefEdit` descriptor, and
+  legacy `insertRow`/`deleteRow`/`insertCol`/`deleteCol` now rewrite the
+  formulas of cells that belong to the edited sheet (`#REF!` for deleted
+  targets). Other reference-bearing ranges remain Phase 7.1c.
 * Close Phase 6.2 sheet and workbook protection. COMPAT, PARITY, TODO, DECISIONS
   and AGENTS record typed legacy/streaming protection, modern hash attributes and
   the legacy XOR plus modern SpreadsheetML hash helpers.

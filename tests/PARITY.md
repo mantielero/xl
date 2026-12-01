@@ -112,6 +112,15 @@ it through `openReader` and legacy `load`, and checks wrong/missing passwords
 and diagnosed non-Agile version errors. No encrypted binary fixture is
 committed.
 
+## A1 reference rewriting (Phase 7.1)
+
+`tests/unit/trefs.nim` covers the `rewriteFormula`/`rewriteReference` engine:
+cell, cell-range, whole-row and whole-column shifts, absolute markers, split and
+collapsed ranges, `#REF!` for deleted targets, string/structured/function/
+external/other-sheet exclusions and edit validation. `tests/unit/trefrewrite.nim`
+checks that legacy insert/delete rewrite the formulas of the edited sheet and
+that the result survives a save/load round-trip.
+
 ## Sheet and workbook protection (Phase 6.2)
 
 `tests/unit/tprotection.nim` pins legacy sheet/workbook protection round-trip,

@@ -31,6 +31,8 @@ import xl/offcrypto
 export offcrypto
 import xl/protection
 export protection
+import xl/formula/refs
+export refs
 
 runnableExamples:
   import std/os

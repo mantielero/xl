@@ -18,6 +18,7 @@ import std/[strutils, os, tables, options, strscans, strtabs, algorithm,
   critbits, sets, hashes, streams, times, math, tempfiles]
 import ./cfb
 import ./offcrypto
+import ./formula/refs as formulaRefs
 
 template `/`(x: string): string =
   '/' & x
@@ -3498,11 +3499,24 @@ proc copy*(xr: XlRange, to: XlRC|string) {.inline.} =
   else:
     movecopy(xr, to, isMove=false)
 
+proc rewriteFormulas(xs: XlSheet, edit: formulaRefs.XlRefEdit) =
+  ## Rewrite the formula of every cell after a structural edit.
+  for cell in xs.cells.values:
+    if cell.formula.len > 0:
+      cell.formula = formulaRefs.rewriteFormula(cell.formula, edit, xs.name)
+
 proc insertRow*(xs: XlSheet, at: int, count = 1) =
   ## Insert empty rows into a sheet.
-  ## Notice: cell reference in formulas and tables won't be chnaged.
+  ##
+  ## Cell references in formulas that belong to this sheet are shifted. Ranges
+  ## in defined names, data validations, conditional formatting, tables and
+  ## drawing anchors are not rewritten yet.
   if count < 1:
     raise newException(XlError, "invalid count")
+
+  xs.rewriteFormulas(formulaRefs.XlRefEdit(
+    axis: formulaRefs.xraRow, operation: formulaRefs.xroInsert,
+    at: at, count: count))
 
   XlRange(sheet: xs,
     first: (at, xs.first.col),
@@ -3524,9 +3538,16 @@ proc insertRow*(xs: XlSheet, at: int, count = 1) =
 
 proc deleteRow*(xs: XlSheet, at: int, count = 1) =
   ## Delete rows from a sheet.
-  ## Notice: cell reference in formulas and tables won't be chnaged.
+  ##
+  ## Cell references in formulas that belong to this sheet are shifted and
+  ## formulas pointing at deleted rows become `#REF!`. Other reference-bearing
+  ## ranges are not rewritten yet.
   if count < 1:
     raise newException(XlError, "invalid count")
+
+  xs.rewriteFormulas(formulaRefs.XlRefEdit(
+    axis: formulaRefs.xraRow, operation: formulaRefs.xroDelete,
+    at: at, count: count))
 
   XlRange(sheet: xs,
     first: (at + count, xs.first.col),
@@ -3548,9 +3569,16 @@ proc deleteRow*(xs: XlSheet, at: int, count = 1) =
 
 proc insertCol*(xs: XlSheet, at: int, count = 1) =
   ## Insert empty columns into a sheet.
-  ## Notice: cell reference in formulas and tables won't be chnaged.
+  ##
+  ## Cell references in formulas that belong to this sheet are shifted. Ranges
+  ## in defined names, data validations, conditional formatting, tables and
+  ## drawing anchors are not rewritten yet.
   if count < 1:
     raise newException(XlError, "invalid count")
+
+  xs.rewriteFormulas(formulaRefs.XlRefEdit(
+    axis: formulaRefs.xraCol, operation: formulaRefs.xroInsert,
+    at: at, count: count))
 
   XlRange(sheet: xs,
     first: (xs.first.row, at),
@@ -3572,9 +3600,16 @@ proc insertCol*(xs: XlSheet, at: int, count = 1) =
 
 proc deleteCol*(xs: XlSheet, at: int, count = 1) =
   ## Delete columns from a sheet.
-  ## Notice: cell reference in formulas and tables won't be chnaged.
+  ##
+  ## Cell references in formulas that belong to this sheet are shifted and
+  ## formulas pointing at deleted columns become `#REF!`. Other reference-bearing
+  ## ranges are not rewritten yet.
   if count < 1:
     raise newException(XlError, "invalid count")
+
+  xs.rewriteFormulas(formulaRefs.XlRefEdit(
+    axis: formulaRefs.xraCol, operation: formulaRefs.xroDelete,
+    at: at, count: count))
 
   XlRange(sheet: xs,
     first: (xs.first.row, at + count),

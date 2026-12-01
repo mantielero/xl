@@ -1711,3 +1711,21 @@ the code.
 - **Reason:** typed fields keep API parity with existing `XlSheetProtection`
   style while modern hash helpers make protection usable without exposing
   low-level crypto details. Known-vector tests pin the SHA-512 iteration format.
+
+## 2026-12-01 — Phase 7.1 A1 reference rewriting
+
+- **Decision:** Reference rewriting lives in `src/xl/formula/refs.nim` and works
+  on text, building no workbook model. A single `XlRefEdit` descriptor
+  (`axis`, `operation`, `at`, `count`) drives `rewriteFormula` (sheet-aware: it
+  shifts unqualified references and references qualified with the named sheet,
+  leaving other-sheet and external-workbook references alone) and
+  `rewriteReference` (shifts every reference, for ranges known to belong to the
+  edited sheet). Structural shifts move both relative and absolute `$`
+  references; deleted targets become `#REF!`.
+- **Discarded alternative:** a full formula parser/AST now. That is Phase 7.4;
+  a token-aware scanner is enough to rewrite A1 references while preserving
+  string literals, structured references, function names and quoted sheet names.
+- **Reason:** Excel shifts absolute references on row/column insert/delete, so
+  ignoring `$` avoids surprising users. Keeping the engine text-based makes it
+  reusable for cell formulas and, later, for ranges stored in the worksheet DOM
+  (7.1c) without touching the model.

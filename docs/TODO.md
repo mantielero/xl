@@ -343,3 +343,22 @@ sub-tasks are merged.
   AGENTS record typed legacy and streaming sheet/workbook protection, modern hash
   attributes and the legacy XOR plus modern hash helpers. `AGENTS.md` marks
   Phase 6.2 complete.
+
+### Phase 7.1 — Reference rewriting
+
+- [x] **7.1a A1 reference engine** — `src/xl/formula/refs.nim` exposes
+  `XlRefEdit` (axis/operation/position/count) and `rewriteFormula` /
+  `rewriteReference`. It shifts cells, cell ranges, whole-row and whole-column
+  ranges on insert/delete, preserves `$` markers, turns deleted targets into
+  `#REF!`, and leaves string literals, structured references, function names,
+  external workbook references and other-sheet references (unless the sheet is
+  named) untouched. Tests in `tests/unit/trefs.nim`.
+- [x] **7.1b Legacy formula rewriting on edit** — legacy
+  `insertRow`/`deleteRow`/`insertCol`/`deleteCol` rewrite the formulas of every
+  cell that belongs to the edited sheet before moving cells. Tests in
+  `tests/unit/trefrewrite.nim`, including a save/load round-trip.
+- [ ] **7.1c Ranges in the worksheet DOM** — rewrite defined names, data
+  validation ranges, conditional-formatting ranges, table references,
+  hyperlinks, drawing anchors and merged ranges that live in `sheet.obj`.
+- [ ] **7.1d Documentation closeout** — COMPAT, PARITY, DECISIONS, CHANGELOG and
+  AGENTS when Phase 7.1 is complete.

@@ -47,6 +47,8 @@ nimcache/
 /tests/unit/tsparklines
 /tests/unit/tencrypted
 /tests/unit/tprotection
+/tests/unit/trefs
+/tests/unit/trefrewrite
 /tests/integration/tcli
 /tests/integration/tdifferential
 /tests/integration/tdifferential_stream
