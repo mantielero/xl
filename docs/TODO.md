@@ -337,7 +337,7 @@ sub-tasks are merged.
 - [x] **6.2b Stream reader/writer protection support** — expose typed sheet and
   workbook protection in streaming reader/writer, including schema-ordered
   emission and preservation on edit.
-- [ ] **6.2c Protection hash helpers and verification** — legacy XOR hash and
+- [x] **6.2c Protection hash helpers and verification** — legacy XOR hash and
   SHA-512 password verification/writing helpers as needed by the public API.
 - [ ] **6.2d Documentation closeout** — update COMPAT, PARITY, DECISIONS,
   CHANGELOG and AGENTS when Phase 6.2 scope is complete.

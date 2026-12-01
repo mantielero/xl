@@ -155,4 +155,21 @@ block: # stream reader reads legacy-written protection
     reader.close()
   removeDir(dir)
 
+block: # legacy XOR hash helpers
+  doAssert legacySheetPasswordHash("password") == "83AF"
+  doAssert legacySheetPasswordHash("test") == "CBEB"
+  doAssert verifyLegacySheetPassword("password", "83AF")
+  doAssert verifyLegacySheetPassword("password", "83af")
+  doAssert not verifyLegacySheetPassword("wrong", "83AF")
+
+block: # modern SHA-512 hash helpers
+  let salt = @[byte 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]
+  let h = makeProtectionHash("password", "SHA-512", 100000, salt)
+  doAssert h.algorithmName == "SHA-512"
+  doAssert h.saltValue == "AQIDBAUGBwgJCgsMDQ4PEA=="
+  doAssert h.hashValue == "TSYBrGYZxjPTCOzImDtkt2YGb7Hjy5C10nY1raoGleFhTztptzJAbqP9zp2L6O78zgzzEWfGqmBI6QRZk8PHkA=="
+  doAssert h.spinCount == 100000
+  doAssert verifyProtectionHash("password", h)
+  doAssert not verifyProtectionHash("wrong", h)
+
 echo "tprotection: ok"

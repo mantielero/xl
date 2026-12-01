@@ -1,5 +1,9 @@
 Unreleased
 ----------
+* Add Phase 6.2c protection hash helpers. `xl/protection.nim` provides
+  legacy XOR sheet/workbook password hashing/verification and modern
+  SpreadsheetML protection hash generation/verification (SHA-512/SHA-384/
+  SHA-256/SHA-1) with known-vector tests.
 * Add Phase 6.2b stream protection support. `XlStreamSheet.protection` and
   `XlReader.workbookProtection` expose typed sheet/workbook protection;
   `XlStreamingWriter.setSheetProtection`/`setWorkbookProtection` emit
