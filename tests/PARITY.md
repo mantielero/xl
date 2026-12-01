@@ -112,6 +112,16 @@ it through `openReader` and legacy `load`, and checks wrong/missing passwords
 and diagnosed non-Agile version errors. No encrypted binary fixture is
 committed.
 
+## Array formulas (Phase 7.3a)
+
+`tests/unit/tarrayformula.nim` checks writing legacy CSE array formulas
+(`<f t="array" ref="A1:A3">`): the emitted fragment matches the licensed
+`rust_xlsxwriter/array_formula01.xlsx` fixture byte for byte, the cell
+round-trips through the streaming reader (`sftArray`, `formulaRef`), text array
+formulas keep `t="str"`, malformed `arrayRef` is rejected, and the legacy path
+preserves `t="array"`/`ref` on an unrelated edit while rewriting the range on a
+structural edit.
+
 ## Modern-function prefixes (Phase 7.2)
 
 `tests/unit/tfuture.nim` checks the `_xlfn.`/`_xlfn._xlws.`/`_xlpm.` tables and

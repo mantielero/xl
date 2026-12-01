@@ -391,3 +391,19 @@ sub-tasks are merged.
   (option `XlWriteOptions.qualifyFutureFunctions`, default on), data-validation
   and conditional-formatting formulas; the legacy save path qualifies cell
   formulas. Tests in `tests/unit/tfuturewriter.nim`.
+
+### Phase 7.3 — Array formulas and dynamic arrays
+
+- [x] **7.3a CSE array-formula writing and legacy preservation** —
+  `arrayFormulaCell`/`textArrayFormulaCell` write legacy CSE array formulas as
+  `<f t="array" ref="...">`; `XlWriteCell.arrayFormula`/`arrayRef` carry the
+  metadata and `arrayRef` is validated. The legacy path now parses `t="array"`
+  and `ref` into `XlCell.formulaIsArray`/`formulaRef`, emits them on save in both
+  save paths (fixing silent data loss on unrelated edits) and rewrites
+  `formulaRef` on structural edits. Tests in `tests/unit/tarrayformula.nim`,
+  including byte-for-byte parity against the licensed fixture.
+- [ ] **7.3b Dynamic arrays (`cm` + `metadata.xml`)** — write the `cm` cell
+  attribute and the `xl/metadata.xml` part (content type + workbook
+  relationship) so Excel treats spilled formulas as dynamic arrays. Needs the
+  exact MS-XLSX metadata part format confirmed against authoritative sources
+  before implementation.

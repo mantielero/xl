@@ -270,6 +270,8 @@ type
     ## Represent a cell of a sheet.
     rc: XlRC
     formula: string
+    formulaIsArray: bool
+    formulaRef: string
     value: string
     hyperlink: string
     riches: XlRiches
@@ -1798,7 +1800,10 @@ proc parseCell(xs: XlSheet, xn: XlNode,
     let rc = r.rc
     var cell = XlCell(sheet: xs, rc: rc, style: -1, readonly: readonly)
 
-    if xn.hasRawChild(fTag, f): cell.formula = f.innerText
+    if xn.hasRawChild(fTag, f):
+      cell.formula = f.innerText
+      cell.formulaIsArray = f.attr("t") == "array"
+      cell.formulaRef = f.attr("ref")
     if xn.hasRawChild(vTag, v): cell.value = v.innerText
     if xn.hasIntAttr("s", s): cell.style = s
 
@@ -1914,7 +1919,10 @@ proc parse(xs: XlSheet) =
         if c.hasAttr(NsMain\"r", r):
           let rc = r.rc
           var cell = XlCell(sheet: xs, rc: rc, style: -1)
-          if c.hasChild(NsMain\"f", f): cell.formula = f.innerText
+          if c.hasChild(NsMain\"f", f):
+            cell.formula = f.innerText
+            cell.formulaIsArray = f[NsMain\"t"] == "array"
+            cell.formulaRef = f[NsMain\"ref"]
           if c.hasChild(NsMain\"v", v): cell.value = v.innerText
           if c.hasIntAttr(NsMain\"s", s): cell.style = s
 
@@ -2052,8 +2060,12 @@ proc saveSheetDataExperimental(xw: XlWorkbook, xs: XlSheet, xSheetData: XlNode,
         modified = true
 
       if cell.formula != "":
-        cellChildren.add "<f>" & formulaFuture.qualifyFormula(cell.formula) &
-          "</f>"
+        if cell.formulaIsArray and cell.formulaRef.len > 0:
+          cellChildren.add "<f t=\"array\" ref=\"" & cell.formulaRef & "\">" &
+            formulaFuture.qualifyFormula(cell.formula) & "</f>"
+        else:
+          cellChildren.add "<f>" & formulaFuture.qualifyFormula(cell.formula) &
+            "</f>"
         modified = true
 
       if cell.ct == ctInlineStr:
@@ -2126,8 +2138,11 @@ proc saveSheetData(xw: XlWorkbook, xs: XlSheet, xSheetData: XlNode,
         modified = true
 
       if cell.formula != "":
-        discard xCell.addChildXlNode(NsMain\"f",
+        let xf = xCell.addChildXlNode(NsMain\"f",
           formulaFuture.qualifyFormula(cell.formula))
+        if cell.formulaIsArray and cell.formulaRef.len > 0:
+          xf[NsMain\"t"] = "array"
+          xf[NsMain\"ref"] = cell.formulaRef
         modified = true
 
       if cell.ct == ctInlineStr:
@@ -3681,6 +3696,8 @@ proc rewriteFormulas(xs: XlSheet, edit: formulaRefs.XlRefEdit) =
   for cell in xs.cells.values:
     if cell.formula.len > 0:
       cell.formula = formulaRefs.rewriteFormula(cell.formula, edit, xs.name)
+    if cell.formulaRef.len > 0:
+      cell.formulaRef = formulaRefs.rewriteReference(cell.formulaRef, edit)
   xs.rewriteSheetRanges(edit)
   xs.rewriteDefinedNames(edit)
   xs.rewriteTableParts(edit)

@@ -241,6 +241,11 @@ type
       ## Id returned by `XlFormatRegistry.registerFormat`; 0 is the default.
     formula*: string = ""
       ## Formula source without a leading `=`; empty when the cell has none.
+    arrayFormula*: bool = false
+      ## Write the formula as a legacy CSE array formula (`t="array"`).
+    arrayRef*: string = ""
+      ## Range the array formula fills, e.g. `A1:A3`. Required with
+      ## `arrayFormula`; the formula is written on the top-left cell only.
 
   XlWriteRowOptions* = object
     ## Presentation options for a written row.
@@ -351,6 +356,29 @@ proc textCell*(value: string, style = 0, formula = ""): XlWriteCell =
   ## Construct a text cell, stored according to the writer's string mode.
   result = XlWriteCell(kind: wckText, text: value, style: style,
                        formula: formula)
+
+proc arrayFormulaCell*(value: SomeNumber, formula, arrayRef: string,
+                       style = 0): XlWriteCell =
+  ## Construct a legacy CSE array-formula cell (`t="array"`).
+  ##
+  ## `arrayRef` is the range the formula fills, for example `"A1:A3"`. Write the
+  ## cell on the top-left position of `arrayRef`; the remaining cells of the
+  ## range hold their cached values as ordinary cells. `value` is the cached
+  ## result stored for the top-left cell.
+  when value is SomeInteger:
+    result = XlWriteCell(kind: wckNumber, hasInteger: true, integer: int64(value),
+                         style: style, formula: formula, arrayFormula: true,
+                         arrayRef: arrayRef)
+  else:
+    result = XlWriteCell(kind: wckNumber, number: value.float, style: style,
+                         formula: formula, arrayFormula: true,
+                         arrayRef: arrayRef)
+
+proc textArrayFormulaCell*(value, formula, arrayRef: string,
+                           style = 0): XlWriteCell =
+  ## Construct a legacy CSE array-formula cell whose cached result is text.
+  result = XlWriteCell(kind: wckText, text: value, style: style,
+                       formula: formula, arrayFormula: true, arrayRef: arrayRef)
 
 proc richTextCell*(runs: XlRiches, style = 0, formula = ""): XlWriteCell =
   ## Construct a string cell with one `<r>` per run, including its `<rPr>` fonts.
@@ -2541,6 +2569,25 @@ proc appendSharedString(writer: XlStreamingWriter, runs: XlRiches): int =
   result = writer.stringCount
   inc writer.stringCount
 
+proc isValidA1Ref(value: string): bool =
+  ## Accept a plain `A1` or `A1:B2` reference with optional `$` markers.
+  var i = 0
+  proc parseOne(): bool =
+    if i < value.len and value[i] == '$': inc i
+    let colStart = i
+    while i < value.len and value[i] in {'A'..'Z', 'a'..'z'}: inc i
+    if i == colStart: return false
+    if i - colStart > 3: return false
+    if i < value.len and value[i] == '$': inc i
+    let rowStart = i
+    while i < value.len and value[i] in {'0'..'9'}: inc i
+    result = i > rowStart
+  if not parseOne(): return false
+  if i < value.len and value[i] == ':':
+    inc i
+    if not parseOne(): return false
+  result = i == value.len
+
 proc isLargeInteger(cell: XlWriteCell): bool {.inline.} =
   if not cell.hasInteger:
     return false
@@ -2572,6 +2619,19 @@ proc writeCell*(writer: XlStreamingWriter, column: int, cell: XlWriteCell) =
     failWrite("style id cannot be negative")
   if cell.kind == wckEmpty and cell.formula.len > 0:
     failWrite("empty cells cannot have formulas")
+  if cell.arrayFormula:
+    if cell.formula.len == 0:
+      failWrite("array formula requires a formula at " &
+                cellLocation(writer, column))
+    if cell.arrayRef.len == 0:
+      failWrite("array formula requires arrayRef at " &
+                cellLocation(writer, column))
+    if not isValidA1Ref(cell.arrayRef):
+      failWrite("invalid arrayRef '" & cell.arrayRef & "' at " &
+                cellLocation(writer, column))
+  elif cell.arrayRef.len > 0:
+    failWrite("arrayRef requires arrayFormula at " &
+              cellLocation(writer, column))
   if cell.kind in {wckText, wckRichText, wckError}:
     validateCellText(cell.text, cellLocation(writer, column))
   if cell.kind == wckRichText:
@@ -2622,7 +2682,12 @@ proc writeCell*(writer: XlStreamingWriter, column: int, cell: XlWriteCell) =
     return
   xml.add('>')
   if hasFormula:
-    xml.add("<f>")
+    if cell.arrayFormula:
+      xml.add("<f t=\"array\" ref=\"")
+      addEscapedAttr(xml, cell.arrayRef)
+      xml.add("\">")
+    else:
+      xml.add("<f>")
     if writer.options.qualifyFutureFunctions:
       addEscapedText(xml, qualifyFormula(cell.formula))
     else:

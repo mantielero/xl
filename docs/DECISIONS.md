@@ -1779,3 +1779,17 @@ the code.
   dynamic-array functions. Defaulting the prefix on matches libxlsxwriter/
   xlsxwriter behaviour and needs no user action; the opt-out preserves exact
   text for callers who manage prefixes themselves.
+
+## 2026-12-01 — Phase 7.3a CSE array-formula writing
+
+- **Decision:** Legacy CSE array formulas are written as
+  `<f t="array" ref="...">` via `arrayFormulaCell`/`textArrayFormulaCell`, with
+  `arrayRef` validated as a plain `A1`/`A1:B2` range. The legacy path parses
+  `t="array"` and `ref` into `XlCell.formulaIsArray`/`formulaRef` and emits them
+  on save, and structural edits rewrite `formulaRef` with the reference engine.
+- **Discarded alternative:** keep the writer's plain `<f>` and leave the legacy
+  cell model unaware of array metadata. That silently dropped `t="array"`/`ref`
+  on any unrelated edit, turning a working array formula into a normal formula.
+- **Reason:** array formulas must remain arrays across edits and round-trips;
+  preserving the attributes and rewriting the range keeps the file valid and
+  matches what Excel and the licensed fixture produce.

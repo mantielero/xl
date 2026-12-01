@@ -1,5 +1,10 @@
 Unreleased
 ----------
+* Add Phase 7.3a array-formula writing and legacy preservation.
+  `arrayFormulaCell`/`textArrayFormulaCell` write legacy CSE array formulas as
+  `<f t="array" ref="...">`; the legacy path now parses and re-emits
+  `t="array"`/`ref` (fixing silent data loss on unrelated edits) and rewrites
+  the range on structural edits. Tests in `tests/unit/tarrayformula.nim`.
 * Add Phase 7.2 modern-function prefixes. `xl/formula/future.nim` provides the
   `_xlfn.`/`_xlfn._xlws.`/`_xlpm.` tables and `qualifyFormula`/
   `qualifyLambdaParameters`. The streaming writer (option
