@@ -378,3 +378,16 @@ sub-tasks are merged.
   AGENTS record reference rewriting across cell formulas, worksheet DOM ranges,
   defined names, table parts and drawing anchors. `AGENTS.md` marks Phase 7.1
   complete.
+
+### Phase 7.2 — Modern-function prefixes
+
+- [x] **7.2a Prefix engine and table** — `src/xl/formula/future.nim` holds the
+  `_xlfn.` future-function and dynamic-array tables plus the `_xlfn._xlws.`
+  worksheet functions and `_xlpm.` LAMBDA parameters. `qualifyFormula` prefixes
+  recognised calls, is idempotent, and skips string literals, quoted sheet names
+  and structured references; `qualifyLambdaParameters` applies `_xlpm.` to named
+  parameters. Tests in `tests/unit/tfuture.nim`.
+- [x] **7.2b Writer integration** — the streaming writer qualifies cell formulas
+  (option `XlWriteOptions.qualifyFutureFunctions`, default on), data-validation
+  and conditional-formatting formulas; the legacy save path qualifies cell
+  formulas. Tests in `tests/unit/tfuturewriter.nim`.

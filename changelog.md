@@ -1,5 +1,11 @@
 Unreleased
 ----------
+* Add Phase 7.2 modern-function prefixes. `xl/formula/future.nim` provides the
+  `_xlfn.`/`_xlfn._xlws.`/`_xlpm.` tables and `qualifyFormula`/
+  `qualifyLambdaParameters`. The streaming writer (option
+  `qualifyFutureFunctions`, default on) and the legacy save path prefix cell
+  formulas, and data-validation/conditional-formatting formulas are qualified,
+  so Excel no longer shows `#NAME?`.
 * Close Phase 7.1 reference rewriting. Structural edits now also rewrite table
   `ref`/`autoFilter`/`sortState` ranges and drawing `from`/`to` anchors through
   their parts, restoring untouched parts byte-identically. `tests/unit/trefdom.nim`

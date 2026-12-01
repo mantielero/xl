@@ -33,6 +33,8 @@ import xl/protection
 export protection
 import xl/formula/refs
 export refs
+import xl/formula/future
+export future
 
 runnableExamples:
   import std/os

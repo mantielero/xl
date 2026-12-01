@@ -50,6 +50,8 @@ nimcache/
 /tests/unit/trefs
 /tests/unit/trefrewrite
 /tests/unit/trefdom
+/tests/unit/tfuture
+/tests/unit/tfuturewriter
 /tests/integration/tcli
 /tests/integration/tdifferential
 /tests/integration/tdifferential_stream

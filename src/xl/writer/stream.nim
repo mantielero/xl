@@ -34,6 +34,7 @@
 import std/[options, os, strutils, syncio, times]
 import ../reader/stream as readerTypes
 import ../features/imagedims
+import ../formula/future
 import ../richtext
 import ../styles as styleDocument
 import ../zipwriter
@@ -203,6 +204,10 @@ type
       ## Optional open style document to reuse. When set, `registerStyle`
       ## appends formats to this document and `close` writes its styles and
       ## theme parts; the caller must keep the document open until then.
+    qualifyFutureFunctions*: bool = true
+      ## Prefix Excel 2010+ and dynamic-array function names with `_xlfn.` /
+      ## `_xlfn._xlws.` when writing formulas, so Excel does not show `#NAME?`.
+      ## Already-prefixed names are left untouched.
 
   XlWriteCellKind* = enum
     ## Value type of a cell passed to the streaming writer.
@@ -1394,11 +1399,11 @@ proc dataValidationXml(validation: readerTypes.XlDataValidation): string =
   var body = ""
   if validation.formula1.len > 0:
     body.add("<formula1>")
-    addEscapedText(body, validation.formula1)
+    addEscapedText(body, qualifyFormula(validation.formula1))
     body.add("</formula1>")
   if validation.formula2.len > 0:
     body.add("<formula2>")
-    addEscapedText(body, validation.formula2)
+    addEscapedText(body, qualifyFormula(validation.formula2))
     body.add("</formula2>")
   if validation.extensionXml.len > 0:
     validateExtensionXml(validation.extensionXml, "dataValidation")
@@ -1562,7 +1567,7 @@ proc cfRuleXml(rule: readerTypes.XlCfRule): string =
   var body = ""
   for formula in rule.formulas:
     body.add("<formula>")
-    addEscapedText(body, formula)
+    addEscapedText(body, qualifyFormula(formula))
     body.add("</formula>")
   case rule.kind
   of readerTypes.xcfColorScale:
@@ -2618,7 +2623,10 @@ proc writeCell*(writer: XlStreamingWriter, column: int, cell: XlWriteCell) =
   xml.add('>')
   if hasFormula:
     xml.add("<f>")
-    addEscapedText(xml, cell.formula)
+    if writer.options.qualifyFutureFunctions:
+      addEscapedText(xml, qualifyFormula(cell.formula))
+    else:
+      addEscapedText(xml, cell.formula)
     xml.add("</f>")
   case cell.kind
   of wckNumber:

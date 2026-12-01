@@ -112,6 +112,15 @@ it through `openReader` and legacy `load`, and checks wrong/missing passwords
 and diagnosed non-Agile version errors. No encrypted binary fixture is
 committed.
 
+## Modern-function prefixes (Phase 7.2)
+
+`tests/unit/tfuture.nim` checks the `_xlfn.`/`_xlfn._xlws.`/`_xlpm.` tables and
+the `qualifyFormula`/`qualifyLambdaParameters` scanners (idempotency, string and
+structured-reference exclusions). `tests/unit/tfuturewriter.nim` checks that the
+streaming writer (default and opt-out) and the legacy save path emit the prefixes
+for cell formulas, and that data-validation/conditional-formatting formulas are
+qualified.
+
 ## A1 reference rewriting (Phase 7.1)
 
 `tests/unit/trefs.nim` covers the `rewriteFormula`/`rewriteReference` engine:

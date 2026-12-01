@@ -61,6 +61,8 @@ task test, "Run unit and integration tests":
   exec "nim c -r --mm:orc tests/unit/trefs.nim"
   exec "nim c -r --mm:orc tests/unit/trefrewrite.nim"
   exec "nim c -r --mm:orc tests/unit/trefdom.nim"
+  exec "nim c -r --mm:orc tests/unit/tfuture.nim"
+  exec "nim c -r --mm:orc tests/unit/tfuturewriter.nim"
   exec "nim c -r --mm:orc tests/integration/tcli.nim"
   exec "nim c -r --mm:orc tests/integration/tdifferential.nim"
   exec "nim c -r --mm:orc tests/integration/tdifferential_stream.nim"

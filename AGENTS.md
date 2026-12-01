@@ -182,7 +182,7 @@ marked done only when all of its sub-tasks are merged.
 ### Phase 7 — Formulas
 
 - [x] **7.1 Reference rewriting.** Inserting/deleting rows and columns rewrites: cell formulas, merged cells (moved with cells), defined names, conditional-formatting and validation ranges, table `ref`/`autoFilter`/`sortState` ranges, hyperlinks (rebuilt from cells) and drawing `from`/`to` anchors. `xl/formula/refs.nim` provides the engine; legacy insert/delete rewires formulas and worksheet/workbook DOM, restores untouched table/drawing parts byte-identically, clamps shifts at Excel's limits and turns deleted cell targets into `#REF!`. Edge cases (split/collapsed ranges, absolute/relative references, external and other-sheet references) are tested in `tests/unit/trefs.nim`, `tests/unit/trefrewrite.nim` and `tests/unit/trefdom.nim`.
-- [ ] **7.2 Modern-function prefixes** when writing (`_xlfn.`, `_xlfn._xlws.`, `_xlpm.`) with a table maintained in a single file; without them Excel shows `#NAME?`.
+- [x] **7.2 Modern-function prefixes** when writing (`_xlfn.`, `_xlfn._xlws.`, `_xlpm.`) with a table maintained in a single file; without them Excel shows `#NAME?`. `xl/formula/future.nim` holds the tables and `qualifyFormula`/`qualifyLambdaParameters`; both writers and the validation/conditional-formatting serializers apply them (streaming option `qualifyFutureFunctions`, default on). Tests in `tests/unit/tfuture.nim` and `tests/unit/tfuturewriter.nim`.
 - [ ] **7.3 Array formulas and dynamic arrays** (`t="array"`, `cm` attribute, `metadata.xml`).
 - [ ] **7.4 Formula parser:** tokenizer + AST for A1, R1C1, 3D and structured references.
 - [ ] **7.5 `fullCalcOnLoad`** as a write option.

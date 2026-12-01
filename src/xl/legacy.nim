@@ -19,6 +19,7 @@ import std/[strutils, os, tables, options, strscans, strtabs, algorithm,
 import ./cfb
 import ./offcrypto
 import ./formula/refs as formulaRefs
+import ./formula/future as formulaFuture
 
 template `/`(x: string): string =
   '/' & x
@@ -2051,7 +2052,8 @@ proc saveSheetDataExperimental(xw: XlWorkbook, xs: XlSheet, xSheetData: XlNode,
         modified = true
 
       if cell.formula != "":
-        cellChildren.add "<f>" & cell.formula & "</f>"
+        cellChildren.add "<f>" & formulaFuture.qualifyFormula(cell.formula) &
+          "</f>"
         modified = true
 
       if cell.ct == ctInlineStr:
@@ -2124,7 +2126,8 @@ proc saveSheetData(xw: XlWorkbook, xs: XlSheet, xSheetData: XlNode,
         modified = true
 
       if cell.formula != "":
-        discard xCell.addChildXlNode(NsMain\"f", cell.formula)
+        discard xCell.addChildXlNode(NsMain\"f",
+          formulaFuture.qualifyFormula(cell.formula))
         modified = true
 
       if cell.ct == ctInlineStr:

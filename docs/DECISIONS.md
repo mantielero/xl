@@ -1760,3 +1760,22 @@ the code.
 - **Reason:** the parts are now parsed only when an edit actually touches them,
   which keeps the lossless round-trip intact while completing reference
   rewriting for tables and images/charts anchored on the sheet.
+
+## 2026-12-01 — Phase 7.2 modern-function prefixes
+
+- **Decision:** `src/xl/formula/future.nim` holds the function tables taken from
+  the MS-XLSX "future functions" list and the XlsxWriter documentation, split
+  into `_xlfn.` future functions, `_xlfn.` dynamic-array functions and
+  `_xlfn._xlws.` worksheet functions, plus `_xlpm.` LAMBDA parameters.
+  `qualifyFormula` prefixes recognised calls via a token-aware scan (skipping
+  string literals, quoted sheet names, structured references and already-prefixed
+  names). It is applied to cell formulas in both writers and to
+  data-validation/conditional-formatting formulas. The streaming option
+  `qualifyFutureFunctions` defaults to on; the legacy path always qualifies.
+- **Discarded alternative:** a full formula parser (Phase 7.4) to rewrite
+  function names. A name scanner that only acts on `NAME(` is sufficient and
+  keeps the writer constant-time.
+- **Reason:** without the prefix Excel shows `#NAME?` for Excel 2010+ and
+  dynamic-array functions. Defaulting the prefix on matches libxlsxwriter/
+  xlsxwriter behaviour and needs no user action; the opt-out preserves exact
+  text for callers who manage prefixes themselves.
