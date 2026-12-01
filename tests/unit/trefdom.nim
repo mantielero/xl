@@ -62,4 +62,53 @@ block: # defined-name ranges pointing at the edited sheet are rewritten
   doAssert "Sheet!$1:$1" in xml
   removeFile(path)
 
+block: # table part ref and autoFilter range are rewritten
+  let path = copyFixture("tests/fixtures/rust_xlsxwriter/table01.xlsx", "tbl")
+  let wb = load(path)
+  let ws = wb["Sheet1"]
+  ws.insertRow(0, 2)            # table C3:F13 -> C5:F15
+  wb.save(path)
+
+  let xml = readPart(path, "xl/tables/table1.xml")
+  doAssert "ref=\"C5:F15\"" in xml
+  doAssert "ref=\"C3:F13\"" notin xml
+  removeFile(path)
+
+block: # table part is preserved untouched when nothing shifts
+  let path = copyFixture("tests/fixtures/rust_xlsxwriter/table01.xlsx", "tbl2")
+  let before = readPart(path, "xl/tables/table1.xml")
+  let wb = load(path)
+  let ws = wb["Sheet1"]
+  ws.insertCol(8, 1)            # shift a column far right of the table
+  wb.save(path)
+  let after = readPart(path, "xl/tables/table1.xml")
+  doAssert after == before
+  removeFile(path)
+
+block: # drawing anchors shift with inserted rows and columns
+  let path = copyFixture("tests/fixtures/libxlsxwriter/image04.xlsx", "drw")
+  let wb = load(path)
+  let ws = wb["Sheet1"]
+  ws.insertRow(0, 2)            # from row 8 -> 10, to row 9 -> 11
+  ws.insertCol(0, 1)            # from/to col 4 -> 5
+  wb.save(path)
+
+  let xml = readPart(path, "xl/drawings/drawing1.xml")
+  doAssert "<xdr:row>10</xdr:row>" in xml
+  doAssert "<xdr:row>11</xdr:row>" in xml
+  doAssert "<xdr:col>5</xdr:col>" in xml
+  doAssert "<xdr:row>8</xdr:row>" notin xml
+  removeFile(path)
+
+block: # drawing part is preserved untouched when nothing shifts
+  let path = copyFixture("tests/fixtures/libxlsxwriter/image04.xlsx", "drw2")
+  let before = readPart(path, "xl/drawings/drawing1.xml")
+  let wb = load(path)
+  let ws = wb["Sheet1"]
+  ws.insertCol(20, 1)           # far right of the anchor
+  wb.save(path)
+  let after = readPart(path, "xl/drawings/drawing1.xml")
+  doAssert after == before
+  removeFile(path)
+
 echo "trefdom: ok"

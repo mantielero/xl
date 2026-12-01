@@ -47,6 +47,8 @@ const
   TypeOfficeDocument = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"
   TypeCoreProperties = "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties"
   TypeExtendedProperties = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties"
+  TypeTable = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/table"
+  TypeDrawing = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing"
 
   MimeXml = "application/xml"
   MimeWorksheet = "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"
@@ -3544,6 +3546,117 @@ proc rewriteSheetRanges(xs: XlSheet, edit: formulaRefs.XlRefEdit) =
     xCf.rewriteSqref("sqref", edit)
     xCf.rewriteFormulaNodes(edit, xs.name)
 
+proc normalizePartPath(path: string): string =
+  ## Collapse `.` and `..` segments in a package part path.
+  var parts: seq[string]
+  for segment in path.split('/'):
+    case segment
+    of "", ".":
+      discard
+    of "..":
+      if parts.len > 0:
+        parts.setLen(parts.len - 1)
+    else:
+      parts.add segment
+  result = parts.join("/")
+
+proc rewriteTableParts(xs: XlSheet, edit: formulaRefs.XlRefEdit) =
+  ## Rewrite `<table ref>` and its `<autoFilter>`/`<sortState>` ranges in the
+  ## table parts referenced by the edited sheet.
+  if xs.workbook.isNil:
+    return
+  for rel in xs.rels.values:
+    if rel.external or rel.typ != TypeTable:
+      continue
+    let target = normalizePartPath(rel.target)
+    if target notin xs.workbook.contents:
+      continue
+    let obj = xs.workbook.contents[target]
+    let originalRaw = obj.raw
+    obj.parse()
+    if obj.xn.isNil:
+      continue
+    var changed = false
+    for attrName in ["ref"]:
+      let value = obj.xn[attrName]
+      if value.len > 0:
+        let rewritten = formulaRefs.rewriteReference(value, edit)
+        if rewritten != value:
+          obj.xn[attrName] = rewritten
+          changed = true
+    for tagName in ["autoFilter", "sortState"]:
+      if obj.xn.hasChild(NsMain\tagName, xChild):
+        let value = xChild["ref"]
+        if value.len > 0:
+          let rewritten = formulaRefs.rewriteReference(value, edit)
+          if rewritten != value:
+            xChild["ref"] = rewritten
+            changed = true
+    if not changed and originalRaw.len > 0:
+      # Nothing moved; keep the original bytes untouched.
+      obj.xn = nil
+      obj.raw = originalRaw
+
+proc shiftAnchorIndex(value: int, edit: formulaRefs.XlRefEdit,
+                      limit: int): int =
+  ## Shift a zero-based anchor row/column. A coordinate inside a deleted range
+  ## collapses to the deletion point (anchors cannot vanish).
+  case edit.operation
+  of formulaRefs.xroInsert:
+    result = if value >= edit.at: value + edit.count else: value
+  of formulaRefs.xroDelete:
+    if value < edit.at: result = value
+    elif value >= edit.at + edit.count: result = value - edit.count
+    else: result = edit.at
+  if result > limit: result = limit
+
+proc rewriteAnchorChildren(xNode: XlNode, target: string, edit: formulaRefs.XlRefEdit,
+                           limit: int): bool =
+  ## Rewrite the `<col>` or `<row>` children of a `from`/`to` anchor element.
+  for child in xNode.children:
+    if child.tag.name == target:
+      let text = child.innerText
+      try:
+        let value = parseInt(text)
+        let shifted = shiftAnchorIndex(value, edit, limit)
+        if shifted != value:
+          child.setInnerText($shifted)
+          result = true
+      except ValueError:
+        discard
+
+proc rewriteDrawingAnchors(xNode: XlNode, edit: formulaRefs.XlRefEdit): bool =
+  ## Recurse through a drawing part and shift `from`/`to` anchor coordinates.
+  let target = if edit.axis == formulaRefs.xraRow: "row" else: "col"
+  let limit = if edit.axis == formulaRefs.xraRow: 1_048_575 else: 16_383
+  for child in xNode.children:
+    let name = child.tag.name
+    if name == "from" or name == "to":
+      result = child.rewriteAnchorChildren(target, edit, limit) or result
+    else:
+      result = child.rewriteDrawingAnchors(edit) or result
+
+proc rewriteDrawingParts(xs: XlSheet, edit: formulaRefs.XlRefEdit) =
+  ## Rewrite `from`/`to` anchor coordinates in the drawing parts referenced by
+  ## the edited sheet.
+  if xs.workbook.isNil:
+    return
+  for rel in xs.rels.values:
+    if rel.external or rel.typ != TypeDrawing:
+      continue
+    let target = normalizePartPath(rel.target)
+    if target notin xs.workbook.contents:
+      continue
+    let obj = xs.workbook.contents[target]
+    let originalRaw = obj.raw
+    obj.parse()
+    if obj.xn.isNil:
+      continue
+    let changed = obj.xn.rewriteDrawingAnchors(edit)
+    if not changed and originalRaw.len > 0:
+      obj.xn = nil
+      obj.raw = originalRaw
+
 proc rewriteDefinedNames(xs: XlSheet, edit: formulaRefs.XlRefEdit) =
   ## Rewrite range references in the workbook `<definedNames>` block for names
   ## that point at the edited sheet. Names qualified with another sheet are left
@@ -3567,6 +3680,8 @@ proc rewriteFormulas(xs: XlSheet, edit: formulaRefs.XlRefEdit) =
       cell.formula = formulaRefs.rewriteFormula(cell.formula, edit, xs.name)
   xs.rewriteSheetRanges(edit)
   xs.rewriteDefinedNames(edit)
+  xs.rewriteTableParts(edit)
+  xs.rewriteDrawingParts(edit)
 
 proc insertRow*(xs: XlSheet, at: int, count = 1) =
   ## Insert empty rows into a sheet.

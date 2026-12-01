@@ -1,10 +1,14 @@
 Unreleased
 ----------
+* Close Phase 7.1 reference rewriting. Structural edits now also rewrite table
+  `ref`/`autoFilter`/`sortState` ranges and drawing `from`/`to` anchors through
+  their parts, restoring untouched parts byte-identically. `tests/unit/trefdom.nim`
+  covers tables and drawings; AGENTS marks Phase 7.1 complete.
 * Add Phase 7.1c DOM range rewriting. Structural edits also rewrite
   data-validation and conditional-formatting `sqref`/formula ranges and
   sheet-scoped defined names; shifts clamp at Excel's row/column limits.
   `tests/unit/trefdom.nim` covers the licensed fixtures. Table parts and drawing
-  anchors stay opaque.
+  anchors follow in 7.1d/e.
 * Add Phase 7.1a/b formula reference rewriting. `xl/formula/refs.nim` exposes
   `rewriteFormula`/`rewriteReference` plus the `XlRefEdit` descriptor, and
   legacy `insertRow`/`deleteRow`/`insertCol`/`deleteCol` now rewrite the

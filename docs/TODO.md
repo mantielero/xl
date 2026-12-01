@@ -364,6 +364,17 @@ sub-tasks are merged.
   rebuilt from cells on save, so they need no rewrite. Tests in
   `tests/unit/trefdom.nim` use the licensed data-validation, conditional-
   formatting and hidden-sheets fixtures. Merged ranges move with cells; table
-  parts and drawing anchors stay opaque (see 7.1d).
-- [ ] **7.1d Documentation closeout** — COMPAT, PARITY, DECISIONS, CHANGELOG and
-  AGENTS when Phase 7.1 is complete.
+  parts and drawing anchors are covered by 7.1d and 7.1e.
+- [x] **7.1d Table part references** — structural edits rewrite `<table ref>`,
+  its `<autoFilter>` and `<sortState>` ranges in the `tableN.xml` parts reached
+  through the sheet relationships. The parts stay byte-identical when nothing
+  shifts. Tests in `tests/unit/trefdom.nim` use the licensed table fixture.
+- [x] **7.1e Drawing anchors** — structural edits shift `from`/`to` anchor
+  `<row>`/`<col>` coordinates in `drawingN.xml` parts; a coordinate inside a
+  deleted range collapses to the deletion point and shifts clamp at Excel's
+  limits. The parts stay byte-identical when nothing shifts. Tests in
+  `tests/unit/trefdom.nim` use the licensed image fixture.
+- [x] **7.1f Documentation closeout** — COMPAT, PARITY, DECISIONS, CHANGELOG and
+  AGENTS record reference rewriting across cell formulas, worksheet DOM ranges,
+  defined names, table parts and drawing anchors. `AGENTS.md` marks Phase 7.1
+  complete.

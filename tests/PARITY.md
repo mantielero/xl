@@ -121,8 +121,9 @@ external/other-sheet exclusions, edit validation and clamping at Excel's
 row/column limits. `tests/unit/trefrewrite.nim` checks that legacy insert/delete
 rewrite the formulas of the edited sheet and that the result survives a
 save/load round-trip. `tests/unit/trefdom.nim` checks that data-validation and
-conditional-formatting `sqref`/formula ranges and sheet-scoped defined names are
-rewritten in the licensed fixtures.
+conditional-formatting `sqref`/formula ranges, sheet-scoped defined names, table
+`ref`/`autoFilter` ranges and drawing `from`/`to` anchors are rewritten in the
+licensed fixtures, and that untouched table/drawing parts stay byte-identical.
 
 ## Sheet and workbook protection (Phase 6.2)
 

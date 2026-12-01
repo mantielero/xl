@@ -1744,3 +1744,19 @@ the code.
   scanning raw bytes risks corrupting unknown content, so they stay opaque.
 - **Reason:** the DOM already round-trips unknown content losslessly, so touching
   only the known range attributes keeps edits safe and byte-stable elsewhere.
+
+## 2026-12-01 — Phase 7.1d/e opaque part rewriting (tables, drawings)
+
+- **Decision:** Structural edits also reach the `tableN.xml` and `drawingN.xml`
+  parts through the sheet relationships. Table parts get `<table ref>`,
+  `<autoFilter ref>` and `<sortState ref>` rewritten; drawing parts get
+  `from`/`to` anchor `<row>`/`<col>` coordinates shifted. A drawing coordinate
+  inside a deleted range collapses to the deletion point (anchors cannot
+  vanish), and shifts clamp at Excel's limits. When nothing changes, the part's
+  original raw bytes are restored so it stays byte-identical.
+- **Discarded alternative:** scanning the raw part bytes with string search.
+  Parsing with the existing DOM round-trips unknown content losslessly and
+  avoids corrupting attribute ordering or text outside the ranges.
+- **Reason:** the parts are now parsed only when an edit actually touches them,
+  which keeps the lossless round-trip intact while completing reference
+  rewriting for tables and images/charts anchored on the sheet.
