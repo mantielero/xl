@@ -12,15 +12,15 @@ Extend `khchen/xl` (https://github.com/khchen/xl; a pure Nim library to read, cr
 4. **Rich functionality**: full styles, panes, validation, conditional formatting, tables, images, charts (preserve first, create later).
 5. **Formulas**: correct reading/writing; evaluator only as a separate package.
 
-### 1.1 Reference code (upstream)
+### 1.1 Reference code (upstream baseline)
 
-The original project is copied to **`upstream/xl/`** (origin: https://github.com/khchen/xl). It is the **baseline and source of truth for the current state**:
+The baseline is the commit this repository was forked from (origin: https://github.com/khchen/xl). There is **no** `upstream/xl/` working copy: the fork is at the repository root and the original sources live in Git history. The exact commit is recorded in **`upstream/BASELINE.md`**:
 
-- `upstream/xl/` is **read-only**: do not modify, reformat or delete it. If a change is needed, make it in `src/`.
-- The evolved library lives in `src/`. You may **reuse and adapt code from `upstream/xl/`** when building `src/`, keeping the original attribution and license (check `upstream/xl/LICENSE` and copy the copyright notice to `NOTICE`/headers where appropriate).
-- Benchmarks and parity tests always compare `src/` against the baseline compiled from `upstream/xl/` (for example with `--path:upstream/xl/src`; verify the real path of its source code before using it).
-- If upstream is updated, do not merge it automatically: record in `docs/DECISIONS.md` which upstream commit is the baseline (write the hash in `upstream/BASELINE.md`) and which changes are absorbed.
-- Its current public API is the compatibility contract (rule 5 of section 2): the Phase 0 tests must pin it (behavioural *golden tests*) before refactoring.
+- The baseline is **read-only in effect**: do not rewrite the frozen public API. Inspect the original sources with `git show <hash>:<path>` (see `upstream/BASELINE.md`); do not add a separate copy.
+- The evolved library lives in `src/` (public re-exports in `src/xl.nim`) with `xl.nim` kept at the root for compatibility. Reuse and adapt baseline code while keeping the original attribution and license (check the fork's `license.txt`/`NOTICE`).
+- Benchmarks and parity tests compare `src/` against the frozen API in `tests/contract/` (golden tests) and against Excel-authored fixtures in `tests/fixtures/`.
+- If upstream changes, do not merge it automatically: record the new baseline commit in `upstream/BASELINE.md` and the rationale in `docs/DECISIONS.md`.
+- The baseline public API is the compatibility contract (rule of section 2): `tests/contract/tgolden.nim` pins it (behavioural *golden tests*).
 
 ## 2. Agent rules (mandatory)
 
@@ -39,33 +39,44 @@ The original project is copied to **`upstream/xl/`** (origin: https://github.com
 ## 3. Target repository structure
 
 ```
-upstream/
-  xl/                         # copy of https://github.com/khchen/xl (READ-ONLY, baseline)
-  BASELINE.md                 # upstream commit/version used as baseline
-xl.nimble
+xl.nim, xl.nimble            # public entry point and package definition
 src/
   xl.nim                      # re-exports the public API
   xl/
-    zipio/                    # ZIP reading/writing (streaming, ZIP64)
-    opc/                      # [Content_Types], .rels, parts, dirty tracking
+    legacy.nim                # original DOM-based reader/writer (public API contract)
+    zipio.nim zipdeflate.nim zipwriter.nim   # ZIP reading/writing (streaming, ZIP64)
+    opc.nim                   # [Content_Types], .rels, parts, dirty tracking
     xmlio/
       tokenizer.nim           # DOM-free pull tokenizer (critical path)
       spandom.nim             # span-based DOM for small parts
-      writer.nim              # buffer-based XML writing with escaping
-    model/                    # workbook, sheet, cell, styles, names...
-    reader/                   # streaming reader + full reader
-    writer/                   # streaming writer + full writer
-    features/                 # validation, condfmt, tables, drawing, chart...
-    formula/                  # tokenizer/AST/refs/_xlfn
-    util/                     # dates, A1/R1C1, autofit, numbers
+    private/
+      xn.nim                  # small editable DOM (nodes, namespaces, escaping)
+      fastfloat.nim           # number parsing
+    reader/
+      stream.nim reader.nim   # streaming reader + metadata passes
+      parallel.nim            # per-sheet parallel reads
+    writer/
+      stream.nim writer.nim   # streaming writer
+      styles.nim limits.nim numbers.nim   # format registry, limits, float formatting
+    features/
+      imagedims.nim           # image header dimensions
+    formula/
+      refs.nim                # A1 reference rewriting for structural edits (7.1)
+      future.nim              # _xlfn./_xlws./_xlpm. tables and qualification (7.2)
+    util/
+      autofit.nim             # column/row autofit
+    styles.nim richtext.nim typemap.nim protection.nim   # styles doc, rich text, typed mapping, hash helpers
+    cfb.nim offcrypto.nim     # MS-OFFCRYPTO Agile encrypted reading (6.1)
 tests/
-  unit/  integration/  roundtrip/  fuzz/  fixtures/
+  unit/  integration/  contract/  dates/  fixtures/
 bench/                        # reproducible benchmarks + comparison scripts
 docs/
   AUDIT.md  DECISIONS.md  COMPAT.md  TODO.md
 tools/
-  xl_cli.nim                  # info, dump, to-csv, diff, validate
+  xl_cli.nim xmlcmp.nim       # CLI (info/dump/to-csv/diff/validate) and XML parity harness
 ```
+
+This tree reflects the current layout; it was consolidated onto the new core in Phase 1.5 without changing the legacy public API.
 
 Move the existing code into this structure gradually (with re-exports), not all at once.
 
@@ -74,10 +85,11 @@ Move the existing code into this structure gradually (with re-exports), not all 
 Adjust if the project already defines others; document any change in `docs/DECISIONS.md`.
 
 ```bash
-nimble test                                    # unit and integration tests
-nim c -r -d:release --mm:orc tests/unit/ttokenizer.nim
-nim c -d:release --mm:orc --threads:on bench/bench_read.nim
-nim c -d:danger --mm:orc --threads:on bench/bench_read.nim   # final measurement
+nimble test                                      # unit and integration tests
+nimble testCompat                                # OS-compatibility smoke suite (Windows/macOS CI)
+nim c -r --mm:orc tests/unit/txmlio.nim          # one suite (e.g. tokenizer/DOM)
+nim c -d:release --mm:orc --threads:on bench/nim/bench_read_xl.nim
+nim c -d:danger --mm:orc --threads:on bench/nim/bench_read_xl.nim   # final measurement
 ```
 
 Also compile the tests with `--mm:orc` and with `-d:useMalloc` + sanitizers (`--passC:-fsanitize=address,undefined --passL:-fsanitize=address,undefined`) in the security CI job.
@@ -198,13 +210,13 @@ marked done only when all of its sub-tasks are merged.
 
 ## 8. Exit criteria per milestone
 
-| Milestone | Phases | Considered done when |
-|---|---|---|
-| 1 | 0–1 | Lossless round-trip of the corpus; tokenizer/ZIP fuzzing with no crashes; baseline benchmarks published |
-| 2 | 2 | Reading 1M × 10 with bounded RAM; differentials OK with calamine/openpyxl |
-| 3 | 3–4 | Writing 1M × 10 in constant memory; XML parity with Excel files; files open cleanly in LibreOffice |
-| 4 | 5 | Styles, panes, validation, conditional formatting, tables and images verified; charts and macros preserved on edit |
-| 5 | 6–7 | Encrypted-file reading; reference rewriting; `_xlfn` prefixes |
+| Milestone | Phases | Considered done when | Status |
+|---|---|---|---|
+| 1 | 0–1 | Lossless round-trip of the corpus; tokenizer/ZIP fuzzing with no crashes; baseline benchmarks published | Done |
+| 2 | 2 | Reading 1M × 10 with bounded RAM; differentials OK with calamine/openpyxl | Done |
+| 3 | 3–4 | Writing 1M × 10 in constant memory; XML parity with Excel files; files open cleanly in LibreOffice | Done |
+| 4 | 5 | Styles, panes, validation, conditional formatting, tables and images verified; charts and macros preserved on edit | Done |
+| 5 | 6–7 | Encrypted-file reading; reference rewriting; `_xlfn` prefixes | In progress — 6.1, 6.2, 7.1, 7.2 and 7.3a done; 7.3b (dynamic arrays) and 7.4–7.6 (formula parser, `fullCalcOnLoad`, `xl_calc`) remain |
 
 ## 9. Code style and documentation
 
@@ -227,5 +239,5 @@ marked done only when all of its sub-tasks are merged.
 1. Does `zippy` allow incremental reading or mmap? If not, own inflate or a contribution to zippy?
 2. Which XML parser does `xl` use today and how much of the current performance is due to it?
 3. Which of the listed features already exist (for example freeze panes) and with what fidelity?
-4. License of `upstream/xl/` (check `upstream/xl/LICENSE`) and compatibility with the planned fixtures and dependencies?
+4. License of the baseline (check the fork's `license.txt`; the sources are in Git history per `upstream/BASELINE.md`) and compatibility with the planned fixtures and dependencies?
 5. Minimum supported Nim (version and memory managers supported)?
