@@ -104,6 +104,14 @@ Raw worksheet fragments (`mergeCells`, `tableParts`) are written verbatim by
 `conditionalFormatting`. The parity tests assert that the fixture's elements
 are emitted unchanged and placed correctly relative to `sheetData`.
 
+## Encrypted OOXML (Phase 6.1)
+
+Phase 6.1 covers MS-OFFCRYPTO Agile (4.4) reading, not XML emission parity.
+`tests/unit/tencrypted.nim` generates an Agile-encrypted CFB in-test, decrypts
+it through `openReader` and legacy `load`, and checks wrong/missing passwords
+and diagnosed non-Agile version errors. No encrypted binary fixture is
+committed.
+
 ## Result of the comparison
 
 The content-type test found a real mismatch: the writer used

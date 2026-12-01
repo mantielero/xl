@@ -322,6 +322,6 @@ sub-tasks are merged.
   enforces a decrypted package size limit and fails with typed crypto errors.
   `tests/unit/tencrypted.nim` covers non-CFB input, missing required CFB streams
   and wrong/missing passwords. Dedicated fuzz targets remain future work.
-- [ ] **6.1d Documentation closeout** — update `docs/COMPAT.md`,
-  `tests/PARITY.md`, `docs/DECISIONS.md`, `changelog.md` and `AGENTS.md` when
-  Phase 6.1 scope is complete.
+- [x] **6.1d Documentation closeout** — `docs/COMPAT.md`, `tests/PARITY.md`,
+  `docs/DECISIONS.md`, `changelog.md` and `AGENTS.md` record Agile 4.4 read
+  support, clear diagnosed non-Agile errors, and hardening limits.

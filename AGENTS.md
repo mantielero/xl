@@ -176,7 +176,7 @@ marked done only when all of its sub-tasks are merged.
 
 ### Phase 6 — Advanced security and encryption
 
-- [ ] **6.1 Reading password-encrypted files** (MS-OFFCRYPTO: CFB container + agile AES encryption). Evaluate cryptographic dependencies (e.g. `nimcrypto`) and justify the choice in `DECISIONS.md`.
+- [x] **6.1 Reading password-encrypted files** (MS-OFFCRYPTO: CFB container + agile AES encryption). `nimcrypto` is the pure Nim dependency; Agile 4.4 packages can be read via `openPackage`/`openReader`/`load` with `password`. Non-Agile MS-OFFCRYPTO versions fail with a clear diagnosed `XlCryptoFormatError`. Standard/CryptoAPI decryption is not implemented.
 - [ ] **6.2 Sheet and workbook protection** (legacy hash and SHA-512).
 
 ### Phase 7 — Formulas

@@ -1,5 +1,8 @@
 Unreleased
 ----------
+* Close Phase 6.1 encrypted OOXML reading docs. COMPAT, PARITY, TODO, DECISIONS
+  and AGENTS record Agile 4.4 read support, diagnosed non-Agile version errors
+  and hardening limits.
 * Harden Phase 6.1 encrypted reading. CFB and decrypted package paths enforce
   size/chain limits and malformed encrypted containers fail with typed errors;
   `tests/unit/tencrypted.nim` covers missing streams and invalid inputs.

@@ -81,10 +81,12 @@ limits or only as raw XML; **No** = no API; **N/A** = not a read/write feature.
   tables and the remaining chart customisations (Phase 5).
 - Encryption: MS-OFFCRYPTO Agile (4.4) password-encrypted OOXML packages can be
   read via `openReader(..., XlReaderOptions(password: ...))`, `openPackage(...,
-  password: ...)` and legacy `load(..., password: ...)` (Phase 6.1a). Non-Agile
-  MS-OFFCRYPTO versions are rejected with a clear `XlCryptoFormatError`
-  (6.1b); Standard/CryptoAPI decryption, write/encryption, and sheet/workbook
-  protection remain pending (6.1c–6.2).
+  password: ...)` and legacy `load(..., password: ...)` (Phase 6.1a).
+  Non-Agile MS-OFFCRYPTO versions are rejected with a clear
+  `XlCryptoFormatError` including the detected major.minor version (6.1b).
+  CFB/decrypted-package size and chain limits are enforced (6.1c).
+  Standard/CryptoAPI decryption, write/encryption, and sheet/workbook
+  protection remain pending (6.2).
 - Reference rewriting after structural edits, `_xlfn.` prefixes, dynamic arrays
   and the formula evaluator (Phase 7). The evaluator belongs to a separate
   `xl_calc` package and is not part of the core.
