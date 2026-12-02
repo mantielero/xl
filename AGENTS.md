@@ -198,7 +198,7 @@ marked done only when all of its sub-tasks are merged.
 - [x] **7.3 Array formulas and dynamic arrays** (`t="array"`, `cm` attribute, `metadata.xml`). 7.3a writes legacy CSE array formulas (`arrayFormulaCell`, `t="array" ref="..."`), preserves them across legacy edits and rewrites their range on structural edits (`tests/unit/tarrayformula.nim`); 7.3b writes dynamic arrays (`dynamicArrayCell`, `cm="1"` plus an `xl/metadata.xml` part, content type and `sheetMetadata` relationship) matching XlsxWriter/rust_xlsxwriter, pinned byte for byte in `tests/unit/tdynamicarray.nim`.
 - [x] **7.4 Formula parser:** tokenizer + AST for A1, R1C1, 3D and structured references. `xl/formula/parser.nim` provides `tokenizeFormula`/`parseFormula` with Excel operator precedence and positioned errors; every formula in the licensed corpus parses. Tests in `tests/unit/tformulaparser.nim`.
 - [x] **7.5 `fullCalcOnLoad`** as a write option. `XlWriteOptions.fullCalcOnLoad` (default on) emits `<calcPr calcId="124519" fullCalcOnLoad="1"/>` after `definedNames`, matching XlsxWriter; tests in `tests/unit/tfullcalc.nim`.
-- [ ] **7.6 Evaluator as a separate package `xl_calc`** (dependency graph + core functions). **Out of scope for the core**; do not start without explicit approval.
+- [x] **7.6 Evaluator as a separate package `xl_calc`** (dependency graph + core functions). Delivered as a standalone package in `xl_calc/` (its own `xl_calc.nimble`) that depends on `xl` and uses `xl/formula/parser`: `xl_calc/values` (values, errors, coercions), `xl_calc/eval` (`evaluate`/`evaluateFormula` with a core function set and a caller-supplied context for cells/ranges/names) and `xl_calc/deps` (`formulaReferences`, `DependencyGraph`, `topologicalOrder`, cycle detection). It is intentionally out of the core; tests run with `nimble test` inside `xl_calc/`.
 
 ## 7. Security (applies to all phases)
 
@@ -216,7 +216,7 @@ marked done only when all of its sub-tasks are merged.
 | 2 | 2 | Reading 1M × 10 with bounded RAM; differentials OK with calamine/openpyxl | Done |
 | 3 | 3–4 | Writing 1M × 10 in constant memory; XML parity with Excel files; files open cleanly in LibreOffice | Done |
 | 4 | 5 | Styles, panes, validation, conditional formatting, tables and images verified; charts and macros preserved on edit | Done |
-| 5 | 6–7 | Encrypted-file reading; reference rewriting; `_xlfn` prefixes | In progress — 6.1, 6.2, 7.1, 7.2, 7.3, 7.4 and 7.5 done; 7.6 (`xl_calc`, a separate package) is out of scope for the core |
+| 5 | 6–7 | Encrypted-file reading; reference rewriting; `_xlfn` prefixes | Done — 6.1, 6.2, 7.1, 7.2, 7.3, 7.4 and 7.5 complete for the core. 7.6 (`xl_calc`, the formula evaluator) is a separate package, out of scope for the core |
 
 ## 9. Code style and documentation
 

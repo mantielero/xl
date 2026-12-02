@@ -437,3 +437,22 @@ sub-tasks are merged.
   `definedNames` block. The fragment matches jmcnamara/XlsxWriter byte for byte.
   Tests in `tests/unit/tfullcalc.nim` cover the default, the opt-out and the
   schema position.
+
+### Phase 7.6 — Evaluator package `xl_calc`
+
+- [x] **7.6a Values and coercions** — `xl_calc/src/xl_calc/values.nim` defines
+  `XlValue` (empty, number, string, boolean, error, array), the Excel error
+  codes and Excel-style coercions (`toNumber`, `toText`, `toBool`, `compare`,
+  `equals`) and operators (`+ - * / ^`, unary minus, `%`, `&`). Tests in
+  `xl_calc/tests/tvalues.nim`.
+- [x] **7.6b Evaluator** — `xl_calc/src/xl_calc/eval.nim` walks the
+  `xl/formula/parser` AST through `evaluate`/`evaluateFormula`, resolving cells,
+  ranges and names through `XlCalcContext`, with a core arithmetic/logic/text/
+  math/statistics function set (array-aware `SUM`/`AVERAGE`/`MIN`/`MAX`/…).
+  Tests in `xl_calc/tests/teval.nim`.
+- [x] **7.6c Dependency graph** — `xl_calc/src/xl_calc/deps.nim` exposes
+  `formulaReferences`, `DependencyGraph`, `addDependency`, `dependenciesOf` and
+  `topologicalOrder` (with cycle detection). Tests in `xl_calc/tests/tdeps.nim`.
+- [x] **7.6d Package** — `xl_calc/xl_calc.nimble` (`requires "xl"`), a
+  `readme.md`, and a `nimble test` task. It is a separate package, out of the
+  `xl` core.

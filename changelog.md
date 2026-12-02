@@ -1,5 +1,11 @@
 Unreleased
 ----------
+* Add Phase 7.6 evaluator package `xl_calc`. A standalone package under
+  `xl_calc/` (its own `xl_calc.nimble`) builds on `xl/formula/parser`:
+  `xl_calc/values` (values and coercions), `xl_calc/eval` (`evaluate`/
+  `evaluateFormula` with a core function set and an `XlCalcContext` for
+  cells/ranges/names) and `xl_calc/deps` (dependency graph and topological
+  order). It is out of the `xl` core.
 * Add Phase 7.4 formula parser. `xl/formula/parser.nim` provides
   `tokenizeFormula` and `parseFormula` for numbers, strings, booleans, errors,
   A1/R1C1/3D/external/structured references, function calls and array constants,

@@ -77,3 +77,8 @@ nimcache/
 /bench/__pycache__/
 /bench/results.json
 /bench/rust/target/
+
+# xl_calc test binaries
+/xl_calc/tests/tvalues
+/xl_calc/tests/teval
+/xl_calc/tests/tdeps

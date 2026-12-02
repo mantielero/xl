@@ -86,9 +86,10 @@ limits or only as raw XML; **No** = no API; **N/A** = not a read/write feature.
   `XlCryptoFormatError` including the detected major.minor version (6.1b).
   CFB/decrypted-package size and chain limits are enforced (6.1c).
   Standard/CryptoAPI decryption and write/encryption remain pending.
-- Reference rewriting after structural edits, `_xlfn.` prefixes, dynamic arrays
-  and the formula evaluator (Phase 7). The evaluator belongs to a separate
-  `xl_calc` package and is not part of the core.
+- Nothing pending inside the core: reference rewriting, `_xlfn.` prefixes,
+  dynamic arrays, the formula parser and `fullCalcOnLoad` are implemented
+  (Phase 7). The formula evaluator lives in the separate `xl_calc` package
+  (`xl_calc/values`, `xl_calc/eval`, `xl_calc/deps`); see `xl_calc/readme.md`.
 
 ## Executable examples
 

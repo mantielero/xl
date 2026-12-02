@@ -1840,3 +1840,20 @@ the code.
   handling, R1C1, structured references) that the earlier regex-style rewriting
   cannot provide. The corpus confirms the parser accepts every real formula used
   by the licensed fixtures.
+
+## 2026-12-01 — Phase 7.6 evaluator as a separate package `xl_calc`
+
+- **Decision:** The formula evaluator ships as a standalone package under
+  `xl_calc/` with its own `xl_calc.nimble` that `requires "xl"`. It consumes the
+  read-only `xl/formula/parser` AST and provides `values` (XlValue, error codes,
+  coercions and operators), `eval` (`evaluate`/`evaluateFormula` with a core
+  function set and a caller-supplied `XlCalcContext` for cells/ranges/names) and
+  `deps` (reference collection, dependency graph, `topologicalOrder`, cycle
+  detection). It is not imported by the `xl` core.
+- **Discarded alternative:** embedding the evaluator in `xl`. Evaluation is a
+  large, evolving surface (function library, array semantics) and must not grow
+  the core's public API or dependencies; the plan keeps it separate.
+- **Reason:** the parser and evaluator serve different users. A spreadsheet
+  writer only needs parsing and reference analysis; only applications that must
+  compute results in Nim need evaluation, so keeping it opt-in avoids coupling
+  and keeps the core small.
