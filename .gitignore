@@ -62,6 +62,7 @@ nimcache/
 /tests/integration/tparallel
 /tests/integration/tparity
 /tests/integration/troundtrip
+/tests/integration/tformulacorpus
 /tests/integration/tstream
 /tests/contract/tgolden
 /tests/contract/tsrc

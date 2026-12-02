@@ -425,8 +425,10 @@ sub-tasks are merged.
 - [x] **7.4b AST** — `parseFormula` builds a small expression tree with Excel
   operator precedence (comparison, `&`, `+`/`-`, `*`/`/`, `^`, and the space
   intersection operator), unary `-`/`+`/`@`, postfix `%`, function calls, nested
-  parentheses and `{...}` array constants. Errors carry a source position. Every
-  formula in the licensed corpus parses without error.
+  parentheses and `{...}` array constants. Errors carry a source position.
+  `tests/integration/tformulacorpus.nim` opens every fixture in
+  `reference.json` with the streaming reader and parses every formula cell
+  (25 fixtures, 113 formulas) with no error.
 
 ### Phase 7.5 — `fullCalcOnLoad` write option
 

@@ -119,9 +119,9 @@ strings, booleans, errors, A1 cells/ranges/columns/rows with `$` markers, sheet
 qualifiers with quotes, 3D spans, external workbooks, R1C1 references,
 structured table references, identifiers, operator precedence and
 associativity, unary/percent, function calls, array constants, the space
-intersection operator and positioned errors. All formulas in the licensed
-fixtures tokenize and parse without error (checked while developing; no fixture
-is committed for this).
+intersection operator and positioned errors. `tests/integration/tformulacorpus.nim`
+opens every fixture in `reference.json` with the streaming reader and parses
+every formula cell (25 fixtures, 113 formulas), failing on any parse error.
 
 ## `fullCalcOnLoad` (Phase 7.5)
 
