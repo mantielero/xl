@@ -118,8 +118,11 @@ task example, "Build all the examples":
     exec "nim r tutorial3.nim"
 
 # Documentation
-task docs, "Generate the HTML API documentation into docs/html":
-  exec "nim doc --project --index:on --outdir:docs/html src/xl.nim"
+task docs, "Generate the HTML API documentation into docs/ (GitHub Pages root)":
+  exec "nim doc --project --index:on --path:src --outdir:docs src/xl.nim"
+  # GitHub Pages entry point and Jekyll opt-out (docgen clears the outdir).
+  writeFile("docs/index.html", "<meta http-equiv=\"refresh\" content=\"0; url=xl.html\" />\n")
+  writeFile("docs/.nojekyll", "")
 
 # Sweep
 task sweep, "Delete all xlsx files":

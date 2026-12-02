@@ -80,9 +80,10 @@ nim r -d:release -d:danger --opt:speed -d:lto --gc:arc large.nim
 ```
 
 ## Docs
-* `docs/html/xl.html` — API reference generated from the source doc comments.
-  Regenerate it with `nimble docs`.
-* `docs/html/theindex.html` — alphabetical symbol index.
+* `docs/xl.html` — API reference generated from the source doc comments.
+  Regenerate it with `nimble docs`. GitHub Pages serves this directory
+  (`docs/index.html` redirects to `xl.html`).
+* `docs/theindex.html` — alphabetical symbol index.
 * `docs/COMPAT.md` — feature matrix (read / write / preserve on save) with
   executable examples.
 * `docs/DECISIONS.md` — design decisions and discarded alternatives.

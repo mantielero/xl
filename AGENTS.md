@@ -225,7 +225,7 @@ marked done only when all of its sub-tasks are merged.
 - Type names in `PascalCase`, procs in `camelCase`; public API documented with `##`.
 - Every public module includes `runnableExamples`. They must compile and pass under `nim doc`; `nimble docs` is the gate.
 - `CHANGELOG.md` updated at every phase; `docs/DECISIONS.md` with date, discarded alternative and reason.
-- `nimble docs` regenerates the HTML API reference into `docs/html/` (committed). Run it after adding or changing public API.
+- `nimble docs` regenerates the HTML API reference into `docs/` (committed; GitHub Pages serves this directory via `docs/index.html` → `docs/xl.html`). Run it after adding or changing public API.
 
 ## 10. What NOT to do
 
