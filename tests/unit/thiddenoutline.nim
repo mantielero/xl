@@ -6,7 +6,7 @@
 ## accessors that keep `<outlinePr>` in the DOM.
 
 import std/[os, strutils]
-import ../../xl
+import ../../src/xl
 import ../../src/xl/zipio
 
 const

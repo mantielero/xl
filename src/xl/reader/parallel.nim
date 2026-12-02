@@ -285,6 +285,7 @@ proc summarizeSheetsParallel*(path: string,
     deallocShared(counts)
 
 runnableExamples:
+  import xl/reader/stream
   for item in summarizeSheetsParallel("examples/files/data.xlsx",
                                       defaultReaderOptions(), 2):
     echo item.name, ": ", item.rows, " rows"

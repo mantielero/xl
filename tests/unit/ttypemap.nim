@@ -1,7 +1,7 @@
 ## Unit tests for Phase 4.1 typed sheet mapping.
 
 import std/[options, os, strutils, times]
-import ../../xl
+import ../../src/xl
 
 type Color = enum
   red

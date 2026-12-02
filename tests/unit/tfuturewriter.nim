@@ -1,7 +1,7 @@
 ## Integration tests for Phase 7.2: future-function prefixes written to files.
 
 import std/[os, strutils]
-import ../../xl
+import ../../src/xl
 import ../../src/xl/zipio
 
 proc readSheet(path: string): string =

@@ -5,7 +5,7 @@
 ## test, then exercises the same public API through a save/load round trip.
 
 import std/[options, os, times]
-import ../../xl
+import ../../src/xl
 
 proc collectedNames(workbook: XlWorkbook): seq[string] =
   for name in workbook.sheetNames:

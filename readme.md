@@ -27,6 +27,7 @@ workbook.save("hello_world.xlsx")
 
 Load, modify, and write back to xlsx:
 ```nim
+import std/options
 import xl
 
 var workbook = xl.load("filename.xlsx")
@@ -35,23 +36,20 @@ var sheet = workbook.active
 # Read the value of a cell.
 echo sheet.cell("A1").value
 
-# Read the number of a cell
-echo sheet.cell("A1").number
-
-# Modify style and value.
+# Modify style and value. Style fields are `Option`s.
 sheet.cell("A1").value = "Hello"
-sheet.cell("A1").font = XlFont(size: 14.0, bold: true)
+sheet.cell("A1").font = XlFont(size: some(14.0), bold: some(true))
 
-# Read the style of a cell, the output is vaild nim object construction expression.
-echo sheet.cell("A1").style # all style, include number format, font, fill, etc.
-echo sheet.cell("A1").font # font style only
+# Read the style of a cell; the output is a valid Nim object construction.
+echo sheet.cell("A1").style # all style: number format, font, fill, etc.
+echo sheet.cell("A1").font  # font style only
 
 assert $sheet.cell("A1").font == """XlFont(size: 14.0, bold: true)"""
 
-# Reset to default style.
+# Reset to the default style.
 sheet.cell("A2").style = default(XlStyle)
 
-# After modifing, the workbook can be save into another file.
+# After modifying, save to another file.
 workbook.save("another.xlsx")
 ```
 
@@ -82,8 +80,23 @@ nim r -d:release -d:danger --opt:speed -d:lto --gc:arc large.nim
 ```
 
 ## Docs
-* https://khchen.github.io/xl
-* `docs/COMPAT.md` — Phase 4 feature matrix and executable examples.
+* `docs/html/xl.html` — API reference generated from the source doc comments.
+  Regenerate it with `nimble docs`.
+* `docs/html/theindex.html` — alphabetical symbol index.
+* `docs/COMPAT.md` — feature matrix (read / write / preserve on save) with
+  executable examples.
+* `docs/DECISIONS.md` — design decisions and discarded alternatives.
+* Streaming reader: `xl/reader` (`openReader`, `sheet.rows`).
+* Streaming writer: `xl/writer` (`openStreamingWriter`, `writeRow`, `close`).
+* Formula parser: `xl/formula/parser` (`tokenizeFormula`, `parseFormula`).
+* Formula evaluation lives in the separate `xl_calc` package (see
+  `xl_calc/readme.md`).
+
+## Package layout
+The package follows the standard Nimble layout: `xl.nimble` declares
+`srcDir = "src"`, the public entry point is `src/xl.nim`, and public submodules
+live under `src/xl/`. Tests are in `tests/`, examples in `examples/` and
+benchmarks in `bench/`.
 
 ## License
 Read license.txt for more details.

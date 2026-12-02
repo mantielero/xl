@@ -6,7 +6,7 @@
 ## helper and validation of write ordering.
 
 import std/os
-import ../../xl
+import ../../src/xl
 import ../../src/xl/xmlio/spandom
 import ../../src/xl/zipio
 import ../../tools/xmlcmp

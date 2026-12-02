@@ -1,4 +1,4 @@
-import ../../xl
+import ../../src/xl
 import std/times
 
 let workbook = load("tests/dates/dates.xlsx")

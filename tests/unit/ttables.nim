@@ -7,7 +7,7 @@
 ## the table part, its relationship and its content type untouched.
 
 import std/[options, os, strutils]
-import ../../xl
+import ../../src/xl
 import ../../src/xl/opc
 import ../../src/xl/xmlio/spandom
 import ../../src/xl/zipio

@@ -7,7 +7,7 @@
 ## page fragments as raw DOM subtrees.
 
 import std/[options, os, strutils]
-import ../../xl
+import ../../src/xl
 import ../../src/xl/xmlio/spandom
 import ../../src/xl/zipio
 import ../../tools/xmlcmp

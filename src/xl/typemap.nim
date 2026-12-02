@@ -26,6 +26,8 @@ import ./writer/stream as writestream
 
 runnableExamples:
   import std/[options, os, times]
+  import xl/reader/stream
+  import xl/writer/stream
   xlType:
     type Person = object
       name {.xlColumn: "Full Name".}: string
@@ -40,13 +42,13 @@ runnableExamples:
   doAssert data.header == @["Full Name", "born", "nickname"]
 
   let path = getTempDir() / "xl-typemap-example.xlsx"
-  var writer = openStreamingWriter(path)
-  writer.writeSheet(data)
-  writer.close()
+  var book = openStreamingWriter(path)
+  book.writeSheet(data)
+  book.close()
 
   let reader = openReader(path)
-  defer: reader.close()
   let loaded = fromSheet[Person](reader.sheet(0))
+  reader.close()
   doAssert loaded[0].name == "Ada"
   doAssert loaded[0].nickname.isNone
   removeFile(path)

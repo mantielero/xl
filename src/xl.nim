@@ -7,9 +7,22 @@
 
 ## Public entry point for the `xl` package.
 ##
-## The original implementation lives in `xl/legacy.nim` and keeps its public
-## API unchanged. Streaming reads are available from `xl/reader`; more reader,
-## writer and feature modules will be re-exported here as they are added.
+## `import xl` re-exports the whole public API:
+##
+## - `xl/legacy` — the original DOM-based reader/writer (`newWorkbook`, `load`,
+##   `XlCell`, styles, ranges, merges, insert/delete rows and columns, ...);
+## - `xl/reader` — the streaming reader (`openReader`, `sheet.rows`);
+## - `xl/writer` — the constant-memory streaming writer (`openStreamingWriter`,
+##   `writeRow`, `close`);
+## - `xl/typemap` — `toSheet`/`fromSheet` typed mapping;
+## - `xl/richtext`, `xl/styles`, `xl/protection` — rich strings, the style
+##   document and protection hash helpers;
+## - `xl/formula/refs`, `xl/formula/future`, `xl/formula/parser` — A1 reference
+##   rewriting, `_xlfn.`/`_xlws.`/`_xlpm.` qualification and the formula
+##   tokenizer/parser;
+## - `xl/zipio`, `xl/opc`, `xl/offcrypto` — ZIP, OPC and MS-OFFCRYPTO layers.
+##
+## Formula evaluation is a separate package, `xl_calc`.
 
 import xl/legacy
 export legacy

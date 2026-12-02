@@ -5,7 +5,7 @@
 ## omits `standalone="yes"`), so it is normalised before comparing a part.
 
 import std/[os, strutils, options]
-import ../../xl
+import ../../src/xl
 import ../../src/xl/zipio
 
 proc readPart(path, part: string): string =

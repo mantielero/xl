@@ -1,7 +1,7 @@
 ## Unit tests for Excel limit validation in the streaming writer.
 
 import std/[os, strutils]
-import ../../xl
+import ../../src/xl
 import ../../src/xl/zipwriter
 
 proc expectWriteError(body: proc()) =

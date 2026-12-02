@@ -5,7 +5,7 @@
 ## that the licensed corpus does not provide are synthesised at test time.
 
 import std/[os, strutils]
-import ../../xl
+import ../../src/xl
 import ../../src/xl/opc
 import ../../src/xl/xmlio/spandom
 import ../../src/xl/zipio

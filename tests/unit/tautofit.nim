@@ -1,7 +1,7 @@
 ## Unit tests for Phase 4.2 font-free autofit.
 
 import std/[os, strutils]
-import ../../xl
+import ../../src/xl
 import ../../src/xl/zipio
 
 proc tempPath(name: string): string =

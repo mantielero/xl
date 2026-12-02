@@ -22,7 +22,8 @@ import ../legacy
 import ../zipwriter
 
 runnableExamples:
-  import std/options
+  import std/[options, strutils]
+  import xl/legacy
   var registry = newFormatRegistry()
   var style = XlStyle(font: XlFont(bold: some(true)))
   let id = registry.registerFormat(style)

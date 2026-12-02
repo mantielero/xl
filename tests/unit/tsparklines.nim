@@ -5,7 +5,7 @@
 ## an ECMA-376 extension block with XML parity against licensed reference XML.
 
 import std/[os, strutils]
-import ../../xl
+import ../../src/xl
 import ../../src/xl/xmlio/spandom
 import ../../src/xl/zipio
 import ../../src/xl/zipwriter

@@ -5,7 +5,7 @@
 ## raises `XlImageFormatError`.
 
 import std/os
-import ../../xl
+import ../../src/xl
 import ../../src/xl/zipio
 
 const ImageFixture = "tests/fixtures/libxlsxwriter/image04.xlsx"

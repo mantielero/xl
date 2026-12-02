@@ -21,7 +21,6 @@ requires "nimcrypto >= 0.6.0"
 # Tests
 task test, "Run unit and integration tests":
   exec "nim check --mm:orc src/xl.nim"
-  exec "nim check --mm:orc xl.nim"
   exec "nim c -r --mm:orc tests/unit/txmlcmp.nim"
   exec "nim c -r --mm:orc tests/unit/txmlio.nim"
   exec "nim c -r --mm:orc tests/unit/tfastfloat.nim"
@@ -84,7 +83,6 @@ task test, "Run unit and integration tests":
 
 task testCompat, "Run OS-compatibility smoke tests (macOS/Windows CI)":
   exec "nim check --mm:orc src/xl.nim"
-  exec "nim check --mm:orc xl.nim"
   exec "nim c -r --mm:orc tests/unit/tzipio.nim"
   exec "nim c -r --mm:orc tests/unit/tencrypted.nim"
   exec "nim c -r --mm:orc tests/unit/tprotection.nim"
@@ -118,6 +116,10 @@ task example, "Build all the examples":
     exec "nim r tutorial1.nim"
     exec "nim r tutorial2.nim"
     exec "nim r tutorial3.nim"
+
+# Documentation
+task docs, "Generate the HTML API documentation into docs/html":
+  exec "nim doc --project --index:on --outdir:docs/html src/xl.nim"
 
 # Sweep
 task sweep, "Delete all xlsx files":

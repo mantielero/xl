@@ -17,11 +17,12 @@ export stream
 
 runnableExamples:
   import std/[options, os]
+  import xl/legacy
   var registry = newFormatRegistry()
   doAssert registry.registerFormat(
     XlStyle(font: XlFont(bold: some(true)))) == 1
   let path = getTempDir() / "xl-writer-example.xlsx"
-  var writer = openStreamingWriter(path)
-  writer.writeRow(1, @[textCell("hello"), numberCell(42)])
-  writer.close()
+  var book = openStreamingWriter(path)
+  book.writeRow(1, @[textCell("hello"), numberCell(42)])
+  book.close()
   removeFile(path)

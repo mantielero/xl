@@ -17,8 +17,10 @@ import ./tokenizer
 export tokenizer
 
 runnableExamples:
+  import std/strutils
   var doc = parseSpandom("<workbook><sheets><sheet name=\"A\"/></sheets></workbook>")
-  let sheet = doc.root.findChild("sheet")
+  let sheets = doc.root.findChild("sheets")
+  let sheet = sheets.findChild("sheet")
   doAssert sheet.attrValue("name") == "A"
   sheet.setAttr("name", "B")
   doAssert "<sheet name=\"B\"/>" in doc.serialize()

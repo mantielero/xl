@@ -5,7 +5,7 @@
 ## reader and writer expose typed values with XML parity against licensed parts.
 
 import std/[os, strutils]
-import ../../xl
+import ../../src/xl
 import ../../src/xl/opc
 import ../../src/xl/zipio
 import ../../src/xl/zipwriter

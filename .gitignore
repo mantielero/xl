@@ -82,3 +82,6 @@ nimcache/
 /xl_calc/tests/tvalues
 /xl_calc/tests/teval
 /xl_calc/tests/tdeps
+
+# Generated NimDoc index files
+/docs/html/**/*.idx

@@ -1,7 +1,7 @@
 ## Unit tests for Phase 7.3a: legacy CSE array-formula writing.
 
 import std/[os, strutils]
-import ../../xl
+import ../../src/xl
 import ../../src/xl/zipio
 
 proc readSheet(path: string): string =

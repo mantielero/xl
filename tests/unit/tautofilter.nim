@@ -5,7 +5,7 @@
 ## `_xlnm._FilterDatabase`, x14 extension passthrough and validation.
 
 import std/[options, os, strutils]
-import ../../xl
+import ../../src/xl
 import ../../src/xl/xmlio/spandom
 import ../../src/xl/zipio
 import ../../tools/xmlcmp

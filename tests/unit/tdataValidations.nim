@@ -7,7 +7,7 @@
 ## reference; the remaining rule types are generated in memory.
 
 import std/os
-import ../../xl
+import ../../src/xl
 import ../../src/xl/xmlio/spandom
 import ../../src/xl/zipio
 import ../../tools/xmlcmp

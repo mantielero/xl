@@ -1,5 +1,13 @@
 Unreleased
 ----------
+* Reorganise the package to the canonical Nimble layout and refresh the docs.
+  Remove the root `xl.nim` compatibility shim: the single public entry point is
+  `src/xl.nim` (`srcDir = "src"`); tests, examples and benchmarks import `xl`
+  from `src/` (examples via `examples/config.nims`). Add the `nimble docs` task
+  that generates the API reference into `docs/html/` and replace the 2022
+  `docs/xl.html`. Fix several `runnableExamples` that did not compile (missing
+  imports, name clashes, `defer` at top level, a wrong DOM path), so the whole
+  documentation builds and its examples pass. Expand the `xl`/readme docs.
 * Fix package layout. `xl.nimble` now sets `srcDir = "src"` and skips the
   `xl_calc` subdirectory. Previously `nimble install` shipped only `xl.nim` and
   `xl.nimble`, so the installed package could not resolve `xl/legacy` or

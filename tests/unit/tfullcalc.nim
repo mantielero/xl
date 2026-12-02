@@ -1,7 +1,7 @@
 ## Unit tests for Phase 7.5: `fullCalcOnLoad` write option.
 
 import std/[os, strutils]
-import ../../xl
+import ../../src/xl
 import ../../src/xl/zipio
 
 proc readWorkbook(path: string): string =

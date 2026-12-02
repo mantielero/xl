@@ -27,9 +27,8 @@ import reader/parallel
 export parallel
 
 runnableExamples:
-  let reader = openReader("examples/files/data.xlsx")
-  defer: reader.close()
-  for row in reader.sheet(0).rows:
+  let book = openReader("examples/files/data.xlsx")
+  for row in book.sheet(0).rows:
     for cell in row.cells:
       if not cell.isEmpty:
         discard cell.value
@@ -37,14 +36,12 @@ runnableExamples:
   # Use `ssmLazy` or `ssmMmap` when sharedStrings should not be kept in memory.
   let lazy = openReader("examples/files/data.xlsx",
                         XlReaderOptions(sharedStrings: ssmLazy))
-  defer: lazy.close()
   for row in lazy.sheet(0).rows:
     discard row.number
 
   # Styled numeric cells are returned as dates. Conversion is always UTC,
   # whether the source is a serial number or an ISO `t="d"` value.
   let dates = openReader("examples/files/data.xlsx")
-  defer: dates.close()
   for row in dates.sheet(0).rows:
     let cell = row.cells[0]
     if cell.kind == sctDate:
@@ -54,7 +51,6 @@ runnableExamples:
   # Formula metadata is available without evaluating the formula. Shared
   # formulas are already expanded for the cell being read.
   let formulas = openReader("examples/files/data.xlsx")
-  defer: formulas.close()
   for row in formulas.sheet(0).rows:
     for cell in row.cells:
       if cell.hasFormula:
@@ -66,7 +62,6 @@ runnableExamples:
 
   # Structural metadata does not require loading the worksheet cells.
   let structured = openReader("examples/files/data.xlsx")
-  defer: structured.close()
   for sheet in structured.sheets:
     discard sheet.visibility
     discard sheet.dimension
@@ -78,6 +73,12 @@ runnableExamples:
   for row in structured.sheet(0).rows:
     discard row.hidden
     discard row.outlineLevel
+
+  book.close()
+  lazy.close()
+  dates.close()
+  formulas.close()
+  structured.close()
 
   # Whole worksheets can be read in parallel; each worker owns its reader.
   for item in summarizeSheetsParallel("examples/files/data.xlsx",

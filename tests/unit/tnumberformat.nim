@@ -1,7 +1,7 @@
 ## Tests for shortest round-trip floats and exact integer writing.
 
 import std/[math, os, strutils]
-import ../../xl
+import ../../src/xl
 import ../../src/xl/private/fastfloat
 import ../../src/xl/writer/numbers
 import ../../src/xl/zipwriter

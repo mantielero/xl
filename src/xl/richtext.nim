@@ -19,7 +19,8 @@ import ./writer/styles as styleWriter
 export legacy
 
 runnableExamples:
-  import std/options
+  import std/[options, strutils]
+  import xl/legacy
   var runs: XlRiches = @[(text: "bold", font: XlFont(bold: some(true)))]
   doAssert richTextValue(runs) == "bold"
   doAssert "<rPr><b/></rPr>" in serializeRichText(runs, "is")

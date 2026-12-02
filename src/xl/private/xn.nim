@@ -5,8 +5,11 @@
 #
 #====================================================================
 
-# XlNode is XmlNode to deal with namespace and children.
-# The code copy from std/xmltree and std/xmlparser
+## Private XML DOM (`XlNode`) with namespace handling and child indices.
+##
+## Adapted from `std/xmltree` and `std/xmlparser`. It backs the small editable
+## parts (workbook, styles, relationships, shared structures) so that unmodified
+## subtrees can be re-serialised and unknown content is preserved.
 
 import strtabs, strutils, streams, parsexml, tables
 export parsexml

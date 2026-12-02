@@ -17,7 +17,7 @@ Extend `khchen/xl` (https://github.com/khchen/xl; a pure Nim library to read, cr
 The baseline is the commit this repository was forked from (origin: https://github.com/khchen/xl). There is **no** `upstream/xl/` working copy: the fork is at the repository root and the original sources live in Git history. The exact commit is recorded in **`upstream/BASELINE.md`**:
 
 - The baseline is **read-only in effect**: do not rewrite the frozen public API. Inspect the original sources with `git show <hash>:<path>` (see `upstream/BASELINE.md`); do not add a separate copy.
-- The evolved library lives in `src/` (public re-exports in `src/xl.nim`) with `xl.nim` kept at the root for compatibility. Reuse and adapt baseline code while keeping the original attribution and license (check the fork's `license.txt`/`NOTICE`).
+- The evolved library lives in `src/` with the public API in `src/xl.nim` (Nimble `srcDir = "src"`). Tests, examples and benchmarks import it as `xl` (see the per-directory `config.nims`). Reuse and adapt baseline code while keeping the original attribution and license (check the fork's `license.txt`/`NOTICE`).
 - Benchmarks and parity tests compare `src/` against the frozen API in `tests/contract/` (golden tests) and against Excel-authored fixtures in `tests/fixtures/`.
 - If upstream changes, do not merge it automatically: record the new baseline commit in `upstream/BASELINE.md` and the rationale in `docs/DECISIONS.md`.
 - The baseline public API is the compatibility contract (rule of section 2): `tests/contract/tgolden.nim` pins it (behavioural *golden tests*).
@@ -39,9 +39,9 @@ The baseline is the commit this repository was forked from (origin: https://gith
 ## 3. Target repository structure
 
 ```
-xl.nim, xl.nimble            # public entry point and package definition
+xl.nimble                     # package definition (srcDir = "src")
 src/
-  xl.nim                      # re-exports the public API
+  xl.nim                      # public entry point; re-exports the public API
   xl/
     legacy.nim                # original DOM-based reader/writer (public API contract)
     zipio.nim zipdeflate.nim zipwriter.nim   # ZIP reading/writing (streaming, ZIP64)
@@ -223,8 +223,9 @@ marked done only when all of its sub-tasks are merged.
 - Language: English for code, comments and new documentation (rule 2).
 - Idiomatic Nim: `std/` first, `func` when there are no effects, `{.inline.}` only with a benchmark that justifies it. Compile without warnings.
 - Type names in `PascalCase`, procs in `camelCase`; public API documented with `##`.
-- Every public module includes `runnableExamples`.
+- Every public module includes `runnableExamples`. They must compile and pass under `nim doc`; `nimble docs` is the gate.
 - `CHANGELOG.md` updated at every phase; `docs/DECISIONS.md` with date, discarded alternative and reason.
+- `nimble docs` regenerates the HTML API reference into `docs/html/` (committed). Run it after adding or changing public API.
 
 ## 10. What NOT to do
 

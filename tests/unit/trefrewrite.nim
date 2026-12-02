@@ -5,7 +5,7 @@
 ## `#REF!`. Ranges stored in the worksheet DOM are out of scope here.
 
 import std/os
-import ../../xl
+import ../../src/xl
 
 proc openSheet(): XlSheet =
   let wb = newWorkbook()

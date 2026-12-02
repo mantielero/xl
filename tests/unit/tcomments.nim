@@ -8,7 +8,7 @@
 ## person parts and their worksheet extension are preserved as raw data.
 
 import std/[os, strutils]
-import ../../xl
+import ../../src/xl
 import ../../src/xl/opc
 import ../../src/xl/xmlio/spandom
 import ../../src/xl/zipio

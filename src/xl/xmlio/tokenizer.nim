@@ -20,11 +20,11 @@
 import std/[strutils, tables]
 
 runnableExamples:
-  var tokenizer = newXmlTokenizer()
-  tokenizer.addChunk("<row><c r=\"A1\">&amp;</c></row>", final = true)
+  var reader = newXmlTokenizer()
+  reader.addChunk("<row><c r=\"A1\">&amp;</c></row>", final = true)
   var depth = 0
   while true:
-    let token = tokenizer.next()
+    let token = reader.next()
     case token.kind
     of xtEof: break
     of xtStart: inc depth

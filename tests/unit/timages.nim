@@ -9,7 +9,7 @@
 ## against the licensed fixture and reads its own output back.
 
 import std/[os, strutils]
-import ../../xl
+import ../../src/xl
 import ../../src/xl/opc
 import ../../src/xl/xmlio/spandom
 import ../../src/xl/zipio

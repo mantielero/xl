@@ -1,7 +1,7 @@
 ## Write one configurable dataset with the baseline xl library.
 
 import std/[cmdline, strutils]
-import ../../xl
+import ../../src/xl
 
 const Cols = 10
 

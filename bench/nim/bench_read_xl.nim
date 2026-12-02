@@ -1,7 +1,7 @@
 ## Read every cell of a workbook with the baseline xl library.
 
 import std/[cmdline, math, strutils]
-import ../../xl
+import ../../src/xl
 
 proc main() =
   if paramCount() != 1:

@@ -15,6 +15,7 @@
 ##
 ## runnableExamples:
 ##   import std/[options, os]
+##   import ./legacy
 ##   let path = getTempDir() / "xl-styles-example.xlsx"
 ##   copyFile("tests/fixtures/openpyxl/sample.xlsx", path)
 ##   var document = openStylesDocument(path)

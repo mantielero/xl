@@ -1,7 +1,7 @@
 ## Unit tests for ECMA-376 worksheet element ordering.
 
 import std/[os, strutils, xmltree]
-import ../../xl
+import ../../src/xl
 import ../../src/xl/zipwriter
 import ../../tools/xmlcmp
 

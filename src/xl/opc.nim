@@ -24,7 +24,7 @@ import ./offcrypto
 export zipio, zipwriter
 
 runnableExamples:
-  import std/os
+  import std/[os, strutils]
   let pkg = openPackage("examples/files/data.xlsx")
   doAssert pkg.hasPart("xl/workbook.xml")
   let workbookType = pkg.part("xl/workbook.xml").contentType

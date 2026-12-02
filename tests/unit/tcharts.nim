@@ -6,7 +6,7 @@
 ## embedded part are synthesised at test time without adding a binary fixture.
 
 import std/[os, strutils]
-import ../../xl
+import ../../src/xl
 import ../../src/xl/opc
 import ../../src/xl/xmlio/spandom
 import ../../src/xl/zipio

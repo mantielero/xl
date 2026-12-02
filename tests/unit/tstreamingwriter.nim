@@ -1,7 +1,7 @@
 ## Unit tests for the constant-memory streaming writer.
 
 import std/[os, options, sequtils, strutils]
-import ../../xl
+import ../../src/xl
 import ../../src/xl/zipwriter
 import ../../tools/xmlcmp
 

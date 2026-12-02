@@ -5,7 +5,7 @@
 ## `parseFormula`. A parse error fails the test and names the fixture and cell.
 
 import std/[json, os]
-import ../../xl
+import ../../src/xl
 
 proc repoRoot(): string =
   result = currentSourcePath().splitPath.head / ".." / ".."

@@ -6,7 +6,7 @@
 ## Every recorded gap must occur exactly once; any other difference fails.
 
 import std/[json, math, os, strutils, tables]
-import ../../xl
+import ../../src/xl
 
 type
   FixtureKey = tuple[path, sheet, cell: string]

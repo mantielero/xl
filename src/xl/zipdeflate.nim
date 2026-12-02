@@ -24,6 +24,7 @@ import ./zipio
 
 runnableExamples:
   import std/strutils
+  import zippy
   let first = repeat("a", 100)
   let second = repeat("b", 100)
   let stream =

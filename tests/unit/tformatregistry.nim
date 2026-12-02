@@ -1,7 +1,7 @@
 ## Unit tests for the format registry and styles.xml serialization.
 
 import std/[os, options, strutils]
-import ../../xl
+import ../../src/xl
 import ../../src/xl/zipwriter
 import ../../tools/xmlcmp
 

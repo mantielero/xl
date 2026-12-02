@@ -3,7 +3,7 @@
 ## conditional formatting and defined names).
 
 import std/[os, strutils]
-import ../../xl
+import ../../src/xl
 import ../../src/xl/zipio
 
 proc repoRoot(): string =
