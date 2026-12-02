@@ -1793,3 +1793,19 @@ the code.
 - **Reason:** array formulas must remain arrays across edits and round-trips;
   preserving the attributes and rewriting the range keeps the file valid and
   matches what Excel and the licensed fixture produce.
+
+## 2026-12-01 — Phase 7.3b dynamic arrays (`cm` + `metadata.xml`)
+
+- **Decision:** A dynamic array is written as a legacy array formula
+  (`<f t="array" ref="...">`) plus `cm="1"` on the cell, and the writer emits
+  `xl/metadata.xml` with the `XLDAPR` metadata type and
+  `xda:dynamicArrayProperties`, its `sheetMetadata` content type and workbook
+  relationship. The exact bytes were taken from real jmcnamara/XlsxWriter output
+  (`metadata.py`, `worksheet.py`) and cross-checked against rust_xlsxwriter
+  (`src/metadata.rs`) and their `dynamic_array0*.xlsx` fixtures; the
+  `xl/metadata.xml` body is pinned byte for byte in `tests/unit/tdynamicarray.nim`.
+- **Discarded alternative:** invent the metadata part from the ECMA spec alone.
+  The spec is ambiguous about the `cm` cell-metadata index and the exact
+  `XLDAPR` attribute set; the reference files are the source of truth.
+- **Reason:** without `cm="1"` and the metadata part Excel shows the formula as
+  a legacy single-cell array instead of a spilled dynamic array.

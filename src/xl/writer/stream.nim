@@ -92,6 +92,8 @@ const
     "application/vnd.openxmlformats-officedocument.drawing+xml"
   MimeChart =
     "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"
+  MimeMetadata =
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheetMetadata+xml"
   ChartNamespace =
     "http://schemas.openxmlformats.org/drawingml/2006/chart"
   DrawingNamespace =
@@ -246,6 +248,10 @@ type
     arrayRef*: string = ""
       ## Range the array formula fills, e.g. `A1:A3`. Required with
       ## `arrayFormula`; the formula is written on the top-left cell only.
+    dynamicArray*: bool = false
+      ## Write the formula as a dynamic-array formula: `t="array"` plus the
+      ## `cm="1"` cell-metadata attribute and an `xl/metadata.xml` part, so
+      ## Excel keeps the spilled range dynamic.
 
   XlWriteRowOptions* = object
     ## Presentation options for a written row.
@@ -309,6 +315,8 @@ type
       ## Relationships from the worksheet to its added parts.
     relCount: int = 0
       ## Number of allocated relationship ids.
+    hasDynamicArrays: bool
+      ## Whether any cell was written as a dynamic-array formula.
     sheetElements: array[XlSheetElementKind, seq[string]]
     elementBytes: int
       ## Bounded size of the buffered worksheet elements around `sheetData`.
@@ -379,6 +387,29 @@ proc textArrayFormulaCell*(value, formula, arrayRef: string,
   ## Construct a legacy CSE array-formula cell whose cached result is text.
   result = XlWriteCell(kind: wckText, text: value, style: style,
                        formula: formula, arrayFormula: true, arrayRef: arrayRef)
+
+proc dynamicArrayCell*(value: SomeNumber, formula, arrayRef: string,
+                       style = 0): XlWriteCell =
+  ## Construct a dynamic-array formula cell (`t="array"` plus `cm="1"`).
+  ##
+  ## Write it on the top-left cell of `arrayRef`; Excel spills the result. The
+  ## writer emits an `xl/metadata.xml` part and the `sheetMetadata` relationship
+  ## so Excel treats the range as dynamic rather than a legacy CSE array.
+  when value is SomeInteger:
+    result = XlWriteCell(kind: wckNumber, hasInteger: true, integer: int64(value),
+                         style: style, formula: formula, arrayFormula: true,
+                         arrayRef: arrayRef, dynamicArray: true)
+  else:
+    result = XlWriteCell(kind: wckNumber, number: value.float, style: style,
+                         formula: formula, arrayFormula: true,
+                         arrayRef: arrayRef, dynamicArray: true)
+
+proc textDynamicArrayCell*(value, formula, arrayRef: string,
+                           style = 0): XlWriteCell =
+  ## Construct a dynamic-array formula cell whose cached result is text.
+  result = XlWriteCell(kind: wckText, text: value, style: style,
+                       formula: formula, arrayFormula: true, arrayRef: arrayRef,
+                       dynamicArray: true)
 
 proc richTextCell*(runs: XlRiches, style = 0, formula = ""): XlWriteCell =
   ## Construct a string cell with one `<r>` per run, including its `<rPr>` fonts.
@@ -2629,6 +2660,8 @@ proc writeCell*(writer: XlStreamingWriter, column: int, cell: XlWriteCell) =
     if not isValidA1Ref(cell.arrayRef):
       failWrite("invalid arrayRef '" & cell.arrayRef & "' at " &
                 cellLocation(writer, column))
+    if cell.dynamicArray:
+      writer.hasDynamicArrays = true
   elif cell.arrayRef.len > 0:
     failWrite("arrayRef requires arrayFormula at " &
               cellLocation(writer, column))
@@ -2653,6 +2686,8 @@ proc writeCell*(writer: XlStreamingWriter, column: int, cell: XlWriteCell) =
     xml.add(" s=\"")
     xml.add($cell.style)
     xml.add('"')
+  if cell.dynamicArray:
+    xml.add(" cm=\"1\"")
   case cell.kind
   of wckNumber:
     if storeAsText:
@@ -2816,7 +2851,7 @@ proc writeSharedStringsPart(writer: XlStreamingWriter) =
   writer.stringPath = ""
 
 proc contentTypesXml(sharedStrings, theme: bool, tableCount, chartCount: int,
-                     hasComments, hasCustomProperties: bool,
+                     hasComments, hasCustomProperties, hasMetadata: bool,
                      imageExtensions,
                      imageMediaTypes: openArray[string]): string =
   result = newStringOfCap(1024)
@@ -2892,6 +2927,10 @@ proc contentTypesXml(sharedStrings, theme: bool, tableCount, chartCount: int,
   result.add("<Override PartName=\"/docProps/app.xml\" ContentType=\"")
   result.add(MimeExtendedProperties)
   result.add("\"/>")
+  if hasMetadata:
+    result.add("<Override PartName=\"/xl/metadata.xml\" ContentType=\"")
+    result.add(MimeMetadata)
+    result.add("\"/>")
   if hasCustomProperties:
     result.add("<Override PartName=\"/docProps/custom.xml\" ContentType=\"")
     result.add(MimeCustomProperties)
@@ -2975,7 +3014,27 @@ proc workbookXml(sheetName: string,
     result.add("</definedNames>")
   result.add("</workbook>")
 
-proc workbookRelsXml(sharedStrings, theme: bool): string =
+proc metadataXml(): string =
+  ## Dynamic-array metadata part (`xl/metadata.xml`), matching Excel/XlsxWriter.
+  result = newStringOfCap(768)
+  result.add(XmlHeader)
+  result.add("<metadata xmlns=\"")
+  result.add(MainNamespace)
+  result.add("\" xmlns:xda=\"http://schemas.microsoft.com/office/spreadsheetml/2017/dynamicarray\">")
+  result.add("<metadataTypes count=\"1\">")
+  result.add("<metadataType name=\"XLDAPR\" minSupportedVersion=\"120000\"" &
+    " copy=\"1\" pasteAll=\"1\" pasteValues=\"1\" merge=\"1\" splitFirst=\"1\"" &
+    " rowColShift=\"1\" clearFormats=\"1\" clearComments=\"1\" assign=\"1\"" &
+    " coerce=\"1\" cellMeta=\"1\"/>")
+  result.add("</metadataTypes>")
+  result.add("<futureMetadata name=\"XLDAPR\" count=\"1\"><bk><extLst>")
+  result.add("<ext uri=\"{bdbb8cdc-fa1e-496e-a857-3c3f30c029c3}\">")
+  result.add("<xda:dynamicArrayProperties fDynamic=\"1\" fCollapsed=\"0\"/>")
+  result.add("</ext></extLst></bk></futureMetadata>")
+  result.add("<cellMetadata count=\"1\"><bk><rc t=\"1\" v=\"0\"/></bk></cellMetadata>")
+  result.add("</metadata>")
+
+proc workbookRelsXml(sharedStrings, theme, metadata: bool): string =
   result = newStringOfCap(768)
   result.add(XmlHeader)
   result.add("<Relationships xmlns=\"")
@@ -2995,6 +3054,10 @@ proc workbookRelsXml(sharedStrings, theme: bool): string =
     result.add("<Relationship Id=\"rId4\" Type=\"")
     result.add(DocumentRelationships)
     result.add("/theme\" Target=\"theme/theme1.xml\"/>")
+  if metadata:
+    result.add("<Relationship Id=\"rId5\" Type=\"")
+    result.add(DocumentRelationships)
+    result.add("/sheetMetadata\" Target=\"metadata.xml\"/>")
   result.add("</Relationships>")
 
 proc addCoreField(result: var string, tag, value: string) =
@@ -3107,12 +3170,15 @@ proc writePackageParts(writer: XlStreamingWriter, theme: bool) =
   let hasCustom = writer.hasProperties and writer.properties.custom.len > 0
   writer.zip.addEntry("[Content_Types].xml",
     contentTypesXml(shared, theme, writer.tables.len, writer.charts.len,
-                    writer.comments.len > 0, hasCustom, writer.imageExtensions,
-                    writer.imageMediaTypes))
+                    writer.comments.len > 0, hasCustom, writer.hasDynamicArrays,
+                    writer.imageExtensions, writer.imageMediaTypes))
   writer.zip.addEntry("_rels/.rels", packageRelsXml(hasCustom))
   writer.zip.addEntry("xl/workbook.xml",
     workbookXml(writer.sheetName, writer.definedNames, writer.workbookProtection))
-  writer.zip.addEntry("xl/_rels/workbook.xml.rels", workbookRelsXml(shared, theme))
+  writer.zip.addEntry("xl/_rels/workbook.xml.rels",
+    workbookRelsXml(shared, theme, writer.hasDynamicArrays))
+  if writer.hasDynamicArrays:
+    writer.zip.addEntry("xl/metadata.xml", metadataXml())
   if writer.rels.len > 0:
     writer.zip.addEntry("xl/worksheets/_rels/sheet1.xml.rels",
       sheetRelsXml(writer.rels))

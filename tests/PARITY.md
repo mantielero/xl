@@ -112,6 +112,17 @@ it through `openReader` and legacy `load`, and checks wrong/missing passwords
 and diagnosed non-Agile version errors. No encrypted binary fixture is
 committed.
 
+## Dynamic arrays (Phase 7.3b)
+
+`tests/unit/tdynamicarray.nim` checks `dynamicArrayCell`: the cell carries
+`cm="1"` after `r`/`s` with `<f t="array" ref="...">`, the writer emits
+`xl/metadata.xml`, its content type and the workbook `sheetMetadata`
+relationship. The `xl/metadata.xml` body is compared byte for byte with real
+jmcnamara/XlsxWriter output for the same `dynamic_array01` case; the
+reader round-trip and the `_xlfn.UNIQUE` prefix are also pinned. The expected
+format was read from jmcnamara/XlsxWriter `metadata.py`/`worksheet.py` and
+rust_xlsxwriter `src/metadata.rs` plus their `dynamic_array0*.xlsx` fixtures.
+
 ## Array formulas (Phase 7.3a)
 
 `tests/unit/tarrayformula.nim` checks writing legacy CSE array formulas

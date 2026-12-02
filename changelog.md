@@ -1,5 +1,10 @@
 Unreleased
 ----------
+* Add Phase 7.3b dynamic-array writing. `dynamicArrayCell`/`textDynamicArrayCell`
+  write a formula as `t="array"` plus `cm="1"` and make the writer emit
+  `xl/metadata.xml` (XLDAPR) with its content type and the workbook
+  `sheetMetadata` relationship, matching jmcnamara/XlsxWriter and
+  rust_xlsxwriter output. Tests in `tests/unit/tdynamicarray.nim`.
 * Add Phase 7.3a array-formula writing and legacy preservation.
   `arrayFormulaCell`/`textArrayFormulaCell` write legacy CSE array formulas as
   `<f t="array" ref="...">`; the legacy path now parses and re-emits

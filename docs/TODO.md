@@ -402,8 +402,13 @@ sub-tasks are merged.
   save paths (fixing silent data loss on unrelated edits) and rewrites
   `formulaRef` on structural edits. Tests in `tests/unit/tarrayformula.nim`,
   including byte-for-byte parity against the licensed fixture.
-- [ ] **7.3b Dynamic arrays (`cm` + `metadata.xml`)** — write the `cm` cell
-  attribute and the `xl/metadata.xml` part (content type + workbook
-  relationship) so Excel treats spilled formulas as dynamic arrays. Needs the
-  exact MS-XLSX metadata part format confirmed against authoritative sources
-  before implementation.
+- [x] **7.3b Dynamic arrays (`cm` + `metadata.xml`)** — `dynamicArrayCell`/
+  `textDynamicArrayCell` write the formula as `t="array"` plus `cm="1"` and make
+  the writer emit `xl/metadata.xml` (the `XLDAPR` metadata type and
+  `xda:dynamicArrayProperties`), its content type and the workbook
+  `sheetMetadata` relationship. The format was taken from real
+  jmcnamara/XlsxWriter and rust_xlsxwriter output. Tests in
+  `tests/unit/tdynamicarray.nim` compare the `xl/metadata.xml` body byte for
+  byte against XlsxWriter's output and cover the attribute order (`r`, `s`,
+  `cm`), the `_xlfn.` prefix on dynamic functions, the reader round-trip and the
+  absence of the part when no dynamic formula is written.
