@@ -54,6 +54,7 @@ nimcache/
 /tests/unit/tfuturewriter
 /tests/unit/tarrayformula
 /tests/unit/tdynamicarray
+/tests/unit/tfullcalc
 /tests/integration/tcli
 /tests/integration/tdifferential
 /tests/integration/tdifferential_stream

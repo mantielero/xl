@@ -1809,3 +1809,17 @@ the code.
   `XLDAPR` attribute set; the reference files are the source of truth.
 - **Reason:** without `cm="1"` and the metadata part Excel shows the formula as
   a legacy single-cell array instead of a spilled dynamic array.
+
+## 2026-12-01 — Phase 7.5 `fullCalcOnLoad` write option
+
+- **Decision:** The streaming writer emits
+  `<calcPr calcId="124519" fullCalcOnLoad="1"/>` after `definedNames` by default;
+  `XlWriteOptions.fullCalcOnLoad` turns it off. The literal matches the default
+  output of jmcnamara/XlsxWriter and rust_xlsxwriter.
+- **Discarded alternative:** always store cached results and never force a
+  recalculation. The streaming writer stores only the caller-supplied cached
+  values (often 0), so without `fullCalcOnLoad` third-party readers would show
+  stale results.
+- **Reason:** forcing recalculation keeps formula cells correct in Excel and
+  matches the reference implementations; the option covers callers that do
+  provide real cached values.

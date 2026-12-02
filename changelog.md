@@ -1,5 +1,9 @@
 Unreleased
 ----------
+* Add Phase 7.5 `fullCalcOnLoad` write option. The streaming writer emits
+  `<calcPr calcId="124519" fullCalcOnLoad="1"/>` by default (option
+  `XlWriteOptions.fullCalcOnLoad`, on by default) so Excel recalculates on open;
+  the fragment matches jmcnamara/XlsxWriter. Tests in `tests/unit/tfullcalc.nim`.
 * Add Phase 7.3b dynamic-array writing. `dynamicArrayCell`/`textDynamicArrayCell`
   write a formula as `t="array"` plus `cm="1"` and make the writer emit
   `xl/metadata.xml` (XLDAPR) with its content type and the workbook

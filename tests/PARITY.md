@@ -112,6 +112,14 @@ it through `openReader` and legacy `load`, and checks wrong/missing passwords
 and diagnosed non-Agile version errors. No encrypted binary fixture is
 committed.
 
+## `fullCalcOnLoad` (Phase 7.5)
+
+`tests/unit/tfullcalc.nim` checks that the streaming writer emits
+`<calcPr calcId="124519" fullCalcOnLoad="1"/>` by default (the exact fragment
+jmcnamara/XlsxWriter produces for a default workbook), that
+`XlWriteOptions.fullCalcOnLoad: false` omits it, and that it follows the
+`definedNames` block in schema order.
+
 ## Dynamic arrays (Phase 7.3b)
 
 `tests/unit/tdynamicarray.nim` checks `dynamicArrayCell`: the cell carries

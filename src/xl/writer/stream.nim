@@ -210,6 +210,11 @@ type
       ## Prefix Excel 2010+ and dynamic-array function names with `_xlfn.` /
       ## `_xlfn._xlws.` when writing formulas, so Excel does not show `#NAME?`.
       ## Already-prefixed names are left untouched.
+    fullCalcOnLoad*: bool = true
+      ## Emit `<calcPr calcId="124519" fullCalcOnLoad="1"/>` so Excel recalculates
+      ## every formula when the workbook opens. The writer stores no cached
+      ## results, so this keeps cells correct; set it to false to keep stored
+      ## values as-is.
 
   XlWriteCellKind* = enum
     ## Value type of a cell passed to the streaming writer.
@@ -2983,7 +2988,8 @@ proc workbookProtectionXml(p: readerTypes.XlStreamWorkbookProtection): string =
 
 proc workbookXml(sheetName: string,
                  names: seq[readerTypes.XlDefinedName],
-                 protection: Option[readerTypes.XlStreamWorkbookProtection]): string =
+                 protection: Option[readerTypes.XlStreamWorkbookProtection],
+                 fullCalcOnLoad: bool): string =
   result = newStringOfCap(512)
   result.add(XmlHeader)
   result.add("<workbook xmlns=\"")
@@ -3012,6 +3018,8 @@ proc workbookXml(sheetName: string,
       addEscapedText(result, item.value)
       result.add("</definedName>")
     result.add("</definedNames>")
+  if fullCalcOnLoad:
+    result.add("<calcPr calcId=\"124519\" fullCalcOnLoad=\"1\"/>")
   result.add("</workbook>")
 
 proc metadataXml(): string =
@@ -3174,7 +3182,8 @@ proc writePackageParts(writer: XlStreamingWriter, theme: bool) =
                     writer.imageExtensions, writer.imageMediaTypes))
   writer.zip.addEntry("_rels/.rels", packageRelsXml(hasCustom))
   writer.zip.addEntry("xl/workbook.xml",
-    workbookXml(writer.sheetName, writer.definedNames, writer.workbookProtection))
+    workbookXml(writer.sheetName, writer.definedNames, writer.workbookProtection,
+                writer.options.fullCalcOnLoad))
   writer.zip.addEntry("xl/_rels/workbook.xml.rels",
     workbookRelsXml(shared, theme, writer.hasDynamicArrays))
   if writer.hasDynamicArrays:

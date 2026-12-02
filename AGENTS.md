@@ -197,7 +197,7 @@ marked done only when all of its sub-tasks are merged.
 - [x] **7.2 Modern-function prefixes** when writing (`_xlfn.`, `_xlfn._xlws.`, `_xlpm.`) with a table maintained in a single file; without them Excel shows `#NAME?`. `xl/formula/future.nim` holds the tables and `qualifyFormula`/`qualifyLambdaParameters`; both writers and the validation/conditional-formatting serializers apply them (streaming option `qualifyFutureFunctions`, default on). Tests in `tests/unit/tfuture.nim` and `tests/unit/tfuturewriter.nim`.
 - [x] **7.3 Array formulas and dynamic arrays** (`t="array"`, `cm` attribute, `metadata.xml`). 7.3a writes legacy CSE array formulas (`arrayFormulaCell`, `t="array" ref="..."`), preserves them across legacy edits and rewrites their range on structural edits (`tests/unit/tarrayformula.nim`); 7.3b writes dynamic arrays (`dynamicArrayCell`, `cm="1"` plus an `xl/metadata.xml` part, content type and `sheetMetadata` relationship) matching XlsxWriter/rust_xlsxwriter, pinned byte for byte in `tests/unit/tdynamicarray.nim`.
 - [ ] **7.4 Formula parser:** tokenizer + AST for A1, R1C1, 3D and structured references.
-- [ ] **7.5 `fullCalcOnLoad`** as a write option.
+- [x] **7.5 `fullCalcOnLoad`** as a write option. `XlWriteOptions.fullCalcOnLoad` (default on) emits `<calcPr calcId="124519" fullCalcOnLoad="1"/>` after `definedNames`, matching XlsxWriter; tests in `tests/unit/tfullcalc.nim`.
 - [ ] **7.6 Evaluator as a separate package `xl_calc`** (dependency graph + core functions). **Out of scope for the core**; do not start without explicit approval.
 
 ## 7. Security (applies to all phases)
@@ -216,7 +216,7 @@ marked done only when all of its sub-tasks are merged.
 | 2 | 2 | Reading 1M × 10 with bounded RAM; differentials OK with calamine/openpyxl | Done |
 | 3 | 3–4 | Writing 1M × 10 in constant memory; XML parity with Excel files; files open cleanly in LibreOffice | Done |
 | 4 | 5 | Styles, panes, validation, conditional formatting, tables and images verified; charts and macros preserved on edit | Done |
-| 5 | 6–7 | Encrypted-file reading; reference rewriting; `_xlfn` prefixes | In progress — 6.1, 6.2, 7.1, 7.2, 7.3a and 7.3b done; 7.4–7.6 (formula parser, `fullCalcOnLoad`, `xl_calc`) remain |
+| 5 | 6–7 | Encrypted-file reading; reference rewriting; `_xlfn` prefixes | In progress — 6.1, 6.2, 7.1, 7.2, 7.3 and 7.5 done; 7.4 (formula parser) and 7.6 (`xl_calc`) remain |
 
 ## 9. Code style and documentation
 

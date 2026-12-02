@@ -412,3 +412,11 @@ sub-tasks are merged.
   byte against XlsxWriter's output and cover the attribute order (`r`, `s`,
   `cm`), the `_xlfn.` prefix on dynamic functions, the reader round-trip and the
   absence of the part when no dynamic formula is written.
+
+### Phase 7.5 — `fullCalcOnLoad` write option
+
+- [x] **7.5a `fullCalcOnLoad` streaming option** — `XlWriteOptions.fullCalcOnLoad`
+  (default on) emits `<calcPr calcId="124519" fullCalcOnLoad="1"/>` after the
+  `definedNames` block. The fragment matches jmcnamara/XlsxWriter byte for byte.
+  Tests in `tests/unit/tfullcalc.nim` cover the default, the opt-out and the
+  schema position.
