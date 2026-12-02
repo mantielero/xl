@@ -1,4 +1,5 @@
 nimcache/
+.commandcode/
 *.o
 *.a
 *.so
@@ -44,12 +45,24 @@ nimcache/
 /tests/unit/tpreserve
 /tests/unit/tdocprops
 /tests/unit/tsparklines
+/tests/unit/tencrypted
+/tests/unit/tprotection
+/tests/unit/trefs
+/tests/unit/trefrewrite
+/tests/unit/trefdom
+/tests/unit/tfuture
+/tests/unit/tfuturewriter
+/tests/unit/tarrayformula
+/tests/unit/tdynamicarray
+/tests/unit/tfullcalc
+/tests/unit/tformulaparser
 /tests/integration/tcli
 /tests/integration/tdifferential
 /tests/integration/tdifferential_stream
 /tests/integration/tparallel
 /tests/integration/tparity
 /tests/integration/troundtrip
+/tests/integration/tformulacorpus
 /tests/integration/tstream
 /tests/contract/tgolden
 /tests/contract/tsrc
@@ -64,3 +77,8 @@ nimcache/
 /bench/__pycache__/
 /bench/results.json
 /bench/rust/target/
+
+# xl_calc test binaries
+/xl_calc/tests/tvalues
+/xl_calc/tests/teval
+/xl_calc/tests/tdeps

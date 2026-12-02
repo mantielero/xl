@@ -301,3 +301,158 @@ sub-tasks are merged.
   read/write/preserve matrix, `tests/PARITY.md` documents the synthetic
   Excel-shaped reference and its coverage, `AGENTS.md` marks Phase 5.10 done,
   and the rationale is kept in `docs/DECISIONS.md` and `changelog.md`.
+
+### Phase 6.1 — Encrypted file reading
+
+- [x] **6.1a Agile 4.4 decryption baseline** — `nimcrypto` added as a pure Nim
+  dependency for AES-CBC/SHA/HMAC primitives; in-tree `src/xl/cfb.nim` reads
+  the minimal CFB streams needed by MS-OFFCRYPTO. `src/xl/offcrypto.nim`
+  decrypts Agile (4.4) password-encrypted OOXML packages. `openPackage`,
+  `openReader` (`XlReaderOptions.password`) and legacy `load(password=...)`
+  decrypt before ZIP parsing. `tests/unit/tencrypted.nim` generates an
+  encrypted Agile package in-test, verifies stream and legacy reads, and checks
+  wrong/missing password errors. No encrypted binary fixture committed.
+- [x] **6.1b Non-Agile encryption diagnosed error** — `decryptEncryptedPackage`
+  reports unsupported MS-OFFCRYPTO versions with a clear `XlCryptoFormatError`
+  including the detected major.minor version and that only Agile (4.4) is
+  supported. `tests/unit/tencrypted.nim` covers generated 2.2/3.2/4.2 CFB
+  containers. Standard/CryptoAPI decryption remains unsupported.
+- [x] **6.1c Limits and malformed-container hardening** — `src/xl/cfb.nim`
+  enforces directory/FAT/stream size and chain bounds; `src/xl/offcrypto.nim`
+  enforces a decrypted package size limit and fails with typed crypto errors.
+  `tests/unit/tencrypted.nim` covers non-CFB input, missing required CFB streams
+  and wrong/missing passwords. Dedicated fuzz targets remain future work.
+- [x] **6.1d Documentation closeout** — `docs/COMPAT.md`, `tests/PARITY.md`,
+  `docs/DECISIONS.md`, `changelog.md` and `AGENTS.md` record Agile 4.4 read
+  support, clear diagnosed non-Agile errors, and hardening limits.
+
+### Phase 6.2 — Sheet and workbook protection
+
+- [x] **6.2a Legacy typed protection round-trip** — `XlSheetProtection` now
+  reads/writes modern hash attributes (`algorithmName`, `hashValue`,
+  `saltValue`, `spinCount`). Added `XlWorkbookProtection` with legacy and
+  modern hash fields, load/save snapshot wiring in legacy workbook save, and
+  public accessors. `tests/unit/tprotection.nim` covers sheet legacy password,
+  sheet modern hash attrs, and workbook protection round-trip.
+- [x] **6.2b Stream reader/writer protection support** — expose typed sheet and
+  workbook protection in streaming reader/writer, including schema-ordered
+  emission and preservation on edit.
+- [x] **6.2c Protection hash helpers and verification** — legacy XOR hash and
+  SHA-512 password verification/writing helpers as needed by the public API.
+- [x] **6.2d Documentation closeout** — COMPAT, PARITY, DECISIONS, CHANGELOG and
+  AGENTS record typed legacy and streaming sheet/workbook protection, modern hash
+  attributes and the legacy XOR plus modern hash helpers. `AGENTS.md` marks
+  Phase 6.2 complete.
+
+### Phase 7.1 — Reference rewriting
+
+- [x] **7.1a A1 reference engine** — `src/xl/formula/refs.nim` exposes
+  `XlRefEdit` (axis/operation/position/count) and `rewriteFormula` /
+  `rewriteReference`. It shifts cells, cell ranges, whole-row and whole-column
+  ranges on insert/delete, preserves `$` markers, turns deleted targets into
+  `#REF!`, and leaves string literals, structured references, function names,
+  external workbook references and other-sheet references (unless the sheet is
+  named) untouched. Tests in `tests/unit/trefs.nim`.
+- [x] **7.1b Legacy formula rewriting on edit** — legacy
+  `insertRow`/`deleteRow`/`insertCol`/`deleteCol` rewrite the formulas of every
+  cell that belongs to the edited sheet before moving cells. Tests in
+  `tests/unit/trefrewrite.nim`, including a save/load round-trip.
+- [x] **7.1c Worksheet/workbook DOM ranges** — structural edits now rewrite
+  data-validation `sqref` and formula ranges, conditional-formatting `sqref`
+  and formula ranges, and workbook defined names scoped to the edited sheet.
+  Shifts clamp at Excel's row/column limits. Hyperlink `ref` attributes are
+  rebuilt from cells on save, so they need no rewrite. Tests in
+  `tests/unit/trefdom.nim` use the licensed data-validation, conditional-
+  formatting and hidden-sheets fixtures. Merged ranges move with cells; table
+  parts and drawing anchors are covered by 7.1d and 7.1e.
+- [x] **7.1d Table part references** — structural edits rewrite `<table ref>`,
+  its `<autoFilter>` and `<sortState>` ranges in the `tableN.xml` parts reached
+  through the sheet relationships. The parts stay byte-identical when nothing
+  shifts. Tests in `tests/unit/trefdom.nim` use the licensed table fixture.
+- [x] **7.1e Drawing anchors** — structural edits shift `from`/`to` anchor
+  `<row>`/`<col>` coordinates in `drawingN.xml` parts; a coordinate inside a
+  deleted range collapses to the deletion point and shifts clamp at Excel's
+  limits. The parts stay byte-identical when nothing shifts. Tests in
+  `tests/unit/trefdom.nim` use the licensed image fixture.
+- [x] **7.1f Documentation closeout** — COMPAT, PARITY, DECISIONS, CHANGELOG and
+  AGENTS record reference rewriting across cell formulas, worksheet DOM ranges,
+  defined names, table parts and drawing anchors. `AGENTS.md` marks Phase 7.1
+  complete.
+
+### Phase 7.2 — Modern-function prefixes
+
+- [x] **7.2a Prefix engine and table** — `src/xl/formula/future.nim` holds the
+  `_xlfn.` future-function and dynamic-array tables plus the `_xlfn._xlws.`
+  worksheet functions and `_xlpm.` LAMBDA parameters. `qualifyFormula` prefixes
+  recognised calls, is idempotent, and skips string literals, quoted sheet names
+  and structured references; `qualifyLambdaParameters` applies `_xlpm.` to named
+  parameters. Tests in `tests/unit/tfuture.nim`.
+- [x] **7.2b Writer integration** — the streaming writer qualifies cell formulas
+  (option `XlWriteOptions.qualifyFutureFunctions`, default on), data-validation
+  and conditional-formatting formulas; the legacy save path qualifies cell
+  formulas. Tests in `tests/unit/tfuturewriter.nim`.
+
+### Phase 7.3 — Array formulas and dynamic arrays
+
+- [x] **7.3a CSE array-formula writing and legacy preservation** —
+  `arrayFormulaCell`/`textArrayFormulaCell` write legacy CSE array formulas as
+  `<f t="array" ref="...">`; `XlWriteCell.arrayFormula`/`arrayRef` carry the
+  metadata and `arrayRef` is validated. The legacy path now parses `t="array"`
+  and `ref` into `XlCell.formulaIsArray`/`formulaRef`, emits them on save in both
+  save paths (fixing silent data loss on unrelated edits) and rewrites
+  `formulaRef` on structural edits. Tests in `tests/unit/tarrayformula.nim`,
+  including byte-for-byte parity against the licensed fixture.
+- [x] **7.3b Dynamic arrays (`cm` + `metadata.xml`)** — `dynamicArrayCell`/
+  `textDynamicArrayCell` write the formula as `t="array"` plus `cm="1"` and make
+  the writer emit `xl/metadata.xml` (the `XLDAPR` metadata type and
+  `xda:dynamicArrayProperties`), its content type and the workbook
+  `sheetMetadata` relationship. The format was taken from real
+  jmcnamara/XlsxWriter and rust_xlsxwriter output. Tests in
+  `tests/unit/tdynamicarray.nim` compare the `xl/metadata.xml` body byte for
+  byte against XlsxWriter's output and cover the attribute order (`r`, `s`,
+  `cm`), the `_xlfn.` prefix on dynamic functions, the reader round-trip and the
+  absence of the part when no dynamic formula is written.
+
+### Phase 7.4 — Formula parser
+
+- [x] **7.4a Tokenizer** — `src/xl/formula/parser.nim` `tokenizeFormula` splits
+  formula text into typed tokens: numbers, string literals (with `""` escapes),
+  booleans, error literals, A1 references (cells, ranges, whole columns/rows,
+  `$` markers), sheet qualifiers, 3D spans, external workbooks, R1C1 references,
+  structured table references, identifiers, operators, parentheses, commas,
+  semicolons and braces. Whitespace is significant only as the range-intersection
+  operator between two references. Tests in `tests/unit/tformulaparser.nim`.
+- [x] **7.4b AST** — `parseFormula` builds a small expression tree with Excel
+  operator precedence (comparison, `&`, `+`/`-`, `*`/`/`, `^`, and the space
+  intersection operator), unary `-`/`+`/`@`, postfix `%`, function calls, nested
+  parentheses and `{...}` array constants. Errors carry a source position.
+  `tests/integration/tformulacorpus.nim` opens every fixture in
+  `reference.json` with the streaming reader and parses every formula cell
+  (25 fixtures, 113 formulas) with no error.
+
+### Phase 7.5 — `fullCalcOnLoad` write option
+
+- [x] **7.5a `fullCalcOnLoad` streaming option** — `XlWriteOptions.fullCalcOnLoad`
+  (default on) emits `<calcPr calcId="124519" fullCalcOnLoad="1"/>` after the
+  `definedNames` block. The fragment matches jmcnamara/XlsxWriter byte for byte.
+  Tests in `tests/unit/tfullcalc.nim` cover the default, the opt-out and the
+  schema position.
+
+### Phase 7.6 — Evaluator package `xl_calc`
+
+- [x] **7.6a Values and coercions** — `xl_calc/src/xl_calc/values.nim` defines
+  `XlValue` (empty, number, string, boolean, error, array), the Excel error
+  codes and Excel-style coercions (`toNumber`, `toText`, `toBool`, `compare`,
+  `equals`) and operators (`+ - * / ^`, unary minus, `%`, `&`). Tests in
+  `xl_calc/tests/tvalues.nim`.
+- [x] **7.6b Evaluator** — `xl_calc/src/xl_calc/eval.nim` walks the
+  `xl/formula/parser` AST through `evaluate`/`evaluateFormula`, resolving cells,
+  ranges and names through `XlCalcContext`, with a core arithmetic/logic/text/
+  math/statistics function set (array-aware `SUM`/`AVERAGE`/`MIN`/`MAX`/…).
+  Tests in `xl_calc/tests/teval.nim`.
+- [x] **7.6c Dependency graph** — `xl_calc/src/xl_calc/deps.nim` exposes
+  `formulaReferences`, `DependencyGraph`, `addDependency`, `dependenciesOf` and
+  `topologicalOrder` (with cycle detection). Tests in `xl_calc/tests/tdeps.nim`.
+- [x] **7.6d Package** — `xl_calc/xl_calc.nimble` (`requires "xl"`), a
+  `readme.md`, and a `nimble test` task. It is a separate package, out of the
+  `xl` core.

@@ -31,9 +31,10 @@
 ## The writer creates a new workbook. Modifying an existing workbook stays in
 ## the legacy save path, which preserves parts that are not understood.
 
-import std/[os, strutils, syncio, times]
+import std/[options, os, strutils, syncio, times]
 import ../reader/stream as readerTypes
 import ../features/imagedims
+import ../formula/future
 import ../richtext
 import ../styles as styleDocument
 import ../zipwriter
@@ -91,6 +92,8 @@ const
     "application/vnd.openxmlformats-officedocument.drawing+xml"
   MimeChart =
     "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"
+  MimeMetadata =
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheetMetadata+xml"
   ChartNamespace =
     "http://schemas.openxmlformats.org/drawingml/2006/chart"
   DrawingNamespace =
@@ -203,6 +206,15 @@ type
       ## Optional open style document to reuse. When set, `registerStyle`
       ## appends formats to this document and `close` writes its styles and
       ## theme parts; the caller must keep the document open until then.
+    qualifyFutureFunctions*: bool = true
+      ## Prefix Excel 2010+ and dynamic-array function names with `_xlfn.` /
+      ## `_xlfn._xlws.` when writing formulas, so Excel does not show `#NAME?`.
+      ## Already-prefixed names are left untouched.
+    fullCalcOnLoad*: bool = true
+      ## Emit `<calcPr calcId="124519" fullCalcOnLoad="1"/>` so Excel recalculates
+      ## every formula when the workbook opens. The writer stores no cached
+      ## results, so this keeps cells correct; set it to false to keep stored
+      ## values as-is.
 
   XlWriteCellKind* = enum
     ## Value type of a cell passed to the streaming writer.
@@ -236,6 +248,15 @@ type
       ## Id returned by `XlFormatRegistry.registerFormat`; 0 is the default.
     formula*: string = ""
       ## Formula source without a leading `=`; empty when the cell has none.
+    arrayFormula*: bool = false
+      ## Write the formula as a legacy CSE array formula (`t="array"`).
+    arrayRef*: string = ""
+      ## Range the array formula fills, e.g. `A1:A3`. Required with
+      ## `arrayFormula`; the formula is written on the top-left cell only.
+    dynamicArray*: bool = false
+      ## Write the formula as a dynamic-array formula: `t="array"` plus the
+      ## `cm="1"` cell-metadata attribute and an `xl/metadata.xml` part, so
+      ## Excel keeps the spilled range dynamic.
 
   XlWriteRowOptions* = object
     ## Presentation options for a written row.
@@ -287,6 +308,8 @@ type
       ## Content types, parallel to `images`.
     charts: seq[readerTypes.XlChart]
       ## Charts emitted as `xl/charts/chartN.xml` and a drawing on close.
+    workbookProtection: Option[readerTypes.XlStreamWorkbookProtection]
+      ## Workbook protection emitted in `xl/workbook.xml`, when present.
     rawExtensions: string
       ## Raw worksheet `<extLst>` supplied by `setWorksheetExtensions`.
     hasRawExtensions: bool
@@ -297,6 +320,8 @@ type
       ## Relationships from the worksheet to its added parts.
     relCount: int = 0
       ## Number of allocated relationship ids.
+    hasDynamicArrays: bool
+      ## Whether any cell was written as a dynamic-array formula.
     sheetElements: array[XlSheetElementKind, seq[string]]
     elementBytes: int
       ## Bounded size of the buffered worksheet elements around `sheetData`.
@@ -344,6 +369,52 @@ proc textCell*(value: string, style = 0, formula = ""): XlWriteCell =
   ## Construct a text cell, stored according to the writer's string mode.
   result = XlWriteCell(kind: wckText, text: value, style: style,
                        formula: formula)
+
+proc arrayFormulaCell*(value: SomeNumber, formula, arrayRef: string,
+                       style = 0): XlWriteCell =
+  ## Construct a legacy CSE array-formula cell (`t="array"`).
+  ##
+  ## `arrayRef` is the range the formula fills, for example `"A1:A3"`. Write the
+  ## cell on the top-left position of `arrayRef`; the remaining cells of the
+  ## range hold their cached values as ordinary cells. `value` is the cached
+  ## result stored for the top-left cell.
+  when value is SomeInteger:
+    result = XlWriteCell(kind: wckNumber, hasInteger: true, integer: int64(value),
+                         style: style, formula: formula, arrayFormula: true,
+                         arrayRef: arrayRef)
+  else:
+    result = XlWriteCell(kind: wckNumber, number: value.float, style: style,
+                         formula: formula, arrayFormula: true,
+                         arrayRef: arrayRef)
+
+proc textArrayFormulaCell*(value, formula, arrayRef: string,
+                           style = 0): XlWriteCell =
+  ## Construct a legacy CSE array-formula cell whose cached result is text.
+  result = XlWriteCell(kind: wckText, text: value, style: style,
+                       formula: formula, arrayFormula: true, arrayRef: arrayRef)
+
+proc dynamicArrayCell*(value: SomeNumber, formula, arrayRef: string,
+                       style = 0): XlWriteCell =
+  ## Construct a dynamic-array formula cell (`t="array"` plus `cm="1"`).
+  ##
+  ## Write it on the top-left cell of `arrayRef`; Excel spills the result. The
+  ## writer emits an `xl/metadata.xml` part and the `sheetMetadata` relationship
+  ## so Excel treats the range as dynamic rather than a legacy CSE array.
+  when value is SomeInteger:
+    result = XlWriteCell(kind: wckNumber, hasInteger: true, integer: int64(value),
+                         style: style, formula: formula, arrayFormula: true,
+                         arrayRef: arrayRef, dynamicArray: true)
+  else:
+    result = XlWriteCell(kind: wckNumber, number: value.float, style: style,
+                         formula: formula, arrayFormula: true,
+                         arrayRef: arrayRef, dynamicArray: true)
+
+proc textDynamicArrayCell*(value, formula, arrayRef: string,
+                           style = 0): XlWriteCell =
+  ## Construct a dynamic-array formula cell whose cached result is text.
+  result = XlWriteCell(kind: wckText, text: value, style: style,
+                       formula: formula, arrayFormula: true, arrayRef: arrayRef,
+                       dynamicArray: true)
 
 proc richTextCell*(runs: XlRiches, style = 0, formula = ""): XlWriteCell =
   ## Construct a string cell with one `<r>` per run, including its `<rPr>` fonts.
@@ -1071,6 +1142,65 @@ proc setHeaderFooter*(writer: XlStreamingWriter,
   fragment.add("</headerFooter>")
   writer.writeSheetElement(sekHeaderFooter, fragment)
 
+proc sheetProtectionXml(p: readerTypes.XlStreamSheetProtection): string =
+  result = "<sheetProtection"
+  template addOptBool(name: string, v: Option[bool]) =
+    if v.isSome:
+      result.add(' ')
+      result.add(name)
+      result.add(if v.get: "=\"1\"" else: "=\"0\"")
+  addOptBool("sheet", p.sheet)
+  addOptBool("objects", p.objects)
+  addOptBool("scenarios", p.scenarios)
+  addOptBool("selectLockedCells", p.selectLockedCells)
+  addOptBool("selectUnlockedCells", p.selectUnlockedCells)
+  addOptBool("formatCells", p.formatCells)
+  addOptBool("formatColumns", p.formatColumns)
+  addOptBool("formatRows", p.formatRows)
+  addOptBool("insertColumns", p.insertColumns)
+  addOptBool("insertRows", p.insertRows)
+  addOptBool("insertHyperlinks", p.insertHyperlinks)
+  addOptBool("deleteColumns", p.deleteColumns)
+  addOptBool("deleteRows", p.deleteRows)
+  addOptBool("sort", p.sort)
+  addOptBool("autoFilter", p.autoFilter)
+  addOptBool("pivotTables", p.pivotTables)
+  if p.password.isSome and p.password.get.len > 0:
+    result.add(" password=\"")
+    addEscapedAttr(result, p.password.get)
+    result.add('"')
+  if p.algorithmName.isSome and p.algorithmName.get.len > 0:
+    result.add(" algorithmName=\"")
+    addEscapedAttr(result, p.algorithmName.get)
+    result.add('"')
+  if p.hashValue.isSome and p.hashValue.get.len > 0:
+    result.add(" hashValue=\"")
+    addEscapedAttr(result, p.hashValue.get)
+    result.add('"')
+  if p.saltValue.isSome and p.saltValue.get.len > 0:
+    result.add(" saltValue=\"")
+    addEscapedAttr(result, p.saltValue.get)
+    result.add('"')
+  if p.spinCount.isSome:
+    result.add(" spinCount=\"")
+    result.add($p.spinCount.get)
+    result.add('"')
+  result.add("/>")
+
+proc setSheetProtection*(writer: XlStreamingWriter,
+                         protection: readerTypes.XlStreamSheetProtection) =
+  ## Write `<sheetProtection>` in the schema-ordered worksheet position.
+  if writer.closed:
+    failWrite("writer is closed")
+  writer.writeSheetElement(sekSheetProtection, sheetProtectionXml(protection))
+
+proc setWorkbookProtection*(writer: XlStreamingWriter,
+                            protection: readerTypes.XlStreamWorkbookProtection) =
+  ## Write `<workbookProtection>` in `xl/workbook.xml` on close.
+  if writer.closed:
+    failWrite("writer is closed")
+  writer.workbookProtection = some(protection)
+
 proc filterOperatorXml(value: readerTypes.XlFilterOperator): string =
   case value
   of readerTypes.xfoEqual: "equal"
@@ -1333,11 +1463,11 @@ proc dataValidationXml(validation: readerTypes.XlDataValidation): string =
   var body = ""
   if validation.formula1.len > 0:
     body.add("<formula1>")
-    addEscapedText(body, validation.formula1)
+    addEscapedText(body, qualifyFormula(validation.formula1))
     body.add("</formula1>")
   if validation.formula2.len > 0:
     body.add("<formula2>")
-    addEscapedText(body, validation.formula2)
+    addEscapedText(body, qualifyFormula(validation.formula2))
     body.add("</formula2>")
   if validation.extensionXml.len > 0:
     validateExtensionXml(validation.extensionXml, "dataValidation")
@@ -1501,7 +1631,7 @@ proc cfRuleXml(rule: readerTypes.XlCfRule): string =
   var body = ""
   for formula in rule.formulas:
     body.add("<formula>")
-    addEscapedText(body, formula)
+    addEscapedText(body, qualifyFormula(formula))
     body.add("</formula>")
   case rule.kind
   of readerTypes.xcfColorScale:
@@ -2475,6 +2605,25 @@ proc appendSharedString(writer: XlStreamingWriter, runs: XlRiches): int =
   result = writer.stringCount
   inc writer.stringCount
 
+proc isValidA1Ref(value: string): bool =
+  ## Accept a plain `A1` or `A1:B2` reference with optional `$` markers.
+  var i = 0
+  proc parseOne(): bool =
+    if i < value.len and value[i] == '$': inc i
+    let colStart = i
+    while i < value.len and value[i] in {'A'..'Z', 'a'..'z'}: inc i
+    if i == colStart: return false
+    if i - colStart > 3: return false
+    if i < value.len and value[i] == '$': inc i
+    let rowStart = i
+    while i < value.len and value[i] in {'0'..'9'}: inc i
+    result = i > rowStart
+  if not parseOne(): return false
+  if i < value.len and value[i] == ':':
+    inc i
+    if not parseOne(): return false
+  result = i == value.len
+
 proc isLargeInteger(cell: XlWriteCell): bool {.inline.} =
   if not cell.hasInteger:
     return false
@@ -2506,6 +2655,21 @@ proc writeCell*(writer: XlStreamingWriter, column: int, cell: XlWriteCell) =
     failWrite("style id cannot be negative")
   if cell.kind == wckEmpty and cell.formula.len > 0:
     failWrite("empty cells cannot have formulas")
+  if cell.arrayFormula:
+    if cell.formula.len == 0:
+      failWrite("array formula requires a formula at " &
+                cellLocation(writer, column))
+    if cell.arrayRef.len == 0:
+      failWrite("array formula requires arrayRef at " &
+                cellLocation(writer, column))
+    if not isValidA1Ref(cell.arrayRef):
+      failWrite("invalid arrayRef '" & cell.arrayRef & "' at " &
+                cellLocation(writer, column))
+    if cell.dynamicArray:
+      writer.hasDynamicArrays = true
+  elif cell.arrayRef.len > 0:
+    failWrite("arrayRef requires arrayFormula at " &
+              cellLocation(writer, column))
   if cell.kind in {wckText, wckRichText, wckError}:
     validateCellText(cell.text, cellLocation(writer, column))
   if cell.kind == wckRichText:
@@ -2527,6 +2691,8 @@ proc writeCell*(writer: XlStreamingWriter, column: int, cell: XlWriteCell) =
     xml.add(" s=\"")
     xml.add($cell.style)
     xml.add('"')
+  if cell.dynamicArray:
+    xml.add(" cm=\"1\"")
   case cell.kind
   of wckNumber:
     if storeAsText:
@@ -2556,8 +2722,16 @@ proc writeCell*(writer: XlStreamingWriter, column: int, cell: XlWriteCell) =
     return
   xml.add('>')
   if hasFormula:
-    xml.add("<f>")
-    addEscapedText(xml, cell.formula)
+    if cell.arrayFormula:
+      xml.add("<f t=\"array\" ref=\"")
+      addEscapedAttr(xml, cell.arrayRef)
+      xml.add("\">")
+    else:
+      xml.add("<f>")
+    if writer.options.qualifyFutureFunctions:
+      addEscapedText(xml, qualifyFormula(cell.formula))
+    else:
+      addEscapedText(xml, cell.formula)
     xml.add("</f>")
   case cell.kind
   of wckNumber:
@@ -2682,7 +2856,7 @@ proc writeSharedStringsPart(writer: XlStreamingWriter) =
   writer.stringPath = ""
 
 proc contentTypesXml(sharedStrings, theme: bool, tableCount, chartCount: int,
-                     hasComments, hasCustomProperties: bool,
+                     hasComments, hasCustomProperties, hasMetadata: bool,
                      imageExtensions,
                      imageMediaTypes: openArray[string]): string =
   result = newStringOfCap(1024)
@@ -2758,6 +2932,10 @@ proc contentTypesXml(sharedStrings, theme: bool, tableCount, chartCount: int,
   result.add("<Override PartName=\"/docProps/app.xml\" ContentType=\"")
   result.add(MimeExtendedProperties)
   result.add("\"/>")
+  if hasMetadata:
+    result.add("<Override PartName=\"/xl/metadata.xml\" ContentType=\"")
+    result.add(MimeMetadata)
+    result.add("\"/>")
   if hasCustomProperties:
     result.add("<Override PartName=\"/docProps/custom.xml\" ContentType=\"")
     result.add(MimeCustomProperties)
@@ -2777,15 +2955,51 @@ proc packageRelsXml(hasCustomProperties: bool): string =
       "\" Target=\"docProps/custom.xml\"/>" else: "") &
     "</Relationships>"
 
+proc workbookProtectionXml(p: readerTypes.XlStreamWorkbookProtection): string =
+  result = "<workbookProtection"
+  template addOptBool(name: string, v: Option[bool]) =
+    if v.isSome:
+      result.add(' ')
+      result.add(name)
+      result.add(if v.get: "=\"1\"" else: "=\"0\"")
+  addOptBool("lockStructure", p.lockStructure)
+  addOptBool("lockWindows", p.lockWindows)
+  if p.workbookPassword.isSome and p.workbookPassword.get.len > 0:
+    result.add(" workbookPassword=\"")
+    addEscapedAttr(result, p.workbookPassword.get)
+    result.add('"')
+  if p.workbookAlgorithmName.isSome and p.workbookAlgorithmName.get.len > 0:
+    result.add(" workbookAlgorithmName=\"")
+    addEscapedAttr(result, p.workbookAlgorithmName.get)
+    result.add('"')
+  if p.workbookHashValue.isSome and p.workbookHashValue.get.len > 0:
+    result.add(" workbookHashValue=\"")
+    addEscapedAttr(result, p.workbookHashValue.get)
+    result.add('"')
+  if p.workbookSaltValue.isSome and p.workbookSaltValue.get.len > 0:
+    result.add(" workbookSaltValue=\"")
+    addEscapedAttr(result, p.workbookSaltValue.get)
+    result.add('"')
+  if p.workbookSpinCount.isSome:
+    result.add(" workbookSpinCount=\"")
+    result.add($p.workbookSpinCount.get)
+    result.add('"')
+  result.add("/>")
+
 proc workbookXml(sheetName: string,
-                 names: seq[readerTypes.XlDefinedName]): string =
+                 names: seq[readerTypes.XlDefinedName],
+                 protection: Option[readerTypes.XlStreamWorkbookProtection],
+                 fullCalcOnLoad: bool): string =
   result = newStringOfCap(512)
   result.add(XmlHeader)
   result.add("<workbook xmlns=\"")
   result.add(MainNamespace)
   result.add("\" xmlns:r=\"")
   result.add(DocumentRelationships)
-  result.add("\"><sheets><sheet name=\"")
+  result.add("\">")
+  if protection.isSome:
+    result.add(workbookProtectionXml(protection.get))
+  result.add("<sheets><sheet name=\"")
   addEscapedAttr(result, sheetName)
   result.add("\" sheetId=\"1\" r:id=\"rId1\"/></sheets>")
   if names.len > 0:
@@ -2804,9 +3018,31 @@ proc workbookXml(sheetName: string,
       addEscapedText(result, item.value)
       result.add("</definedName>")
     result.add("</definedNames>")
+  if fullCalcOnLoad:
+    result.add("<calcPr calcId=\"124519\" fullCalcOnLoad=\"1\"/>")
   result.add("</workbook>")
 
-proc workbookRelsXml(sharedStrings, theme: bool): string =
+proc metadataXml(): string =
+  ## Dynamic-array metadata part (`xl/metadata.xml`), matching Excel/XlsxWriter.
+  result = newStringOfCap(768)
+  result.add(XmlHeader)
+  result.add("<metadata xmlns=\"")
+  result.add(MainNamespace)
+  result.add("\" xmlns:xda=\"http://schemas.microsoft.com/office/spreadsheetml/2017/dynamicarray\">")
+  result.add("<metadataTypes count=\"1\">")
+  result.add("<metadataType name=\"XLDAPR\" minSupportedVersion=\"120000\"" &
+    " copy=\"1\" pasteAll=\"1\" pasteValues=\"1\" merge=\"1\" splitFirst=\"1\"" &
+    " rowColShift=\"1\" clearFormats=\"1\" clearComments=\"1\" assign=\"1\"" &
+    " coerce=\"1\" cellMeta=\"1\"/>")
+  result.add("</metadataTypes>")
+  result.add("<futureMetadata name=\"XLDAPR\" count=\"1\"><bk><extLst>")
+  result.add("<ext uri=\"{bdbb8cdc-fa1e-496e-a857-3c3f30c029c3}\">")
+  result.add("<xda:dynamicArrayProperties fDynamic=\"1\" fCollapsed=\"0\"/>")
+  result.add("</ext></extLst></bk></futureMetadata>")
+  result.add("<cellMetadata count=\"1\"><bk><rc t=\"1\" v=\"0\"/></bk></cellMetadata>")
+  result.add("</metadata>")
+
+proc workbookRelsXml(sharedStrings, theme, metadata: bool): string =
   result = newStringOfCap(768)
   result.add(XmlHeader)
   result.add("<Relationships xmlns=\"")
@@ -2826,6 +3062,10 @@ proc workbookRelsXml(sharedStrings, theme: bool): string =
     result.add("<Relationship Id=\"rId4\" Type=\"")
     result.add(DocumentRelationships)
     result.add("/theme\" Target=\"theme/theme1.xml\"/>")
+  if metadata:
+    result.add("<Relationship Id=\"rId5\" Type=\"")
+    result.add(DocumentRelationships)
+    result.add("/sheetMetadata\" Target=\"metadata.xml\"/>")
   result.add("</Relationships>")
 
 proc addCoreField(result: var string, tag, value: string) =
@@ -2938,12 +3178,16 @@ proc writePackageParts(writer: XlStreamingWriter, theme: bool) =
   let hasCustom = writer.hasProperties and writer.properties.custom.len > 0
   writer.zip.addEntry("[Content_Types].xml",
     contentTypesXml(shared, theme, writer.tables.len, writer.charts.len,
-                    writer.comments.len > 0, hasCustom, writer.imageExtensions,
-                    writer.imageMediaTypes))
+                    writer.comments.len > 0, hasCustom, writer.hasDynamicArrays,
+                    writer.imageExtensions, writer.imageMediaTypes))
   writer.zip.addEntry("_rels/.rels", packageRelsXml(hasCustom))
   writer.zip.addEntry("xl/workbook.xml",
-    workbookXml(writer.sheetName, writer.definedNames))
-  writer.zip.addEntry("xl/_rels/workbook.xml.rels", workbookRelsXml(shared, theme))
+    workbookXml(writer.sheetName, writer.definedNames, writer.workbookProtection,
+                writer.options.fullCalcOnLoad))
+  writer.zip.addEntry("xl/_rels/workbook.xml.rels",
+    workbookRelsXml(shared, theme, writer.hasDynamicArrays))
+  if writer.hasDynamicArrays:
+    writer.zip.addEntry("xl/metadata.xml", metadataXml())
   if writer.rels.len > 0:
     writer.zip.addEntry("xl/worksheets/_rels/sheet1.xml.rels",
       sheetRelsXml(writer.rels))

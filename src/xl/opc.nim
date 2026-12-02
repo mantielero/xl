@@ -16,9 +16,11 @@
 ## Small XML parts are parsed with `std/xmlparser` as an initial bridge; the
 ## DOM-free tokenizer planned in task 1.4 will replace that dependency later.
 
-import std/[os, strtabs, strutils, tables, xmlparser, xmltree]
+import std/[os, strtabs, strutils, tables, tempfiles, xmlparser, xmltree]
 import ./zipio
 import ./zipwriter
+import ./cfb
+import ./offcrypto
 export zipio, zipwriter
 
 runnableExamples:
@@ -72,6 +74,8 @@ type
     dirty: Table[string, string]
     path: string
     limits: XlZipLimits
+    tempPath: string
+    password: string
 
 const
   contentTypesPart = "[Content_Types].xml"
@@ -234,17 +238,29 @@ proc contentTypeFor(pkg: XlOpcPackage, name: string): string =
       return pkg.defaults[extension]
   defaultContentType
 
-proc loadPackage(pkg: XlOpcPackage, path: string, limits: XlZipLimits) =
+proc loadPackage(pkg: XlOpcPackage, path: string, limits: XlZipLimits,
+                   password: string) =
   pkg.path = path
   pkg.limits = limits
+  pkg.password = password
   pkg.parts.setLen(0)
   pkg.byName.clear()
   pkg.defaults.clear()
   pkg.overrides.clear()
   pkg.rels.clear()
   pkg.dirty.clear()
-  pkg.zip = openZip(path, limits)
+  let zipPath =
+    if isCfbFile(path):
+      let decrypted = decryptEncryptedPackage(path, password)
+      let (cfile, tmpPath) = createTempFile("xl-decrypted-", ".xlsx")
+      close(cfile)
+      pkg.tempPath = tmpPath
+      writeFile(tmpPath, cast[string](decrypted))
+      tmpPath
+    else:
+      path
   try:
+    pkg.zip = openZip(zipPath, limits)
     if not pkg.zip.hasEntry(contentTypesPart):
       failOpc("OPC package has no " & contentTypesPart)
     parseContentTypes(pkg.zip.readEntry(contentTypesPart),
@@ -273,17 +289,27 @@ proc loadPackage(pkg: XlOpcPackage, path: string, limits: XlZipLimits) =
       pkg.rels[asciiLower(source)] =
         parseRelationships(pkg.zip.readEntry(entry.name), source)
   except CatchableError:
-    pkg.zip.close()
+    if pkg.zip != nil:
+      pkg.zip.close()
+    if pkg.tempPath.len > 0:
+      removeFile(pkg.tempPath)
+      pkg.tempPath = ""
     raise
 
-proc openPackage*(path: string, limits = defaultZipLimits()): XlOpcPackage =
+proc openPackage*(path: string, limits = defaultZipLimits(),
+                   password = ""): XlOpcPackage =
   ## Open `path`, parse its content types and relationships, and index parts.
+  ## When `path` is an MS-OFFCRYPTO Agile encrypted package, `password` is used
+  ## to decrypt it before reading the ZIP contents.
   result = XlOpcPackage()
-  result.loadPackage(path, limits)
+  result.loadPackage(path, limits, password)
 
 proc close*(pkg: XlOpcPackage) =
   ## Release the underlying memory mapping. Calls after this one are undefined.
   pkg.zip.close()
+  if pkg.tempPath.len > 0:
+    removeFile(pkg.tempPath)
+    pkg.tempPath = ""
 
 proc count*(pkg: XlOpcPackage): int {.inline.} =
   ## Number of parts, excluding `[Content_Types].xml` and `.rels` parts.
@@ -367,4 +393,4 @@ proc save*(pkg: XlOpcPackage, path: string) =
     except IOError:
       discard
     moveFile(target, path)
-  pkg.loadPackage(path, pkg.limits)
+  pkg.loadPackage(path, pkg.limits, pkg.password)

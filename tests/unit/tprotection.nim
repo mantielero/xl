@@ -1,0 +1,175 @@
+## Unit tests for sheet and workbook protection.
+
+import std/[os, options]
+import ../../src/xl
+
+block: # sheet protection legacy password round-trip
+  let dir = getTempDir() / "xl-protection-test"
+  createDir(dir)
+  let path = dir / "sheet.xlsx"
+  var wb = newWorkbook()
+  discard wb.add("Sheet1")
+  wb["Sheet1"].protection = XlSheetProtection(
+    sheet: some(true),
+    objects: some(true),
+    scenarios: some(true),
+    password: some("ABCD")
+  )
+  wb.save(path)
+
+  let wb2 = load(path)
+  let p = wb2["Sheet1"].protection
+  doAssert p.sheet == some(true)
+  doAssert p.objects == some(true)
+  doAssert p.scenarios == some(true)
+  doAssert p.password == some("ABCD")
+  removeDir(dir)
+
+block: # sheet protection modern hash attrs round-trip
+  let dir = getTempDir() / "xl-protection-test2"
+  createDir(dir)
+  let path = dir / "sheet-modern.xlsx"
+  var wb = newWorkbook()
+  discard wb.add("Sheet1")
+  wb["Sheet1"].protection = XlSheetProtection(
+    sheet: some(true),
+    algorithmName: some("SHA-512"),
+    hashValue: some("hash"),
+    saltValue: some("salt"),
+    spinCount: some(100000)
+  )
+  wb.save(path)
+
+  let wb2 = load(path)
+  let p = wb2["Sheet1"].protection
+  doAssert p.sheet == some(true)
+  doAssert p.algorithmName == some("SHA-512")
+  doAssert p.hashValue == some("hash")
+  doAssert p.saltValue == some("salt")
+  doAssert p.spinCount == some(100000)
+  removeDir(dir)
+
+block: # workbook protection round-trip
+  let dir = getTempDir() / "xl-protection-test3"
+  createDir(dir)
+  let path = dir / "wb.xlsx"
+  var wb = newWorkbook()
+  discard wb.add("Sheet1")
+  wb.protection = XlWorkbookProtection(
+    lockStructure: some(true),
+    lockWindows: some(false),
+    workbookAlgorithmName: some("SHA-512"),
+    workbookHashValue: some("h"),
+    workbookSaltValue: some("s"),
+    workbookSpinCount: some(100000)
+  )
+  wb.save(path)
+
+  let wb2 = load(path)
+  doAssert wb2.protection.lockStructure == some(true)
+  doAssert wb2.protection.lockWindows == some(false)
+  doAssert wb2.protection.workbookAlgorithmName == some("SHA-512")
+  doAssert wb2.protection.workbookHashValue == some("h")
+  doAssert wb2.protection.workbookSaltValue == some("s")
+  doAssert wb2.protection.workbookSpinCount == some(100000)
+  removeDir(dir)
+
+block: # stream writer/reader sheet protection round-trip
+  let dir = getTempDir() / "xl-protection-test4"
+  createDir(dir)
+  let path = dir / "stream-sheet.xlsx"
+  var writer = openStreamingWriter(path)
+  writer.setSheetProtection(XlStreamSheetProtection(
+    sheet: some(true),
+    formatCells: some(false),
+    algorithmName: some("SHA-512"),
+    hashValue: some("hash"),
+    saltValue: some("salt"),
+    spinCount: some(100000)
+  ))
+  writer.writeRow(1, @[textCell("ok")])
+  writer.close()
+
+  var reader = openReader(path)
+  try:
+    let sheet = reader.sheet(0)
+    doAssert sheet.protection.isSome
+    let p = sheet.protection.get
+    doAssert p.sheet == some(true)
+    doAssert p.formatCells == some(false)
+    doAssert p.algorithmName == some("SHA-512")
+    doAssert p.hashValue == some("hash")
+    doAssert p.saltValue == some("salt")
+    doAssert p.spinCount == some(100000)
+  finally:
+    reader.close()
+  removeDir(dir)
+
+block: # stream writer/reader workbook protection round-trip
+  let dir = getTempDir() / "xl-protection-test5"
+  createDir(dir)
+  let path = dir / "stream-wb.xlsx"
+  var writer = openStreamingWriter(path)
+  writer.setWorkbookProtection(XlStreamWorkbookProtection(
+    lockStructure: some(true),
+    lockWindows: some(false),
+    workbookAlgorithmName: some("SHA-512"),
+    workbookHashValue: some("h"),
+    workbookSaltValue: some("s"),
+    workbookSpinCount: some(100000)
+  ))
+  writer.writeRow(1, @[textCell("ok")])
+  writer.close()
+
+  var reader = openReader(path)
+  try:
+    let p = reader.workbookProtection
+    doAssert p.lockStructure == some(true)
+    doAssert p.lockWindows == some(false)
+    doAssert p.workbookAlgorithmName == some("SHA-512")
+    doAssert p.workbookHashValue == some("h")
+    doAssert p.workbookSaltValue == some("s")
+    doAssert p.workbookSpinCount == some(100000)
+  finally:
+    reader.close()
+  removeDir(dir)
+
+block: # stream reader reads legacy-written protection
+  let dir = getTempDir() / "xl-protection-test6"
+  createDir(dir)
+  let path = dir / "legacy.xlsx"
+  var wb = newWorkbook()
+  discard wb.add("Sheet1")
+  wb["Sheet1"].protection = XlSheetProtection(
+    sheet: some(true), password: some("ABCD"))
+  wb.protection = XlWorkbookProtection(lockStructure: some(true))
+  wb.save(path)
+
+  var reader = openReader(path)
+  try:
+    doAssert reader.sheet(0).protection.isSome
+    doAssert reader.sheet(0).protection.get.sheet == some(true)
+    doAssert reader.sheet(0).protection.get.password == some("ABCD")
+    doAssert reader.workbookProtection.lockStructure == some(true)
+  finally:
+    reader.close()
+  removeDir(dir)
+
+block: # legacy XOR hash helpers
+  doAssert legacySheetPasswordHash("password") == "83AF"
+  doAssert legacySheetPasswordHash("test") == "CBEB"
+  doAssert verifyLegacySheetPassword("password", "83AF")
+  doAssert verifyLegacySheetPassword("password", "83af")
+  doAssert not verifyLegacySheetPassword("wrong", "83AF")
+
+block: # modern SHA-512 hash helpers
+  let salt = @[byte 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]
+  let h = makeProtectionHash("password", "SHA-512", 100000, salt)
+  doAssert h.algorithmName == "SHA-512"
+  doAssert h.saltValue == "AQIDBAUGBwgJCgsMDQ4PEA=="
+  doAssert h.hashValue == "TSYBrGYZxjPTCOzImDtkt2YGb7Hjy5C10nY1raoGleFhTztptzJAbqP9zp2L6O78zgzzEWfGqmBI6QRZk8PHkA=="
+  doAssert h.spinCount == 100000
+  doAssert verifyProtectionHash("password", h)
+  doAssert not verifyProtectionHash("wrong", h)
+
+echo "tprotection: ok"

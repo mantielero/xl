@@ -1,5 +1,88 @@
 Unreleased
 ----------
+* Fix package layout. `xl.nimble` now sets `srcDir = "src"` and skips the
+  `xl_calc` subdirectory. Previously `nimble install` shipped only `xl.nim` and
+  `xl.nimble`, so the installed package could not resolve `xl/legacy` or
+  `xl/formula/parser`; it now installs the full `src/` tree (31 files). CI runs
+  the `xl_calc` package tests in the `linux-full` job.
+* Add Phase 7.6 evaluator package `xl_calc`. A standalone package under
+  `xl_calc/` (its own `xl_calc.nimble`) builds on `xl/formula/parser`:
+  `xl_calc/values` (values and coercions), `xl_calc/eval` (`evaluate`/
+  `evaluateFormula` with a core function set and an `XlCalcContext` for
+  cells/ranges/names) and `xl_calc/deps` (dependency graph and topological
+  order). It is out of the `xl` core.
+* Add Phase 7.4 formula parser. `xl/formula/parser.nim` provides
+  `tokenizeFormula` and `parseFormula` for numbers, strings, booleans, errors,
+  A1/R1C1/3D/external/structured references, function calls and array constants,
+  with Excel operator precedence and positioned errors. Tests in
+  `tests/unit/tformulaparser.nim`; every formula in the licensed corpus parses.
+* Add Phase 7.5 `fullCalcOnLoad` write option. The streaming writer emits
+  `<calcPr calcId="124519" fullCalcOnLoad="1"/>` by default (option
+  `XlWriteOptions.fullCalcOnLoad`, on by default) so Excel recalculates on open;
+  the fragment matches jmcnamara/XlsxWriter. Tests in `tests/unit/tfullcalc.nim`.
+* Add Phase 7.3b dynamic-array writing. `dynamicArrayCell`/`textDynamicArrayCell`
+  write a formula as `t="array"` plus `cm="1"` and make the writer emit
+  `xl/metadata.xml` (XLDAPR) with its content type and the workbook
+  `sheetMetadata` relationship, matching jmcnamara/XlsxWriter and
+  rust_xlsxwriter output. Tests in `tests/unit/tdynamicarray.nim`.
+* Add Phase 7.3a array-formula writing and legacy preservation.
+  `arrayFormulaCell`/`textArrayFormulaCell` write legacy CSE array formulas as
+  `<f t="array" ref="...">`; the legacy path now parses and re-emits
+  `t="array"`/`ref` (fixing silent data loss on unrelated edits) and rewrites
+  the range on structural edits. Tests in `tests/unit/tarrayformula.nim`.
+* Add Phase 7.2 modern-function prefixes. `xl/formula/future.nim` provides the
+  `_xlfn.`/`_xlfn._xlws.`/`_xlpm.` tables and `qualifyFormula`/
+  `qualifyLambdaParameters`. The streaming writer (option
+  `qualifyFutureFunctions`, default on) and the legacy save path prefix cell
+  formulas, and data-validation/conditional-formatting formulas are qualified,
+  so Excel no longer shows `#NAME?`.
+* Close Phase 7.1 reference rewriting. Structural edits now also rewrite table
+  `ref`/`autoFilter`/`sortState` ranges and drawing `from`/`to` anchors through
+  their parts, restoring untouched parts byte-identically. `tests/unit/trefdom.nim`
+  covers tables and drawings; AGENTS marks Phase 7.1 complete.
+* Add Phase 7.1c DOM range rewriting. Structural edits also rewrite
+  data-validation and conditional-formatting `sqref`/formula ranges and
+  sheet-scoped defined names; shifts clamp at Excel's row/column limits.
+  `tests/unit/trefdom.nim` covers the licensed fixtures. Table parts and drawing
+  anchors follow in 7.1d/e.
+* Add Phase 7.1a/b formula reference rewriting. `xl/formula/refs.nim` exposes
+  `rewriteFormula`/`rewriteReference` plus the `XlRefEdit` descriptor, and
+  legacy `insertRow`/`deleteRow`/`insertCol`/`deleteCol` now rewrite the
+  formulas of cells that belong to the edited sheet (`#REF!` for deleted
+  targets). Other reference-bearing ranges remain Phase 7.1c.
+* Close Phase 6.2 sheet and workbook protection. COMPAT, PARITY, TODO, DECISIONS
+  and AGENTS record typed legacy/streaming protection, modern hash attributes and
+  the legacy XOR plus modern SpreadsheetML hash helpers.
+* Add Phase 6.2c protection hash helpers. `xl/protection.nim` provides
+  legacy XOR sheet/workbook password hashing/verification and modern
+  SpreadsheetML protection hash generation/verification (SHA-512/SHA-384/
+  SHA-256/SHA-1) with known-vector tests.
+* Add Phase 6.2b stream protection support. `XlStreamSheet.protection` and
+  `XlReader.workbookProtection` expose typed sheet/workbook protection;
+  `XlStreamingWriter.setSheetProtection`/`setWorkbookProtection` emit
+  schema-ordered protection elements. `tests/unit/tprotection.nim` covers
+  stream round-trip and reading legacy-written protection.
+* Add Phase 6.2a legacy protection fields. `XlSheetProtection` reads/writes
+  modern hash attributes (`algorithmName`, `hashValue`, `saltValue`,
+  `spinCount`); `XlWorkbookProtection` adds typed workbook protection with
+  snapshot-preserving legacy save wiring and public accessors.
+* Close Phase 6.1 encrypted OOXML reading docs. COMPAT, PARITY, TODO, DECISIONS
+  and AGENTS record Agile 4.4 read support, diagnosed non-Agile version errors
+  and hardening limits.
+* Harden Phase 6.1 encrypted reading. CFB and decrypted package paths enforce
+  size/chain limits and malformed encrypted containers fail with typed errors;
+  `tests/unit/tencrypted.nim` covers missing streams and invalid inputs.
+* Add Phase 6.1b diagnosed errors for non-Agile MS-OFFCRYPTO versions.
+  Unsupported encryption containers report a clear `XlCryptoFormatError` with
+  the detected major.minor version; Standard/CryptoAPI decryption remains
+  unsupported. `tests/unit/tencrypted.nim` covers generated 2.2/3.2/4.2 cases.
+* Add Phase 6.1a Agile encrypted OOXML reading. `nimcrypto` is a pure Nim
+  dependency; `src/xl/cfb.nim` reads minimal CFB streams and
+  `src/xl/offcrypto.nim` decrypts MS-OFFCRYPTO Agile (4.4) packages.
+  `openPackage`, `openReader` (`XlReaderOptions.password`) and legacy
+  `load(password=...)` accept encrypted `.xlsx` files; wrong/missing passwords
+  raise `XlCryptoPasswordError`. `tests/unit/tencrypted.nim` covers the path
+  with an in-test generated encrypted package.
 * Move macOS compat smoke tests to on-demand `workflow_dispatch` (`run_macos`);
   Linux full tests, sanitizers and Windows compat remain on push/PR.
 * Reduce CI cost: Linux runs the full test suite on Nim 2.0.16/2.2.14 plus

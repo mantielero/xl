@@ -4,6 +4,21 @@ All decisions are dated, name the discarded alternative and give the reason.
 This file is the authoritative record for choices that are not obvious from
 the code.
 
+## 2026-11-30 — Phase 6.1 encrypted file reading dependency
+
+- **Decision:** use `nimcrypto` (pure Nim, MIT) as a normal dependency for
+  MS-OFFCRYPTO decryption primitives (AES-CBC, SHA-1/256, HMAC, PBKDF2). The
+  CFB/OLE container reader is implemented in pure Nim inside `xl` because the
+  required subset is small (read two streams from an encrypted OOXML package).
+- **Discarded alternative:** make crypto optional behind `-d:xlCrypto` with a
+  runtime "not compiled with encryption support" error, or depend on a C
+  library/OpenSSL. The flag adds build complexity and a confusing failure mode
+  for a small pure-Nim dependency; C bindings conflict with the core no-C
+  rule.
+- **Reason:** nimcrypto is pure Nim, already commonly used in the ecosystem, and
+  covers the MS-OFFCRYPTO Agile primitives needed by 6.1. A small in-tree CFB
+  reader avoids another dependency and keeps limits/validation in one place.
+
 ## 2026-11-30 — CI: macOS compat on demand
 
 - **Decision:** macOS compatibility smoke tests (`nimble testCompat`, Nim 2.0.16
@@ -1666,3 +1681,195 @@ the code.
   serializers keeps the editor and the new-file writer consistent. The full
   164-record `dxfs` round-trip over the conditional-formatting fixture verifies
   parity without introducing a dependency.
+
+## 2026-12-01 — Phase 6.1 Agile encrypted OOXML reading
+
+- **Decision:** Phase 6.1 uses `nimcrypto` (pure Nim, MIT) for Agile 4.4
+  cryptographic primitives. A minimal in-tree CFB reader (`src/xl/cfb.nim`)
+  and MS-OFFCRYPTO Agile decryptor (`src/xl/offcrypto.nim`) decrypt the
+  `EncryptionInfo`/`EncryptedPackage` streams into a temporary decrypted ZIP.
+  `password` is wired through `openPackage`, `openReader` and legacy `load`.
+  Non-Agile MS-OFFCRYPTO versions are diagnosed with `XlCryptoFormatError`.
+- **Discarded alternative:** shelling out to external tools or adding a C
+  crypto/CFB dependency. That would complicate Windows/macOS builds and violate
+  the core "no C bindings as a shortcut" rule.
+- **Reason:** nimcrypto is already acceptable as a pure Nim dependency and the
+  Agile 4.4 path covers modern Excel-encrypted files. CFB and decrypted-package
+  size/chain limits reduce hostile-input risk.
+
+## 2026-12-01 — Phase 6.2 sheet and workbook protection
+
+- **Decision:** Sheet and workbook protection are represented as typed fields
+  in legacy and streaming APIs, including modern hash attributes. Legacy save
+  preserves unchanged protection DOM through snapshots. `src/xl/protection.nim`
+  provides legacy XOR hashing/verification and modern SpreadsheetML hash
+  generation/verification (SHA-512/SHA-384/SHA-256/SHA-1) using nimcrypto.
+  Random salts use `nimcrypto/sysrand`.
+- **Discarded alternative:** implement only opaque XML preservation. That would
+  not satisfy the typed read/write API goal; helpers are still needed for users
+  creating or verifying protected files.
+- **Reason:** typed fields keep API parity with existing `XlSheetProtection`
+  style while modern hash helpers make protection usable without exposing
+  low-level crypto details. Known-vector tests pin the SHA-512 iteration format.
+
+## 2026-12-01 — Phase 7.1 A1 reference rewriting
+
+- **Decision:** Reference rewriting lives in `src/xl/formula/refs.nim` and works
+  on text, building no workbook model. A single `XlRefEdit` descriptor
+  (`axis`, `operation`, `at`, `count`) drives `rewriteFormula` (sheet-aware: it
+  shifts unqualified references and references qualified with the named sheet,
+  leaving other-sheet and external-workbook references alone) and
+  `rewriteReference` (shifts every reference, for ranges known to belong to the
+  edited sheet). Structural shifts move both relative and absolute `$`
+  references; deleted targets become `#REF!`.
+- **Discarded alternative:** a full formula parser/AST now. That is Phase 7.4;
+  a token-aware scanner is enough to rewrite A1 references while preserving
+  string literals, structured references, function names and quoted sheet names.
+- **Reason:** Excel shifts absolute references on row/column insert/delete, so
+  ignoring `$` avoids surprising users. Keeping the engine text-based makes it
+  reusable for cell formulas and, later, for ranges stored in the worksheet DOM
+  (7.1c) without touching the model.
+
+## 2026-12-01 — Phase 7.1c DOM range rewriting
+
+- **Decision:** On a structural edit, `insertRow`/`deleteRow`/`insertCol`/
+  `deleteCol` also rewrite reference ranges in the parsed worksheet DOM
+  (data-validation and conditional-formatting `sqref` plus `<formula>`,
+  `<formula1>`, `<formula2>`) and in the workbook `<definedNames>` block for
+  names scoped to the edited sheet. Shifts clamp at Excel's row/column limits so
+  whole-column ranges such as `A:A` or `A1:A1048576` do not overflow.
+  Hyperlink `ref` attributes are rebuilt from cells on save and need no rewrite.
+- **Discarded alternative:** rewriting opaque part bytes (table parts, drawing
+  anchors) by scanning their XML. Those parts are not parsed on the legacy path;
+  scanning raw bytes risks corrupting unknown content, so they stay opaque.
+- **Reason:** the DOM already round-trips unknown content losslessly, so touching
+  only the known range attributes keeps edits safe and byte-stable elsewhere.
+
+## 2026-12-01 — Phase 7.1d/e opaque part rewriting (tables, drawings)
+
+- **Decision:** Structural edits also reach the `tableN.xml` and `drawingN.xml`
+  parts through the sheet relationships. Table parts get `<table ref>`,
+  `<autoFilter ref>` and `<sortState ref>` rewritten; drawing parts get
+  `from`/`to` anchor `<row>`/`<col>` coordinates shifted. A drawing coordinate
+  inside a deleted range collapses to the deletion point (anchors cannot
+  vanish), and shifts clamp at Excel's limits. When nothing changes, the part's
+  original raw bytes are restored so it stays byte-identical.
+- **Discarded alternative:** scanning the raw part bytes with string search.
+  Parsing with the existing DOM round-trips unknown content losslessly and
+  avoids corrupting attribute ordering or text outside the ranges.
+- **Reason:** the parts are now parsed only when an edit actually touches them,
+  which keeps the lossless round-trip intact while completing reference
+  rewriting for tables and images/charts anchored on the sheet.
+
+## 2026-12-01 — Phase 7.2 modern-function prefixes
+
+- **Decision:** `src/xl/formula/future.nim` holds the function tables taken from
+  the MS-XLSX "future functions" list and the XlsxWriter documentation, split
+  into `_xlfn.` future functions, `_xlfn.` dynamic-array functions and
+  `_xlfn._xlws.` worksheet functions, plus `_xlpm.` LAMBDA parameters.
+  `qualifyFormula` prefixes recognised calls via a token-aware scan (skipping
+  string literals, quoted sheet names, structured references and already-prefixed
+  names). It is applied to cell formulas in both writers and to
+  data-validation/conditional-formatting formulas. The streaming option
+  `qualifyFutureFunctions` defaults to on; the legacy path always qualifies.
+- **Discarded alternative:** a full formula parser (Phase 7.4) to rewrite
+  function names. A name scanner that only acts on `NAME(` is sufficient and
+  keeps the writer constant-time.
+- **Reason:** without the prefix Excel shows `#NAME?` for Excel 2010+ and
+  dynamic-array functions. Defaulting the prefix on matches libxlsxwriter/
+  xlsxwriter behaviour and needs no user action; the opt-out preserves exact
+  text for callers who manage prefixes themselves.
+
+## 2026-12-01 — Phase 7.3a CSE array-formula writing
+
+- **Decision:** Legacy CSE array formulas are written as
+  `<f t="array" ref="...">` via `arrayFormulaCell`/`textArrayFormulaCell`, with
+  `arrayRef` validated as a plain `A1`/`A1:B2` range. The legacy path parses
+  `t="array"` and `ref` into `XlCell.formulaIsArray`/`formulaRef` and emits them
+  on save, and structural edits rewrite `formulaRef` with the reference engine.
+- **Discarded alternative:** keep the writer's plain `<f>` and leave the legacy
+  cell model unaware of array metadata. That silently dropped `t="array"`/`ref`
+  on any unrelated edit, turning a working array formula into a normal formula.
+- **Reason:** array formulas must remain arrays across edits and round-trips;
+  preserving the attributes and rewriting the range keeps the file valid and
+  matches what Excel and the licensed fixture produce.
+
+## 2026-12-01 — Phase 7.3b dynamic arrays (`cm` + `metadata.xml`)
+
+- **Decision:** A dynamic array is written as a legacy array formula
+  (`<f t="array" ref="...">`) plus `cm="1"` on the cell, and the writer emits
+  `xl/metadata.xml` with the `XLDAPR` metadata type and
+  `xda:dynamicArrayProperties`, its `sheetMetadata` content type and workbook
+  relationship. The exact bytes were taken from real jmcnamara/XlsxWriter output
+  (`metadata.py`, `worksheet.py`) and cross-checked against rust_xlsxwriter
+  (`src/metadata.rs`) and their `dynamic_array0*.xlsx` fixtures; the
+  `xl/metadata.xml` body is pinned byte for byte in `tests/unit/tdynamicarray.nim`.
+- **Discarded alternative:** invent the metadata part from the ECMA spec alone.
+  The spec is ambiguous about the `cm` cell-metadata index and the exact
+  `XLDAPR` attribute set; the reference files are the source of truth.
+- **Reason:** without `cm="1"` and the metadata part Excel shows the formula as
+  a legacy single-cell array instead of a spilled dynamic array.
+
+## 2026-12-01 — Phase 7.5 `fullCalcOnLoad` write option
+
+- **Decision:** The streaming writer emits
+  `<calcPr calcId="124519" fullCalcOnLoad="1"/>` after `definedNames` by default;
+  `XlWriteOptions.fullCalcOnLoad` turns it off. The literal matches the default
+  output of jmcnamara/XlsxWriter and rust_xlsxwriter.
+- **Discarded alternative:** always store cached results and never force a
+  recalculation. The streaming writer stores only the caller-supplied cached
+  values (often 0), so without `fullCalcOnLoad` third-party readers would show
+  stale results.
+- **Reason:** forcing recalculation keeps formula cells correct in Excel and
+  matches the reference implementations; the option covers callers that do
+  provide real cached values.
+
+## 2026-12-01 — Phase 7.4 formula parser
+
+- **Decision:** `src/xl/formula/parser.nim` provides `tokenizeFormula` and
+  `parseFormula`. The tokenizer is a hand-written scanner (numbers, strings with
+  `""` escapes, booleans, errors, A1/R1C1/3D/external/structured references,
+  identifiers, operators, delimiters); the parser is a precedence-climbing
+  expression parser producing an `XlFormulaNode` tree. Whitespace is treated as
+  the range-intersection operator only between two references. Errors carry a
+  source position. The parser is read-only analysis; it does not evaluate.
+- **Discarded alternative:** a grammar-generator dependency or an evaluator in
+  the core. The evaluator is the separate `xl_calc` package (7.6); a hand-written
+  scanner keeps the zero-dependency core and is enough for reference analysis.
+- **Reason:** correct reference analysis needs a real tokenizer (string and sheet
+  handling, R1C1, structured references) that the earlier regex-style rewriting
+  cannot provide. The corpus confirms the parser accepts every real formula used
+  by the licensed fixtures.
+
+## 2026-12-01 — Phase 7.6 evaluator as a separate package `xl_calc`
+
+- **Decision:** The formula evaluator ships as a standalone package under
+  `xl_calc/` with its own `xl_calc.nimble` that `requires "xl"`. It consumes the
+  read-only `xl/formula/parser` AST and provides `values` (XlValue, error codes,
+  coercions and operators), `eval` (`evaluate`/`evaluateFormula` with a core
+  function set and a caller-supplied `XlCalcContext` for cells/ranges/names) and
+  `deps` (reference collection, dependency graph, `topologicalOrder`, cycle
+  detection). It is not imported by the `xl` core.
+- **Discarded alternative:** embedding the evaluator in `xl`. Evaluation is a
+  large, evolving surface (function library, array semantics) and must not grow
+  the core's public API or dependencies; the plan keeps it separate.
+- **Reason:** the parser and evaluator serve different users. A spreadsheet
+  writer only needs parsing and reference analysis; only applications that must
+  compute results in Nim need evaluation, so keeping it opt-in avoids coupling
+  and keeps the core small.
+
+## 2026-12-01 — Package layout: `srcDir` and the `xl_calc` subpackage
+
+- **Decision:** `xl.nimble` sets `srcDir = "src"` and adds `xl_calc` to
+  `skipDirs`. Before this, Nimble treated the package as a root-layout module
+  (`entryPoints = xl.nim`) and **omitted the whole `src/` tree** on install, so
+  every installed copy was broken (`import xl/formula/parser` and even
+  `xl/legacy` could not resolve). The CI `linux-full` job also runs
+  `xl_calc`'s own tests via a `working-directory: xl_calc` step.
+- **Discarded alternative:** keeping the root `xl.nim` as the entry point and
+  making `src/xl.nim` a duplicate. The root file is only a compatibility shim for
+  root checkouts; the installed package must expose `src/xl.nim`.
+- **Reason:** without `srcDir`, `nimble install` shipped 2 files instead of the
+  31 that make up the library. With it, consumers and the `xl_calc` package
+  resolve the real modules, and `xl_calc` is excluded from the `xl` package so it
+  stays a separate dependency.

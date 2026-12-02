@@ -10,11 +10,13 @@ version       = "1.1.0"
 author        = "Ward"
 description   = "Xl - Open XML Spreadsheet (Excel) Library for Nim"
 license       = "MIT"
-skipDirs      = @["examples", "docs"]
+skipDirs      = @["examples", "docs", "xl_calc"]
+srcDir        = "src"
 
 # Dependencies
 requires "nim >= 2.0.16"
 requires "zippy >= 0.10.4"
+requires "nimcrypto >= 0.6.0"
 
 # Tests
 task test, "Run unit and integration tests":
@@ -24,6 +26,8 @@ task test, "Run unit and integration tests":
   exec "nim c -r --mm:orc tests/unit/txmlio.nim"
   exec "nim c -r --mm:orc tests/unit/tfastfloat.nim"
   exec "nim c -r --mm:orc tests/unit/tzipio.nim"
+  exec "nim c -r --mm:orc tests/unit/tencrypted.nim"
+  exec "nim c -r --mm:orc tests/unit/tprotection.nim"
   exec "nim c -r --mm:orc tests/unit/tzipdeflate.nim"
   exec "nim c -r --mm:orc --threads:on tests/unit/tzipdeflate.nim"
   exec "nim c -r --mm:orc tests/unit/topc.nim"
@@ -55,7 +59,17 @@ task test, "Run unit and integration tests":
   exec "nim c -r --mm:orc tests/unit/tpreserve.nim"
   exec "nim c -r --mm:orc tests/unit/tdocprops.nim"
   exec "nim c -r --mm:orc tests/unit/tsparklines.nim"
+  exec "nim c -r --mm:orc tests/unit/trefs.nim"
+  exec "nim c -r --mm:orc tests/unit/trefrewrite.nim"
+  exec "nim c -r --mm:orc tests/unit/trefdom.nim"
+  exec "nim c -r --mm:orc tests/unit/tfuture.nim"
+  exec "nim c -r --mm:orc tests/unit/tfuturewriter.nim"
+  exec "nim c -r --mm:orc tests/unit/tarrayformula.nim"
+  exec "nim c -r --mm:orc tests/unit/tdynamicarray.nim"
+  exec "nim c -r --mm:orc tests/unit/tfullcalc.nim"
+  exec "nim c -r --mm:orc tests/unit/tformulaparser.nim"
   exec "nim c -r --mm:orc tests/integration/tcli.nim"
+  exec "nim c -r --mm:orc tests/integration/tformulacorpus.nim"
   exec "nim c -r --mm:orc tests/integration/tdifferential.nim"
   exec "nim c -r --mm:orc tests/integration/tdifferential_stream.nim"
   exec "nim c -r --mm:orc tests/integration/troundtrip.nim"
@@ -72,6 +86,8 @@ task testCompat, "Run OS-compatibility smoke tests (macOS/Windows CI)":
   exec "nim check --mm:orc src/xl.nim"
   exec "nim check --mm:orc xl.nim"
   exec "nim c -r --mm:orc tests/unit/tzipio.nim"
+  exec "nim c -r --mm:orc tests/unit/tencrypted.nim"
+  exec "nim c -r --mm:orc tests/unit/tprotection.nim"
   exec "nim c -r --mm:orc tests/unit/tzipdeflate.nim"
   exec "nim c -r --mm:orc tests/unit/topc.nim"
   exec "nim c -r --mm:orc tests/unit/tdirty.nim"

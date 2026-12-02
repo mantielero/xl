@@ -1,6 +1,6 @@
 # Compatibility and feature matrix
 
-Status: 2026-11-29, after Phases 0–4, Phase 5.1a–5.1d, Phase 5.2a–5.2e and Phase 5.3a–5.3b. This document describes what the current
+Status: 2026-11-30, after Phases 0–5 and Phase 6.1a baseline. This document describes what the current
 repository actually supports; items planned for Phases 5–7 are listed as gaps,
 not as available functionality. The matrix follows the feature list in
 `AGENTS.md` section 2 and the baseline findings in `docs/AUDIT.md`.
@@ -48,13 +48,13 @@ limits or only as raw XML; **No** = no API; **N/A** = not a read/write feature.
 | Cell kinds `s`, `str`, `inlineStr`, `b`, `e`, `d`, `n`, empty cells and gaps | Yes | Yes | Yes | Streaming cells are `XlStreamCell`; writer cells are `XlWriteCell`. |
 | Shared strings | Yes | Yes | Yes (OPC) | Eager, lazy offset and mmap read modes; writer appends `<si>` to a temporary file. |
 | Rich strings | Yes | Yes | Partial (OPC) | `xl/richtext` exposes `XlRiches` on `XlStreamCell` for shared and inline strings; `richTextCell` writes runs with `<rPr>` fonts. Legacy keeps its limited `rPr` subset; OPC keeps the original part byte-for-byte. |
-| Formulas: normal, shared, array, cached value | Yes | Partial | Partial (OPC) | Reader expands shared formulas and reports `formulaType`, `formulaRef`, `sharedIndex` and `cachedValue`. Writer emits plain formula text only. |
+| Formulas: normal, shared, array, cached value | Yes | Yes | Partial (OPC) | Reader expands shared formulas and reports `formulaType`, `formulaRef`, `sharedIndex` and `cachedValue`. Writers emit plain formula text, legacy CSE array formulas via `arrayFormulaCell` (`t="array" ref="..."`), and qualify Excel 2010+ / dynamic-array function names with `_xlfn.`/`_xlfn._xlws.` (option `qualifyFutureFunctions`, default on; `qualifyLambdaParameters` handles `_xlpm.`). Legacy edits preserve `t="array"`/`ref` and rewrite the range on structural edits. `dynamicArrayCell` writes dynamic arrays (`cm="1"` plus an `xl/metadata.xml` part and `sheetMetadata` relationship), matching XlsxWriter/Excel. The writer emits `<calcPr calcId="124519" fullCalcOnLoad="1"/>` by default (option `fullCalcOnLoad`) so formulas recalculate on open. `xl/formula/parser` provides a tokenizer and AST for A1/R1C1/3D/structured references (read-only analysis; no evaluator). |
 | Dates: built-in/custom formats, 1900 and 1904, ISO `t="d"` | Yes | Partial | Partial | `dateTimeValue` / `timeValue`; typed mapping serializes `DateTime` and `Time` as UTC serials. |
 | Styles: fonts, fills, borders, alignment, protection, number formats | Yes | Yes | Partial | Legacy exposes the full `XlStyle`; the streaming registry deduplicates the same public type. |
 | Style-sheet and theme metadata (`cellXfs`, `cellStyleXfs`, `dxfs`, named styles, indexed colors, theme slots) | Yes | Partial | Yes (OPC) | `xl/styles` reads these records as typed `XlStyle` values, interns formats, edits named styles, raw and typed `dxfs`, indexed and theme colors. Add/update/clear keep ids stable; unmodified subtrees and parts stay byte-identical. `stylesDocument` copies them, including the theme, into a new streaming workbook and appends equal styles only once. |
 | Hyperlinks | Partial | Partial | Partial (OPC) | Legacy handles external links; internal `location` links are not modelled. Raw `<hyperlinks>` can be emitted with `writeSheetElement`. |
 | Merged cells | Yes | Yes | Partial | Legacy `merge`/`unmerge`; streaming `mergedRangeAt`; writer accepts raw `sekMergeCells`. |
-| Insert/delete rows and columns | N/A | Yes | No | Cell values and merges move, but formulas, names, validation, tables, hyperlinks and drawing anchors are not rewritten (Phase 7). |
+| Insert/delete rows and columns | N/A | Yes | Yes (rewritten) | Cell values and merges move. Cell formulas, data-validation and conditional-formatting `sqref`/formula ranges, defined names scoped to the edited sheet, table `ref`/`autoFilter`/`sortState` ranges and drawing `from`/`to` anchors are rewritten (`xl/formula/refs.nim`, `rewriteFormula`/`rewriteReference`); references to deleted cells become `#REF!` and anchor coordinates collapse to the deletion point. Unaffected parts stay byte-identical. |
 | Freeze and split panes | Yes | Yes | Yes (OPC) | `XlSheetView`, `XlPane` and `XlSelection` expose typed read data; `writeSheetViews` and `freezePanes` emit schema-ordered fragments. OPC preserves unknown view attributes and children. |
 | AutoFilter | Partial | Yes | Yes (OPC) | `XlAutoFilter` and `XlFilterColumn` expose range, value filters, custom filters and extension presence; `setAutoFilter` writes the fragment, its hidden `_xlnm._FilterDatabase` name and a verbatim x14 `<extLst>`. Legacy read remains raw XML. |
 | Page setup, margins, headers and footers | Yes | Yes | Yes (OPC) | `XlPrintOptions`, `XlPageMargins`, `XlPageSetup` and `XlHeaderFooter` expose typed read data; the writer adds `setPrintOptions`, `setPageMargins`, `setPageSetup` and `setHeaderFooter`, including once-only escaping of header/footer codes and a scoped `r:id` for printer settings. Legacy preserves the fragments semantically on edit. |
@@ -68,7 +68,7 @@ limits or only as raw XML; **No** = no API; **N/A** = not a read/write feature.
 | Macros (`.xlsm`, `vbaProject.bin`) | No (opaque) | No | Yes (raw OPC) | The VBA project stays opaque: its bytes, workbook relationship and content type survive a legacy cell edit byte for byte. Legacy `save` selects the macro-enabled workbook MIME for `.xlsm` paths and keeps the normal MIME for `.xlsx`/`.xltx`. No creation or editing API. |
 | Document properties (`core.xml`, `app.xml`, `custom.xml`) | Yes | Yes | Yes (raw OPC) | `XlReader.properties` and `XlDocumentProperties` expose 13 core/extended fields plus typed custom properties (text, number, boolean, date); `setProperties` writes all of them with escaped values and OPC metadata. Legacy keeps 13 typed fields and now copies the original parts byte for byte when they are unchanged; unknown fields and empty elements survive edits. Strict namespaces and dangling property relationships are tolerated. |
 | Sparklines (x14 extension) | Yes | Yes | Yes (restored bytes) | `sheet.sparklines` exposes groups, chart kinds, axis modes, all eight colour roles, source formulas and destination cells from the streaming pass. `setSparklines` writes escaped, schema-ordered groups into the reserved extension and merges with raw `<extLst>` content supplied by `setWorksheetExtensions`. Legacy cell edits restore the original worksheet-level `<extLst>` bytes; unknown types keep their raw attribute text. |
-| Sheet and workbook protection | Partial | Partial | Partial | Legacy hash works; SHA-512 parameters are not generated. |
+| Sheet and workbook protection | Yes | Yes | Partial | Legacy and streaming APIs read/write typed sheet and workbook protection, including modern hash attributes. Legacy XOR and modern SHA-512/SHA-384/SHA-256/SHA-1 hash helpers are provided; full UI/workflow protection semantics remain Excel-defined. |
 | Hidden sheets, rows, columns, outline metadata | Yes | Yes | Yes (OPC) | Streaming reports visibility, `collapsed`, `XlOutlinePr` and `XlSheetFormatPr`; the writer offers `setColumns`, `setOutlinePr`, `setSheetFormatPr` and `XlWriteRowOptions`; legacy has typed row/column accessors and keeps `<outlinePr>` in the DOM. |
 | Pivot tables, slicers, form controls, OLE objects, external links | No (opaque) | No | Yes (raw OPC) | Pivot tables/caches/records, slicers and their caches, form-control properties, ActiveX binaries, OLE embeddings and external links are opaque. All parts, workbook/worksheet/drawing relationships and content types survive a legacy cell edit byte for byte; tests use licensed fixtures plus synthetic OPC parts. No creation or editing API. |
 | Typed object/tuple mapping | Yes | Yes | N/A | `toSheet` / `fromSheet`; `Option.none` becomes an empty cell. |
@@ -79,10 +79,17 @@ limits or only as raw XML; **No** = no API; **N/A** = not a read/write feature.
 
 - High-level creation of panes, validation rules, conditional formatting rules,
   tables and the remaining chart customisations (Phase 5).
-- Encryption and modern password protection (Phase 6).
-- Reference rewriting after structural edits, `_xlfn.` prefixes, dynamic arrays
-  and the formula evaluator (Phase 7). The evaluator belongs to a separate
-  `xl_calc` package and is not part of the core.
+- Encryption: MS-OFFCRYPTO Agile (4.4) password-encrypted OOXML packages can be
+  read via `openReader(..., XlReaderOptions(password: ...))`, `openPackage(...,
+  password: ...)` and legacy `load(..., password: ...)` (Phase 6.1a).
+  Non-Agile MS-OFFCRYPTO versions are rejected with a clear
+  `XlCryptoFormatError` including the detected major.minor version (6.1b).
+  CFB/decrypted-package size and chain limits are enforced (6.1c).
+  Standard/CryptoAPI decryption and write/encryption remain pending.
+- Nothing pending inside the core: reference rewriting, `_xlfn.` prefixes,
+  dynamic arrays, the formula parser and `fullCalcOnLoad` are implemented
+  (Phase 7). The formula evaluator lives in the separate `xl_calc` package
+  (`xl_calc/values`, `xl_calc/eval`, `xl_calc/deps`); see `xl_calc/readme.md`.
 
 ## Executable examples
 

@@ -24,3 +24,13 @@ import src/xl/styles
 export styles
 import src/xl/features/imagedims
 export imagedims
+import src/xl/offcrypto
+export offcrypto
+import src/xl/protection
+export protection
+import src/xl/formula/refs
+export refs
+import src/xl/formula/future
+export future
+import src/xl/formula/parser
+export parser

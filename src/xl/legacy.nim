@@ -15,7 +15,11 @@
 import private/xn
 import zippy/ziparchives
 import std/[strutils, os, tables, options, strscans, strtabs, algorithm,
-  critbits, sets, hashes, streams, times, math]
+  critbits, sets, hashes, streams, times, math, tempfiles]
+import ./cfb
+import ./offcrypto
+import ./formula/refs as formulaRefs
+import ./formula/future as formulaFuture
 
 template `/`(x: string): string =
   '/' & x
@@ -44,6 +48,8 @@ const
   TypeOfficeDocument = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"
   TypeCoreProperties = "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties"
   TypeExtendedProperties = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties"
+  TypeTable = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/table"
+  TypeDrawing = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing"
 
   MimeXml = "application/xml"
   MimeWorksheet = "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"
@@ -175,6 +181,20 @@ type
     autoFilter*: Option[bool]
     pivotTables*: Option[bool]
     password*: Option[string]
+    algorithmName*: Option[string]
+    hashValue*: Option[string]
+    saltValue*: Option[string]
+    spinCount*: Option[int]
+
+  XlWorkbookProtection* = object
+    ## Represent workbook protection properties.
+    lockStructure*: Option[bool]
+    lockWindows*: Option[bool]
+    workbookPassword*: Option[string]
+    workbookAlgorithmName*: Option[string]
+    workbookHashValue*: Option[string]
+    workbookSaltValue*: Option[string]
+    workbookSpinCount*: Option[int]
 
   XlWorkbook* = ref object
     ## Represent a workbook.
@@ -188,6 +208,9 @@ type
     propertiesSnapshot: XlProperties
     propertiesRaw: tuple[core, app: string]
     hasPropertySnapshot: bool
+    protection: XlWorkbookProtection
+    protectionSnapshot: XlWorkbookProtection
+    hasProtectionSnapshot: bool
     active: int
     experimental: bool
 
@@ -247,6 +270,8 @@ type
     ## Represent a cell of a sheet.
     rc: XlRC
     formula: string
+    formulaIsArray: bool
+    formulaRef: string
     value: string
     hyperlink: string
     riches: XlRiches
@@ -1620,6 +1645,17 @@ proc load(x: var XlSheetProtection, xProtection: XlNode) =
 
   if xProtection.hasAttr("password", password) and password != "":
     x.password = some password
+  if xProtection.hasAttr("algorithmName", algorithmName) and algorithmName != "":
+    x.algorithmName = some algorithmName
+  if xProtection.hasAttr("hashValue", hashValue) and hashValue != "":
+    x.hashValue = some hashValue
+  if xProtection.hasAttr("saltValue", saltValue) and saltValue != "":
+    x.saltValue = some saltValue
+  if xProtection.hasAttr("spinCount", spinCount) and spinCount != "":
+    try:
+      x.spinCount = some parseInt(spinCount)
+    except ValueError:
+      discard
 
 proc save(x: XlSheetProtection, xProtection: XlNode) =
   template saveOption(x, xn, sym: untyped): untyped =
@@ -1645,19 +1681,92 @@ proc save(x: XlSheetProtection, xProtection: XlNode) =
   x.saveOption(xProtection, pivotTables)
   x.saveOption(xProtection, selectUnlockedCells)
 
-  # password
-  #   none: keep old password
-  #   some "": clear all the password
-  #   some not "": set the new password
+  # password / modern hash
+  #   password some "": clear legacy password and modern hash attrs
+  #   password some not "": set legacy password, clear modern hash attrs
+  #   password none: keep legacy password unless modern hash fields are set
   if x.password.isSome:
     if x.password.get != "":
       xProtection["password"] = x.password.get
+      xProtection.deleteAttr("algorithmName")
+      xProtection.deleteAttr("hashValue")
+      xProtection.deleteAttr("saltValue")
+      xProtection.deleteAttr("spinCount")
     else:
       xProtection.deleteAttr("password")
-    xProtection.deleteAttr("algorithmName")
-    xProtection.deleteAttr("hashValue")
-    xProtection.deleteAttr("saltValue")
-    xProtection.deleteAttr("spinCount")
+      xProtection.deleteAttr("algorithmName")
+      xProtection.deleteAttr("hashValue")
+      xProtection.deleteAttr("saltValue")
+      xProtection.deleteAttr("spinCount")
+  else:
+    if x.algorithmName.isSome:
+      if x.algorithmName.get != "":
+        xProtection["algorithmName"] = x.algorithmName.get
+      else:
+        xProtection.deleteAttr("algorithmName")
+    if x.hashValue.isSome:
+      if x.hashValue.get != "":
+        xProtection["hashValue"] = x.hashValue.get
+      else:
+        xProtection.deleteAttr("hashValue")
+    if x.saltValue.isSome:
+      if x.saltValue.get != "":
+        xProtection["saltValue"] = x.saltValue.get
+      else:
+        xProtection.deleteAttr("saltValue")
+    if x.spinCount.isSome:
+      xProtection["spinCount"] = $x.spinCount.get
+
+proc load(x: var XlWorkbookProtection, xProtection: XlNode) =
+  x.lockStructure = xProtection.hasBoolOptionAttr("lockStructure")
+  x.lockWindows = xProtection.hasBoolOptionAttr("lockWindows")
+  if xProtection.hasAttr("workbookPassword", password) and password != "":
+    x.workbookPassword = some password
+  if xProtection.hasAttr("workbookAlgorithmName", v) and v != "":
+    x.workbookAlgorithmName = some v
+  if xProtection.hasAttr("workbookHashValue", v) and v != "":
+    x.workbookHashValue = some v
+  if xProtection.hasAttr("workbookSaltValue", v) and v != "":
+    x.workbookSaltValue = some v
+  if xProtection.hasAttr("workbookSpinCount", v) and v != "":
+    try:
+      x.workbookSpinCount = some parseInt(v)
+    except ValueError:
+      discard
+
+proc save(x: XlWorkbookProtection, xProtection: XlNode) =
+  template saveBool(sym, attr: untyped): untyped =
+    if x.sym.isSome:
+      xProtection[attr] = if x.sym.get: "1" else: "0"
+    else:
+      xProtection.deleteAttr(attr)
+  saveBool(lockStructure, "lockStructure")
+  saveBool(lockWindows, "lockWindows")
+  if x.workbookPassword.isSome:
+    if x.workbookPassword.get != "":
+      xProtection["workbookPassword"] = x.workbookPassword.get
+      xProtection.deleteAttr("workbookAlgorithmName")
+      xProtection.deleteAttr("workbookHashValue")
+      xProtection.deleteAttr("workbookSaltValue")
+      xProtection.deleteAttr("workbookSpinCount")
+    else:
+      xProtection.deleteAttr("workbookPassword")
+      xProtection.deleteAttr("workbookAlgorithmName")
+      xProtection.deleteAttr("workbookHashValue")
+      xProtection.deleteAttr("workbookSaltValue")
+      xProtection.deleteAttr("workbookSpinCount")
+  else:
+    if x.workbookAlgorithmName.isSome:
+      if x.workbookAlgorithmName.get != "": xProtection["workbookAlgorithmName"] = x.workbookAlgorithmName.get
+      else: xProtection.deleteAttr("workbookAlgorithmName")
+    if x.workbookHashValue.isSome:
+      if x.workbookHashValue.get != "": xProtection["workbookHashValue"] = x.workbookHashValue.get
+      else: xProtection.deleteAttr("workbookHashValue")
+    if x.workbookSaltValue.isSome:
+      if x.workbookSaltValue.get != "": xProtection["workbookSaltValue"] = x.workbookSaltValue.get
+      else: xProtection.deleteAttr("workbookSaltValue")
+    if x.workbookSpinCount.isSome:
+      xProtection["workbookSpinCount"] = $x.workbookSpinCount.get
 
 proc getRootXlNode(xs: XlSheet): XlNode =
   var x: XmlParser
@@ -1691,7 +1800,10 @@ proc parseCell(xs: XlSheet, xn: XlNode,
     let rc = r.rc
     var cell = XlCell(sheet: xs, rc: rc, style: -1, readonly: readonly)
 
-    if xn.hasRawChild(fTag, f): cell.formula = f.innerText
+    if xn.hasRawChild(fTag, f):
+      cell.formula = f.innerText
+      cell.formulaIsArray = f.attr("t") == "array"
+      cell.formulaRef = f.attr("ref")
     if xn.hasRawChild(vTag, v): cell.value = v.innerText
     if xn.hasIntAttr("s", s): cell.style = s
 
@@ -1807,7 +1919,10 @@ proc parse(xs: XlSheet) =
         if c.hasAttr(NsMain\"r", r):
           let rc = r.rc
           var cell = XlCell(sheet: xs, rc: rc, style: -1)
-          if c.hasChild(NsMain\"f", f): cell.formula = f.innerText
+          if c.hasChild(NsMain\"f", f):
+            cell.formula = f.innerText
+            cell.formulaIsArray = f[NsMain\"t"] == "array"
+            cell.formulaRef = f[NsMain\"ref"]
           if c.hasChild(NsMain\"v", v): cell.value = v.innerText
           if c.hasIntAttr(NsMain\"s", s): cell.style = s
 
@@ -1945,7 +2060,12 @@ proc saveSheetDataExperimental(xw: XlWorkbook, xs: XlSheet, xSheetData: XlNode,
         modified = true
 
       if cell.formula != "":
-        cellChildren.add "<f>" & cell.formula & "</f>"
+        if cell.formulaIsArray and cell.formulaRef.len > 0:
+          cellChildren.add "<f t=\"array\" ref=\"" & cell.formulaRef & "\">" &
+            formulaFuture.qualifyFormula(cell.formula) & "</f>"
+        else:
+          cellChildren.add "<f>" & formulaFuture.qualifyFormula(cell.formula) &
+            "</f>"
         modified = true
 
       if cell.ct == ctInlineStr:
@@ -2018,7 +2138,11 @@ proc saveSheetData(xw: XlWorkbook, xs: XlSheet, xSheetData: XlNode,
         modified = true
 
       if cell.formula != "":
-        discard xCell.addChildXlNode(NsMain\"f", cell.formula)
+        let xf = xCell.addChildXlNode(NsMain\"f",
+          formulaFuture.qualifyFormula(cell.formula))
+        if cell.formulaIsArray and cell.formulaRef.len > 0:
+          xf[NsMain\"t"] = "array"
+          xf[NsMain\"ref"] = cell.formulaRef
         modified = true
 
       if cell.ct == ctInlineStr:
@@ -2200,6 +2324,15 @@ proc saveSheetRecords(xw: XlWorkbook, mime = MimeSheetMain): seq[(string, XlObje
   xWorkbook.addNameSpace(NsDocumentRelationships, "r")
   xWorkbook.expand(NsMain, order)
 
+  # workbook protection
+  if xw.hasProtectionSnapshot and xw.protection != xw.protectionSnapshot:
+    if xw.protection != default(XlWorkbookProtection):
+      let xProt = xWorkbook.child(NsMain\"workbookProtection")
+      xw.protection.save(xProt)
+      xWorkbook.replace(xProt)
+    else:
+      xWorkbook.delete(NsMain\"workbookProtection")
+
   var xSheets = xWorkbook.newXlNode(NsMain\"sheets")
   xWorkbook.replace(xSheets)
 
@@ -2342,17 +2475,34 @@ proc createProperties(xw: XlWorkbook) =
     var xExtendedProp = newXlRootNode(NsExtendedProperties\"Properties")
     xw.contents[DocPropsApp] = newXlObject(xExtendedProp)
 
-proc load*(path: string, experimental = false): XlWorkbook =
+proc load*(path: string, experimental = false, password = ""): XlWorkbook =
   ## Load xlsx or xltx file as XlWorkbook object.
+  ## When `path` is an MS-OFFCRYPTO Agile encrypted package, `password` is used
+  ## to decrypt it before reading the ZIP contents.
   result = XlWorkbook(experimental: experimental)
-  let reader = openZipArchive(path)
-  for file in reader.walkFiles:
-    let raw = reader.extractFile(file)
-    let obj = newXlObject(raw)
-    if file.startsWith("xl/worksheets/") and file.endsWith(".xml"):
-      obj.extensionRaw = raw.extractSheetExtensions()
-    result.contents[file] = obj
-  reader.close()
+  var tempPath = ""
+  let zipPath =
+    if isCfbFile(path):
+      let decrypted = decryptEncryptedPackage(path, password)
+      let (cfile, tmp) = createTempFile("xl-decrypted-", ".xlsx")
+      close(cfile)
+      tempPath = tmp
+      writeFile(tmp, cast[string](decrypted))
+      tmp
+    else:
+      path
+  try:
+    let reader = openZipArchive(zipPath)
+    for file in reader.walkFiles:
+      let raw = reader.extractFile(file)
+      let obj = newXlObject(raw)
+      if file.startsWith("xl/worksheets/") and file.endsWith(".xml"):
+        obj.extensionRaw = raw.extractSheetExtensions()
+      result.contents[file] = obj
+    reader.close()
+  finally:
+    if tempPath.len > 0:
+      removeFile(tempPath)
 
   if ContentTypes in result.contents:
     result.types.load(result{ContentTypes})
@@ -2416,6 +2566,13 @@ proc load*(path: string, experimental = false): XlWorkbook =
   result.propertiesSnapshot = result.properties
   result.propertiesRaw = (core: coreRaw, app: appRaw)
   result.hasPropertySnapshot = coreRaw.len > 0 and appRaw.len > 0
+
+  if xWorkbook.hasChild(NsMain\"workbookProtection", xWorkbookProtection):
+    result.protection.load(xWorkbookProtection)
+  else:
+    result.protection = default(XlWorkbookProtection)
+  result.protectionSnapshot = result.protection
+  result.hasProtectionSnapshot = true
 
 proc standardizeIndex(xw: XlWorkbook, index: int): int {.inline.} =
   result = if index < 0: xw.sheets.len + index else: index
@@ -2501,6 +2658,8 @@ proc newWorkbook*(experimental = false): XlWorkbook =
   result.createProperties()
   result.sharedStrings.load(result{SharedStrings})
   result.sharedStyles.load(result{Styles})
+  result.protectionSnapshot = default(XlWorkbookProtection)
+  result.hasProtectionSnapshot = true
 
 proc add*(xw: XlWorkbook, name: string): XlSheet {.discardable.} =
   ## Add a new sheet into workbook.
@@ -2591,6 +2750,15 @@ proc `properties=`*(xw: XlWorkbook, properties: XlProperties) {.inline.} =
   ## Set XlProperties object of a workbook.
   ## Assign default(XlProperties) to reset to default.
   xw.properties = properties
+
+proc protection*(xw: XlWorkbook): var XlWorkbookProtection {.inline.} =
+  ## Return modifiable XlWorkbookProtection var object of a workbook.
+  result = xw.protection
+
+proc `protection=`*(xw: XlWorkbook, protection: XlWorkbookProtection) {.inline.} =
+  ## Set XlWorkbookProtection object of a workbook.
+  ## Assign default(XlWorkbookProtection) to reset to default.
+  xw.protection = protection
 
 proc len*(xw: XlWorkbook): int {.inline.} =
   ## Return how many sheets in a workbook.
@@ -3351,11 +3519,202 @@ proc copy*(xr: XlRange, to: XlRC|string) {.inline.} =
   else:
     movecopy(xr, to, isMove=false)
 
+proc rewriteSqref(x: XlNode, attrName: string, edit: formulaRefs.XlRefEdit) =
+  ## Rewrite a space-separated `sqref`/`ref` attribute of `x` in place.
+  let value = x[attrName]
+  if value.len > 0:
+    x[attrName] = formulaRefs.rewriteReference(value, edit)
+
+proc isFormulaTag(name: string): bool {.inline.} =
+  name == "formula" or name == "formula1" or name == "formula2"
+
+proc rewriteFormulaNodes(x: XlNode, edit: formulaRefs.XlRefEdit, sheet: string) =
+  ## Rewrite formula text carried by `<formula>`, `<formula1>` and
+  ## `<formula2>` children (and attributes) anywhere under `x`, recursing into
+  ## `<cfRule>` and `<dataValidation>` containers.
+  for attrName in ["formula", "formula1", "formula2"]:
+    let attr = x[attrName]
+    if attr.len > 0:
+      let rewritten = formulaRefs.rewriteFormula(attr, edit, sheet)
+      if rewritten != attr:
+        x[attrName] = rewritten
+  for child in x.children:
+    if isFormulaTag(child.tag.name):
+      let text = child.innerText
+      if text.len > 0:
+        let rewritten = formulaRefs.rewriteFormula(text, edit, sheet)
+        if rewritten != text:
+          child.setInnerText(rewritten)
+    else:
+      rewriteFormulaNodes(child, edit, sheet)
+
+proc rewriteSheetRanges(xs: XlSheet, edit: formulaRefs.XlRefEdit) =
+  ## Rewrite reference ranges stored in the parsed worksheet DOM:
+  ## data-validation and conditional-formatting `sqref` attributes plus their
+  ## formula ranges. Hyperlink `ref` attributes are rebuilt from cells on save,
+  ## so they need no rewrite here.
+  if not xs.isParsed:
+    return
+  let xSheet = xs.obj.xn
+  for xValidations in xSheet.find(NsMain\"dataValidations"):
+    for xValidation in xValidations.find(NsMain\"dataValidation"):
+      xValidation.rewriteSqref("sqref", edit)
+      xValidation.rewriteFormulaNodes(edit, xs.name)
+  for xCf in xSheet.find(NsMain\"conditionalFormatting"):
+    xCf.rewriteSqref("sqref", edit)
+    xCf.rewriteFormulaNodes(edit, xs.name)
+
+proc normalizePartPath(path: string): string =
+  ## Collapse `.` and `..` segments in a package part path.
+  var parts: seq[string]
+  for segment in path.split('/'):
+    case segment
+    of "", ".":
+      discard
+    of "..":
+      if parts.len > 0:
+        parts.setLen(parts.len - 1)
+    else:
+      parts.add segment
+  result = parts.join("/")
+
+proc rewriteTableParts(xs: XlSheet, edit: formulaRefs.XlRefEdit) =
+  ## Rewrite `<table ref>` and its `<autoFilter>`/`<sortState>` ranges in the
+  ## table parts referenced by the edited sheet.
+  if xs.workbook.isNil:
+    return
+  for rel in xs.rels.values:
+    if rel.external or rel.typ != TypeTable:
+      continue
+    let target = normalizePartPath(rel.target)
+    if target notin xs.workbook.contents:
+      continue
+    let obj = xs.workbook.contents[target]
+    let originalRaw = obj.raw
+    obj.parse()
+    if obj.xn.isNil:
+      continue
+    var changed = false
+    for attrName in ["ref"]:
+      let value = obj.xn[attrName]
+      if value.len > 0:
+        let rewritten = formulaRefs.rewriteReference(value, edit)
+        if rewritten != value:
+          obj.xn[attrName] = rewritten
+          changed = true
+    for tagName in ["autoFilter", "sortState"]:
+      if obj.xn.hasChild(NsMain\tagName, xChild):
+        let value = xChild["ref"]
+        if value.len > 0:
+          let rewritten = formulaRefs.rewriteReference(value, edit)
+          if rewritten != value:
+            xChild["ref"] = rewritten
+            changed = true
+    if not changed and originalRaw.len > 0:
+      # Nothing moved; keep the original bytes untouched.
+      obj.xn = nil
+      obj.raw = originalRaw
+
+proc shiftAnchorIndex(value: int, edit: formulaRefs.XlRefEdit,
+                      limit: int): int =
+  ## Shift a zero-based anchor row/column. A coordinate inside a deleted range
+  ## collapses to the deletion point (anchors cannot vanish).
+  case edit.operation
+  of formulaRefs.xroInsert:
+    result = if value >= edit.at: value + edit.count else: value
+  of formulaRefs.xroDelete:
+    if value < edit.at: result = value
+    elif value >= edit.at + edit.count: result = value - edit.count
+    else: result = edit.at
+  if result > limit: result = limit
+
+proc rewriteAnchorChildren(xNode: XlNode, target: string, edit: formulaRefs.XlRefEdit,
+                           limit: int): bool =
+  ## Rewrite the `<col>` or `<row>` children of a `from`/`to` anchor element.
+  for child in xNode.children:
+    if child.tag.name == target:
+      let text = child.innerText
+      try:
+        let value = parseInt(text)
+        let shifted = shiftAnchorIndex(value, edit, limit)
+        if shifted != value:
+          child.setInnerText($shifted)
+          result = true
+      except ValueError:
+        discard
+
+proc rewriteDrawingAnchors(xNode: XlNode, edit: formulaRefs.XlRefEdit): bool =
+  ## Recurse through a drawing part and shift `from`/`to` anchor coordinates.
+  let target = if edit.axis == formulaRefs.xraRow: "row" else: "col"
+  let limit = if edit.axis == formulaRefs.xraRow: 1_048_575 else: 16_383
+  for child in xNode.children:
+    let name = child.tag.name
+    if name == "from" or name == "to":
+      result = child.rewriteAnchorChildren(target, edit, limit) or result
+    else:
+      result = child.rewriteDrawingAnchors(edit) or result
+
+proc rewriteDrawingParts(xs: XlSheet, edit: formulaRefs.XlRefEdit) =
+  ## Rewrite `from`/`to` anchor coordinates in the drawing parts referenced by
+  ## the edited sheet.
+  if xs.workbook.isNil:
+    return
+  for rel in xs.rels.values:
+    if rel.external or rel.typ != TypeDrawing:
+      continue
+    let target = normalizePartPath(rel.target)
+    if target notin xs.workbook.contents:
+      continue
+    let obj = xs.workbook.contents[target]
+    let originalRaw = obj.raw
+    obj.parse()
+    if obj.xn.isNil:
+      continue
+    let changed = obj.xn.rewriteDrawingAnchors(edit)
+    if not changed and originalRaw.len > 0:
+      obj.xn = nil
+      obj.raw = originalRaw
+
+proc rewriteDefinedNames(xs: XlSheet, edit: formulaRefs.XlRefEdit) =
+  ## Rewrite range references in the workbook `<definedNames>` block for names
+  ## that point at the edited sheet. Names qualified with another sheet are left
+  ## alone by `rewriteFormula`'s sheet filter.
+  if xs.workbook.isNil or Workbook notin xs.workbook.contents:
+    return
+  let xWorkbook = xs.workbook{Workbook}
+  for xNames in xWorkbook.find(NsMain\"definedNames"):
+    for xName in xNames.find(NsMain\"definedName"):
+      let text = xName.innerText
+      if text.len > 0:
+        let rewritten = formulaRefs.rewriteFormula(text, edit, xs.name)
+        if rewritten != text:
+          xName.setInnerText(rewritten)
+
+proc rewriteFormulas(xs: XlSheet, edit: formulaRefs.XlRefEdit) =
+  ## Rewrite cell formulas and worksheet/workbook DOM ranges after a structural
+  ## edit.
+  for cell in xs.cells.values:
+    if cell.formula.len > 0:
+      cell.formula = formulaRefs.rewriteFormula(cell.formula, edit, xs.name)
+    if cell.formulaRef.len > 0:
+      cell.formulaRef = formulaRefs.rewriteReference(cell.formulaRef, edit)
+  xs.rewriteSheetRanges(edit)
+  xs.rewriteDefinedNames(edit)
+  xs.rewriteTableParts(edit)
+  xs.rewriteDrawingParts(edit)
+
 proc insertRow*(xs: XlSheet, at: int, count = 1) =
   ## Insert empty rows into a sheet.
-  ## Notice: cell reference in formulas and tables won't be chnaged.
+  ##
+  ## Cell references in formulas that belong to this sheet are shifted. Ranges
+  ## in defined names, data validations, conditional formatting, tables and
+  ## drawing anchors are not rewritten yet.
   if count < 1:
     raise newException(XlError, "invalid count")
+
+  xs.rewriteFormulas(formulaRefs.XlRefEdit(
+    axis: formulaRefs.xraRow, operation: formulaRefs.xroInsert,
+    at: at, count: count))
 
   XlRange(sheet: xs,
     first: (at, xs.first.col),
@@ -3377,9 +3736,16 @@ proc insertRow*(xs: XlSheet, at: int, count = 1) =
 
 proc deleteRow*(xs: XlSheet, at: int, count = 1) =
   ## Delete rows from a sheet.
-  ## Notice: cell reference in formulas and tables won't be chnaged.
+  ##
+  ## Cell references in formulas that belong to this sheet are shifted and
+  ## formulas pointing at deleted rows become `#REF!`. Other reference-bearing
+  ## ranges are not rewritten yet.
   if count < 1:
     raise newException(XlError, "invalid count")
+
+  xs.rewriteFormulas(formulaRefs.XlRefEdit(
+    axis: formulaRefs.xraRow, operation: formulaRefs.xroDelete,
+    at: at, count: count))
 
   XlRange(sheet: xs,
     first: (at + count, xs.first.col),
@@ -3401,9 +3767,16 @@ proc deleteRow*(xs: XlSheet, at: int, count = 1) =
 
 proc insertCol*(xs: XlSheet, at: int, count = 1) =
   ## Insert empty columns into a sheet.
-  ## Notice: cell reference in formulas and tables won't be chnaged.
+  ##
+  ## Cell references in formulas that belong to this sheet are shifted. Ranges
+  ## in defined names, data validations, conditional formatting, tables and
+  ## drawing anchors are not rewritten yet.
   if count < 1:
     raise newException(XlError, "invalid count")
+
+  xs.rewriteFormulas(formulaRefs.XlRefEdit(
+    axis: formulaRefs.xraCol, operation: formulaRefs.xroInsert,
+    at: at, count: count))
 
   XlRange(sheet: xs,
     first: (xs.first.row, at),
@@ -3425,9 +3798,16 @@ proc insertCol*(xs: XlSheet, at: int, count = 1) =
 
 proc deleteCol*(xs: XlSheet, at: int, count = 1) =
   ## Delete columns from a sheet.
-  ## Notice: cell reference in formulas and tables won't be chnaged.
+  ##
+  ## Cell references in formulas that belong to this sheet are shifted and
+  ## formulas pointing at deleted columns become `#REF!`. Other reference-bearing
+  ## ranges are not rewritten yet.
   if count < 1:
     raise newException(XlError, "invalid count")
+
+  xs.rewriteFormulas(formulaRefs.XlRefEdit(
+    axis: formulaRefs.xraCol, operation: formulaRefs.xroDelete,
+    at: at, count: count))
 
   XlRange(sheet: xs,
     first: (xs.first.row, at + count),

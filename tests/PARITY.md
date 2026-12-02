@@ -104,6 +104,83 @@ Raw worksheet fragments (`mergeCells`, `tableParts`) are written verbatim by
 `conditionalFormatting`. The parity tests assert that the fixture's elements
 are emitted unchanged and placed correctly relative to `sheetData`.
 
+## Encrypted OOXML (Phase 6.1)
+
+Phase 6.1 covers MS-OFFCRYPTO Agile (4.4) reading, not XML emission parity.
+`tests/unit/tencrypted.nim` generates an Agile-encrypted CFB in-test, decrypts
+it through `openReader` and legacy `load`, and checks wrong/missing passwords
+and diagnosed non-Agile version errors. No encrypted binary fixture is
+committed.
+
+## Formula parser (Phase 7.4)
+
+`tests/unit/tformulaparser.nim` exercises the tokenizer and AST: numbers,
+strings, booleans, errors, A1 cells/ranges/columns/rows with `$` markers, sheet
+qualifiers with quotes, 3D spans, external workbooks, R1C1 references,
+structured table references, identifiers, operator precedence and
+associativity, unary/percent, function calls, array constants, the space
+intersection operator and positioned errors. `tests/integration/tformulacorpus.nim`
+opens every fixture in `reference.json` with the streaming reader and parses
+every formula cell (25 fixtures, 113 formulas), failing on any parse error.
+
+## `fullCalcOnLoad` (Phase 7.5)
+
+`tests/unit/tfullcalc.nim` checks that the streaming writer emits
+`<calcPr calcId="124519" fullCalcOnLoad="1"/>` by default (the exact fragment
+jmcnamara/XlsxWriter produces for a default workbook), that
+`XlWriteOptions.fullCalcOnLoad: false` omits it, and that it follows the
+`definedNames` block in schema order.
+
+## Dynamic arrays (Phase 7.3b)
+
+`tests/unit/tdynamicarray.nim` checks `dynamicArrayCell`: the cell carries
+`cm="1"` after `r`/`s` with `<f t="array" ref="...">`, the writer emits
+`xl/metadata.xml`, its content type and the workbook `sheetMetadata`
+relationship. The `xl/metadata.xml` body is compared byte for byte with real
+jmcnamara/XlsxWriter output for the same `dynamic_array01` case; the
+reader round-trip and the `_xlfn.UNIQUE` prefix are also pinned. The expected
+format was read from jmcnamara/XlsxWriter `metadata.py`/`worksheet.py` and
+rust_xlsxwriter `src/metadata.rs` plus their `dynamic_array0*.xlsx` fixtures.
+
+## Array formulas (Phase 7.3a)
+
+`tests/unit/tarrayformula.nim` checks writing legacy CSE array formulas
+(`<f t="array" ref="A1:A3">`): the emitted fragment matches the licensed
+`rust_xlsxwriter/array_formula01.xlsx` fixture byte for byte, the cell
+round-trips through the streaming reader (`sftArray`, `formulaRef`), text array
+formulas keep `t="str"`, malformed `arrayRef` is rejected, and the legacy path
+preserves `t="array"`/`ref` on an unrelated edit while rewriting the range on a
+structural edit.
+
+## Modern-function prefixes (Phase 7.2)
+
+`tests/unit/tfuture.nim` checks the `_xlfn.`/`_xlfn._xlws.`/`_xlpm.` tables and
+the `qualifyFormula`/`qualifyLambdaParameters` scanners (idempotency, string and
+structured-reference exclusions). `tests/unit/tfuturewriter.nim` checks that the
+streaming writer (default and opt-out) and the legacy save path emit the prefixes
+for cell formulas, and that data-validation/conditional-formatting formulas are
+qualified.
+
+## A1 reference rewriting (Phase 7.1)
+
+`tests/unit/trefs.nim` covers the `rewriteFormula`/`rewriteReference` engine:
+cell, cell-range, whole-row and whole-column shifts, absolute markers, split and
+collapsed ranges, `#REF!` for deleted targets, string/structured/function/
+external/other-sheet exclusions, edit validation and clamping at Excel's
+row/column limits. `tests/unit/trefrewrite.nim` checks that legacy insert/delete
+rewrite the formulas of the edited sheet and that the result survives a
+save/load round-trip. `tests/unit/trefdom.nim` checks that data-validation and
+conditional-formatting `sqref`/formula ranges, sheet-scoped defined names, table
+`ref`/`autoFilter` ranges and drawing `from`/`to` anchors are rewritten in the
+licensed fixtures, and that untouched table/drawing parts stay byte-identical.
+
+## Sheet and workbook protection (Phase 6.2)
+
+`tests/unit/tprotection.nim` pins legacy sheet/workbook protection round-trip,
+modern hash attributes, streaming reader/writer typed protection round-trip,
+legacy XOR hash vectors, and SHA-512 modern hash generation/verification. Files
+are generated in-test; no binary fixture is committed.
+
 ## Result of the comparison
 
 The content-type test found a real mismatch: the writer used
