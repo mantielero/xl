@@ -48,6 +48,10 @@ jobs:
       - name: Check and run full test suite
         run: nimble test
 
+      - name: Run xl_calc package tests
+        run: nimble test
+        working-directory: xl_calc
+
       - name: Build examples
         run: nimble example
 

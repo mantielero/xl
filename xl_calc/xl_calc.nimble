@@ -17,7 +17,9 @@ skipDirs      = @["tests"]
 requires "nim >= 2.0.16"
 requires "xl >= 1.1.0"
 
-# Tests import `xl` from the sibling checkout via `--path:../src`.
+# `xl` resolves from the installed Nimble package; `--path:../src` additionally
+# resolves it from the sibling checkout when running inside the repository.
+# `--path:src` exposes this package's own modules.
 task test, "Run xl_calc unit tests":
   exec "nim c -r --mm:orc --path:../src --path:src tests/tvalues.nim"
   exec "nim c -r --mm:orc --path:../src --path:src tests/teval.nim"

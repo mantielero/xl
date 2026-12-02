@@ -1,5 +1,10 @@
 Unreleased
 ----------
+* Fix package layout. `xl.nimble` now sets `srcDir = "src"` and skips the
+  `xl_calc` subdirectory. Previously `nimble install` shipped only `xl.nim` and
+  `xl.nimble`, so the installed package could not resolve `xl/legacy` or
+  `xl/formula/parser`; it now installs the full `src/` tree (31 files). CI runs
+  the `xl_calc` package tests in the `linux-full` job.
 * Add Phase 7.6 evaluator package `xl_calc`. A standalone package under
   `xl_calc/` (its own `xl_calc.nimble`) builds on `xl/formula/parser`:
   `xl_calc/values` (values and coercions), `xl_calc/eval` (`evaluate`/

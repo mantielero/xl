@@ -1857,3 +1857,19 @@ the code.
   writer only needs parsing and reference analysis; only applications that must
   compute results in Nim need evaluation, so keeping it opt-in avoids coupling
   and keeps the core small.
+
+## 2026-12-01 — Package layout: `srcDir` and the `xl_calc` subpackage
+
+- **Decision:** `xl.nimble` sets `srcDir = "src"` and adds `xl_calc` to
+  `skipDirs`. Before this, Nimble treated the package as a root-layout module
+  (`entryPoints = xl.nim`) and **omitted the whole `src/` tree** on install, so
+  every installed copy was broken (`import xl/formula/parser` and even
+  `xl/legacy` could not resolve). The CI `linux-full` job also runs
+  `xl_calc`'s own tests via a `working-directory: xl_calc` step.
+- **Discarded alternative:** keeping the root `xl.nim` as the entry point and
+  making `src/xl.nim` a duplicate. The root file is only a compatibility shim for
+  root checkouts; the installed package must expose `src/xl.nim`.
+- **Reason:** without `srcDir`, `nimble install` shipped 2 files instead of the
+  31 that make up the library. With it, consumers and the `xl_calc` package
+  resolve the real modules, and `xl_calc` is excluded from the `xl` package so it
+  stays a separate dependency.

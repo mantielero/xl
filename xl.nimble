@@ -10,7 +10,8 @@ version       = "1.1.0"
 author        = "Ward"
 description   = "Xl - Open XML Spreadsheet (Excel) Library for Nim"
 license       = "MIT"
-skipDirs      = @["examples", "docs"]
+skipDirs      = @["examples", "docs", "xl_calc"]
+srcDir        = "src"
 
 # Dependencies
 requires "nim >= 2.0.16"
