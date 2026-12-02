@@ -413,6 +413,21 @@ sub-tasks are merged.
   `cm`), the `_xlfn.` prefix on dynamic functions, the reader round-trip and the
   absence of the part when no dynamic formula is written.
 
+### Phase 7.4 — Formula parser
+
+- [x] **7.4a Tokenizer** — `src/xl/formula/parser.nim` `tokenizeFormula` splits
+  formula text into typed tokens: numbers, string literals (with `""` escapes),
+  booleans, error literals, A1 references (cells, ranges, whole columns/rows,
+  `$` markers), sheet qualifiers, 3D spans, external workbooks, R1C1 references,
+  structured table references, identifiers, operators, parentheses, commas,
+  semicolons and braces. Whitespace is significant only as the range-intersection
+  operator between two references. Tests in `tests/unit/tformulaparser.nim`.
+- [x] **7.4b AST** — `parseFormula` builds a small expression tree with Excel
+  operator precedence (comparison, `&`, `+`/`-`, `*`/`/`, `^`, and the space
+  intersection operator), unary `-`/`+`/`@`, postfix `%`, function calls, nested
+  parentheses and `{...}` array constants. Errors carry a source position. Every
+  formula in the licensed corpus parses without error.
+
 ### Phase 7.5 — `fullCalcOnLoad` write option
 
 - [x] **7.5a `fullCalcOnLoad` streaming option** — `XlWriteOptions.fullCalcOnLoad`

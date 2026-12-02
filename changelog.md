@@ -1,5 +1,10 @@
 Unreleased
 ----------
+* Add Phase 7.4 formula parser. `xl/formula/parser.nim` provides
+  `tokenizeFormula` and `parseFormula` for numbers, strings, booleans, errors,
+  A1/R1C1/3D/external/structured references, function calls and array constants,
+  with Excel operator precedence and positioned errors. Tests in
+  `tests/unit/tformulaparser.nim`; every formula in the licensed corpus parses.
 * Add Phase 7.5 `fullCalcOnLoad` write option. The streaming writer emits
   `<calcPr calcId="124519" fullCalcOnLoad="1"/>` by default (option
   `XlWriteOptions.fullCalcOnLoad`, on by default) so Excel recalculates on open;

@@ -1823,3 +1823,20 @@ the code.
 - **Reason:** forcing recalculation keeps formula cells correct in Excel and
   matches the reference implementations; the option covers callers that do
   provide real cached values.
+
+## 2026-12-01 — Phase 7.4 formula parser
+
+- **Decision:** `src/xl/formula/parser.nim` provides `tokenizeFormula` and
+  `parseFormula`. The tokenizer is a hand-written scanner (numbers, strings with
+  `""` escapes, booleans, errors, A1/R1C1/3D/external/structured references,
+  identifiers, operators, delimiters); the parser is a precedence-climbing
+  expression parser producing an `XlFormulaNode` tree. Whitespace is treated as
+  the range-intersection operator only between two references. Errors carry a
+  source position. The parser is read-only analysis; it does not evaluate.
+- **Discarded alternative:** a grammar-generator dependency or an evaluator in
+  the core. The evaluator is the separate `xl_calc` package (7.6); a hand-written
+  scanner keeps the zero-dependency core and is enough for reference analysis.
+- **Reason:** correct reference analysis needs a real tokenizer (string and sheet
+  handling, R1C1, structured references) that the earlier regex-style rewriting
+  cannot provide. The corpus confirms the parser accepts every real formula used
+  by the licensed fixtures.

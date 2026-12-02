@@ -35,6 +35,8 @@ import xl/formula/refs
 export refs
 import xl/formula/future
 export future
+import xl/formula/parser
+export parser
 
 runnableExamples:
   import std/os

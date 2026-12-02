@@ -112,6 +112,17 @@ it through `openReader` and legacy `load`, and checks wrong/missing passwords
 and diagnosed non-Agile version errors. No encrypted binary fixture is
 committed.
 
+## Formula parser (Phase 7.4)
+
+`tests/unit/tformulaparser.nim` exercises the tokenizer and AST: numbers,
+strings, booleans, errors, A1 cells/ranges/columns/rows with `$` markers, sheet
+qualifiers with quotes, 3D spans, external workbooks, R1C1 references,
+structured table references, identifiers, operator precedence and
+associativity, unary/percent, function calls, array constants, the space
+intersection operator and positioned errors. All formulas in the licensed
+fixtures tokenize and parse without error (checked while developing; no fixture
+is committed for this).
+
 ## `fullCalcOnLoad` (Phase 7.5)
 
 `tests/unit/tfullcalc.nim` checks that the streaming writer emits

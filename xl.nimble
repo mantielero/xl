@@ -66,6 +66,7 @@ task test, "Run unit and integration tests":
   exec "nim c -r --mm:orc tests/unit/tarrayformula.nim"
   exec "nim c -r --mm:orc tests/unit/tdynamicarray.nim"
   exec "nim c -r --mm:orc tests/unit/tfullcalc.nim"
+  exec "nim c -r --mm:orc tests/unit/tformulaparser.nim"
   exec "nim c -r --mm:orc tests/integration/tcli.nim"
   exec "nim c -r --mm:orc tests/integration/tdifferential.nim"
   exec "nim c -r --mm:orc tests/integration/tdifferential_stream.nim"
