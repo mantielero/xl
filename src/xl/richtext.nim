@@ -13,14 +13,14 @@
 ## of an `<is>` cell. Namespaces are compared by local name.
 
 import std/[options, strutils]
-import ./legacy
+import ./core/style
 import ./xmlio/tokenizer
 import ./writer/styles as styleWriter
-export legacy
+export style
 
 runnableExamples:
   import std/[options, strutils]
-  import xl/legacy
+  import xl/core/style
   var runs: XlRiches = @[(text: "bold", font: XlFont(bold: some(true)))]
   doAssert richTextValue(runs) == "bold"
   doAssert "<rPr><b/></rPr>" in serializeRichText(runs, "is")

@@ -18,17 +18,17 @@
 ## carried over. The legacy save path keeps handling lossless editing.
 
 import std/[options, strutils, tables]
-import ../legacy
+import ../core/style
 import ../zipwriter
 
 runnableExamples:
   import std/[options, strutils]
-  import xl/legacy
+  import xl/core/style
   var registry = newFormatRegistry()
-  var style = XlStyle(font: XlFont(bold: some(true)))
-  let id = registry.registerFormat(style)
+  var bold = XlStyle(font: XlFont(bold: some(true)))
+  let id = registry.registerFormat(bold)
   doAssert id == 1
-  doAssert id == registry.registerFormat(style)
+  doAssert id == registry.registerFormat(bold)
   doAssert registry.serialize().contains("applyFont=\"1\"")
 
 const

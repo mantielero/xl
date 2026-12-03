@@ -17,7 +17,7 @@ export stream
 
 runnableExamples:
   import std/[options, os]
-  import xl/legacy
+  import xl/core/style
   var registry = newFormatRegistry()
   doAssert registry.registerFormat(
     XlStyle(font: XlFont(bold: some(true)))) == 1

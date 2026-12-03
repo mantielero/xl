@@ -23,11 +23,6 @@ fail() {
 # Temporary exceptions (remove as phases progress; see PLAN-V2).
 # Format: "path-prefix:import-substring"
 exceptions=(
-  "src/xl/styles.nim:legacy"
-  "src/xl/typemap.nim:legacy"
-  "src/xl/richtext.nim:legacy"
-  "src/xl/writer/styles.nim:legacy"
-  "src/xl/writer.nim:legacy"
   "src/xl.nim:legacy"
 )
 

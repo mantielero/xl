@@ -15,7 +15,7 @@
 ##
 ## runnableExamples:
 ##   import std/[options, os]
-##   import ./legacy
+##   import ./core/style
 ##   let path = getTempDir() / "xl-styles-example.xlsx"
 ##   copyFile("tests/fixtures/openpyxl/sample.xlsx", path)
 ##   var document = openStylesDocument(path)
@@ -27,11 +27,11 @@
 ##   removeFile(path)
 
 import std/[options, strutils]
-import ./legacy
+import ./core/style
 import ./opc
 import ./writer/styles as writerStyles
 import ./xmlio/spandom
-export legacy
+export style
 
 type
   XlStylesError* = object of CatchableError

@@ -6,7 +6,9 @@ after each gate.
 ## Phases
 
 - [x] **Phase 0 — preparation** (see notes below)
-- [ ] Phase 1 — shared `core` types
+- [~] Phase 1 — shared `core` types: extracted to `src/xl/core/{style,errors,refs}.nim`;
+      dependents import `core`, not `legacy`. Oracle move deferred to phases 3+5
+      (see DECISIONS).
 - [ ] Phase 2 — editor engine (`book/`)
 - [ ] Phase 3 — ergonomic facade
 - [ ] Phase 4 — functional parity (blocks 1–7)
@@ -34,3 +36,4 @@ after each gate.
 | Date | Commit | t0 | t1 | t2 | Notes |
 |------|--------|----|----|----|-------|
 | 2026-12-03 | phase 0 | ok | ok | – | goldens basic/edit generated; legacy move deferred to phase 1 |
+| 2026-12-03 | phase 1 | ok | ok | – | core/{style,errors,refs} extracted; 1 dependency exception left (src/xl.nim) |

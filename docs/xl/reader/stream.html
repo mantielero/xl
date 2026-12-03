@@ -1512,7 +1512,7 @@
   <span class="Identifier">formulaRef</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">string</span>        <span class="Comment">## `ref` range of an array formula or of the owning shared formula.</span>
   <span class="Identifier">sharedIndex</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">int</span>          <span class="Comment">## `si` of a shared formula, or -1 when the cell has none.</span>
   <span class="Identifier">style</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">int</span>                <span class="Comment">## Style index, or -1 when not set.</span>
-  <span class="Identifier">riches</span><span class="Operator">*</span><span class="Other">:</span> <a href="../legacy.html#XlRiches"><span class="Identifier">XlRiches</span></a>          <span class="Comment">## Font runs of a string cell; empty for plain strings.</span>
+  <span class="Identifier">riches</span><span class="Operator">*</span><span class="Other">:</span> <a href="../core/style.html#XlRiches"><span class="Identifier">XlRiches</span></a>          <span class="Comment">## Font runs of a string cell; empty for plain strings.</span>
   <span class="Identifier">date1904</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">bool</span>            <span class="Comment">## Date system of the workbook; used by `dateTimeValue` for serial dates.</span></pre></dt>
   <dd>
     
@@ -1933,7 +1933,7 @@
 </div>
 <div id="sharedStringRiches-procs-all">
   <div id="sharedStringRiches,XlReader,int">
-  <dt><pre><span class="Keyword">proc</span> <a href="#sharedStringRiches%2CXlReader%2Cint"><span class="Identifier">sharedStringRiches</span></a><span class="Other">(</span><span class="Identifier">reader</span><span class="Other">:</span> <a href="#XlReader"><span class="Identifier">XlReader</span></a><span class="Other">;</span> <span class="Identifier">index</span><span class="Other">:</span> <span class="Identifier">int</span><span class="Other">)</span><span class="Other">:</span> <a href="../legacy.html#XlRiches"><span class="Identifier">XlRiches</span></a> {.
+  <dt><pre><span class="Keyword">proc</span> <a href="#sharedStringRiches%2CXlReader%2Cint"><span class="Identifier">sharedStringRiches</span></a><span class="Other">(</span><span class="Identifier">reader</span><span class="Other">:</span> <a href="#XlReader"><span class="Identifier">XlReader</span></a><span class="Other">;</span> <span class="Identifier">index</span><span class="Other">:</span> <span class="Identifier">int</span><span class="Other">)</span><span class="Other">:</span> <a href="../core/style.html#XlRiches"><span class="Identifier">XlRiches</span></a> {.
     <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlXmlFormatError</span><span class="Other">,</span> <span class="Identifier">XlXmlLimitError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -2045,7 +2045,7 @@
       <div class="twelve-columns footer">
         <span class="nim-sprite"></span>
         <br>
-        <small style="color: var(--hint);">Made with Nim. Generated: 2026-12-02 22:21:09 UTC</small>
+        <small style="color: var(--hint);">Made with Nim. Generated: 2026-12-03 22:16:07 UTC</small>
       </div>
     </div>
   </div>

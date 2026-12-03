@@ -16,10 +16,14 @@ import private/xn
 import zippy/ziparchives
 import std/[strutils, os, tables, options, strscans, strtabs, algorithm,
   critbits, sets, hashes, streams, times, math, tempfiles]
+import ./core/errors
+import ./core/style
+import ./core/refs
 import ./cfb
 import ./offcrypto
 import ./formula/refs as formulaRefs
 import ./formula/future as formulaFuture
+export errors, style, refs
 
 template `/`(x: string): string =
   '/' & x
@@ -94,15 +98,6 @@ type
     ctError = "e"
     ctInlineStr = "inlineStr"
     ctStr = "str"
-
-  XlError* = object of CatchableError
-    ## Default error object.
-
-  XlRC* = tuple[row: int, col: int]
-    ## Represent a cell position.
-
-  XlRCRC* = tuple[first: XlRC, last: XlRC]
-    ## Represent a range.
 
   XlObject = ref object
     raw: string
@@ -278,154 +273,9 @@ type
     ct: XlCellType
     readonly: bool
 
-  XlNumFmt* = object
-    ## Represent number format.
-    code*: Option[string]
-
-  XlColor* = object
-    ## Represent a color.
-    ##
-    ## Possible values of rgb:
-    ## 6 or 8 hexdigits presents RGB or ARGB color.
-    ##
-    ## Possible values of indexed:
-    ## `0`..`64` system default color index.
-    ##
-    ## Possible values of tint:
-    ## `-1.0`..`1.0`.
-    `auto`*: Option[bool]
-    rgb*: Option[string]
-    theme*: Option[int]
-    indexed*: Option[int]
-    tint*: Option[float]
-
-  XlFont* = object
-    ## Represent font style.
-    ##
-    ## Possible values of family:
-    ## `0`..`14`.
-    ##
-    ## Possible values of underline:
-    ## `""`, `"single"`, `"double"`, `"singleAccounting"`, `"doubleAccounting"`.
-    ##
-    ## Possible values of vertAlign:
-    ## `"superscript"`, `"subscript"`, `"baseline"`.
-    ##
-    ## Possible values of scheme:
-    ## `"major"`, `"minor"`.
-    name*: Option[string]
-    charset*: Option[int]
-    family*: Option[int]
-    size*: Option[float]
-    bold*: Option[bool]
-    italic*: Option[bool]
-    strike*: Option[bool]
-    underline*: Option[string]
-    vertAlign*: Option[string]
-    color*: Option[XlColor]
-    scheme*: Option[string]
-
-  XlGradient* = object
-    ## Represent gradient fill style.
-    ##
-    ## Possible values of gradientType:
-    ## `"linear"`, `"path"`.
-    gradientType*: Option[string]
-    degree*: Option[float]
-    left*, right*, top*, bottom*: Option[float]
-    stops*: seq[XlColor]
-
-  XlPattern* = object
-    ## Represent pattern fill style.
-    ##
-    ## Possible values of patternType:
-    ## `"none"`, `"solid"`, `"mediumGray"`, `"darkGray"`, `"lightGray"`,
-    ## `"darkHorizontal"`, `"darkVertical"`, `"darkDown"`, `"darkUp"`,
-    ## `"darkGrid"`, `"darkTrellis"`, `"lightHorizontal"`, `"lightVertical"`,
-    ## `"lightDown"`, `"lightUp"`, `"lightGrid"`, `"lightTrellis"`, `"gray125"`,
-    ## `"gray0625"`.
-    patternType*: Option[string]
-    fgColor*: Option[XlColor]
-    bgColor*: Option[XlColor]
-
-  XlFill* = object
-    ## Represent fill style.
-    patternFill*: Option[XlPattern]
-    gradientFill*: Option[XlGradient]
-
-  XlAlignment* = object
-    ## Represent alignment style.
-    ##
-    ## Possible values of horizontal:
-    ## `"general"`, `"left"`, `"center"`, `"right"`, `"fill"`, `"justify"`,
-    ## `"centerContinuous"`, `"distributed"`.
-    ##
-    ## Possible values of vertical:
-    ## `"top"`, `"center"`, `"bottom"`, `"justify"`, `"distributed"`.
-    ##
-    ## Possible values of textRotation:
-    ## `-90`..`180` or `255` (vertical text).
-    horizontal*: Option[string]
-    vertical*: Option[string]
-    textRotation*: Option[int]
-    wrapText*: Option[bool]
-    shrinkToFit*: Option[bool]
-    indent*: Option[int]
-    relativeIndent*: Option[int]
-    justifyLastLine*: Option[bool]
-    readingOrder*: Option[int]
-    verticalText*: Option[bool]
-
-  XlProtection* = object
-    ## Represent protection setting.
-    locked*: Option[bool]
-    hidden*: Option[bool]
-
-  XlSide* = object
-    ## Represent a side of border.
-    ##
-    ## Possible values of style:
-    ## `"dashDot"`, `"dashDotDot"`, `"dashed"`, `"dotted"`, `"double"`,
-    ## `"hair"`, `"medium"`, `"mediumDashDot"`, `"mediumDashDotDot"`,
-    ## `"mediumDashed"`, `"slantDashDot"`, `"thick"`, `"thin"`.
-    style*: Option[string]
-    color*: Option[XlColor]
-
-  XlBorder* = object
-    ## Represent border style.
-    outline*: Option[bool]
-    diagonalUp*: Option[bool]
-    diagonalDown*: Option[bool]
-    left*: Option[XlSide]
-    right*: Option[XlSide]
-    top*: Option[XlSide]
-    bottom*: Option[XlSide]
-    diagonal*: Option[XlSide]
-    vertical*: Option[XlSide]
-    horizontal*: Option[XlSide]
-
-  XlStyle* = object
-    ## Represent all styles.
-    numFmt*: XlNumFmt
-    font*: XlFont
-    fill*: XlFill
-    border*: XlBorder
-    alignment*: XlAlignment
-    protection*: XlProtection
-
-  XlRich = tuple
-    text: string
-    font: XlFont
-
-  XlRiches* = seq[XlRich]
-    ## Represent rich string styles.
 
 const
   EmptyRowCol = XlRC (-1, -1)
-
-converter toSomeOption*[T: bool|int|float|string|XlColor|XlSide|XlPattern|XlGradient](x: T): Option[T] {.inline.} =
-  ## Syntactic sugar for option type to avoid trivial `some`.
-  some x
 
 # for XlChange ref type in hashtable
 proc `==`(x, y: XlChange): bool =

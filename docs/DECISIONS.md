@@ -1886,3 +1886,22 @@ the code.
 - **Reason:** the plan's own rule is "cada commit de fase deja `nimble t1`
   verde". Delaying the move by one phase keeps every commit green and still
   removes `legacy` from `src/` before phase 2 starts using the new editor.
+
+## 2026-12-03 — PLAN-V2 phase 1: core types extracted; legacy move deferred again
+
+- **Decision:** Phase 1 extracts the shared style/rich/error/ref types into
+  `src/xl/core/` (`style.nim`, `errors.nim`, `refs.nim`). `styles.nim`,
+  `typemap.nim`, `richtext.nim` and `writer/styles.nim` now import `core` instead
+  of `legacy`; `legacy` imports and re-exports `core`, and its duplicate
+  definitions are removed. `check-deps` drops from six exceptions to one
+  (`src/xl.nim:legacy`).
+- **Deferred:** moving `legacy.nim`/`private/xn.nim` to `tests/oracle/` (the
+  phase's closing step).
+- **Discarded alternative:** move them now and drop the `legacy` re-export from
+  `src/xl.nim`. That is impossible while the v1 facade IS the legacy API: the 14
+  examples and ~38 tests call `newWorkbook`, `workbook.add`, ... and would all
+  break, so `nimble t1` would be red — against the plan's own rule.
+- **Reason:** the last `src/xl.nim:legacy` exception can only disappear once the
+  v2 facade exists (phase 3) and examples/tests migrate (phase 5). The oracle
+  move belongs with those phases; the substantive phase-1 goal (shared core with
+  no engine depending on legacy except the eventual facade) is met.

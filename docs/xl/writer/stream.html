@@ -416,7 +416,7 @@
   <span class="Identifier">integer</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">int64</span> <span class="Other">=</span> <span class="DecNumber">0</span>        <span class="Comment">## Exact value for integer cells created by `numberCell`.</span>
   <span class="Identifier">integerText</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">string</span> <span class="Other">=</span> <span class="StringLit">&quot;&quot;</span>  <span class="Comment">## Exact decimal value for unsigned integers above `high(int64)`.</span>
   <span class="Identifier">boolean</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">bool</span> <span class="Other">=</span> <span class="DecNumber">false</span>     <span class="Comment">## Value for boolean cells.</span>
-  <span class="Identifier">riches</span><span class="Operator">*</span><span class="Other">:</span> <a href="../legacy.html#XlRiches"><span class="Identifier">XlRiches</span></a> <span class="Other">=</span> <span class="Other">[</span><span class="Other">]</span>     <span class="Comment">## Runs of a `wckRichText` cell; empty for other cell kinds.</span>
+  <span class="Identifier">riches</span><span class="Operator">*</span><span class="Other">:</span> <a href="../core/style.html#XlRiches"><span class="Identifier">XlRiches</span></a> <span class="Other">=</span> <span class="Other">[</span><span class="Other">]</span>     <span class="Comment">## Runs of a `wckRichText` cell; empty for other cell kinds.</span>
   <span class="Identifier">style</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">int</span> <span class="Other">=</span> <span class="DecNumber">0</span>            <span class="Comment">## Id returned by `XlFormatRegistry.registerFormat`; 0 is the default.</span>
   <span class="Identifier">formula</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">string</span> <span class="Other">=</span> <span class="StringLit">&quot;&quot;</span>      <span class="Comment">## Formula source without a leading `=`; empty when the cell has none.</span>
   <span class="Identifier">arrayFormula</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">bool</span> <span class="Other">=</span> <span class="DecNumber">false</span> <span class="Comment">## Write the formula as a legacy CSE array formula (`t=&quot;array&quot;`).</span>
@@ -668,7 +668,7 @@
 </div>
 <div id="registerStyle-procs-all">
   <div id="registerStyle,XlStreamingWriter,XlStyle">
-  <dt><pre><span class="Keyword">proc</span> <a href="#registerStyle%2CXlStreamingWriter%2CXlStyle"><span class="Identifier">registerStyle</span></a><span class="Other">(</span><span class="Identifier">writer</span><span class="Other">:</span> <a href="#XlStreamingWriter"><span class="Identifier">XlStreamingWriter</span></a><span class="Other">;</span> <span class="Identifier">style</span><span class="Other">:</span> <a href="../legacy.html#XlStyle"><span class="Identifier">XlStyle</span></a><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">int</span> {.
+  <dt><pre><span class="Keyword">proc</span> <a href="#registerStyle%2CXlStreamingWriter%2CXlStyle"><span class="Identifier">registerStyle</span></a><span class="Other">(</span><span class="Identifier">writer</span><span class="Other">:</span> <a href="#XlStreamingWriter"><span class="Identifier">XlStreamingWriter</span></a><span class="Other">;</span> <span class="Identifier">style</span><span class="Other">:</span> <a href="../core/style.html#XlStyle"><span class="Identifier">XlStyle</span></a><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">int</span> {.
     <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlStylesError</span><span class="Other">,</span> <span class="Identifier">XlXmlFormatError</span><span class="Other">,</span> <span class="Identifier">XlXmlLimitError</span><span class="Other">,</span> <span class="Identifier">KeyError</span><span class="Other">]</span><span class="Other">,</span>
     <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
@@ -683,7 +683,7 @@
 </div>
 <div id="richTextCell-procs-all">
   <div id="richTextCell,XlRiches,int,string">
-  <dt><pre><span class="Keyword">proc</span> <a href="#richTextCell%2CXlRiches%2Cint%2Cstring"><span class="Identifier">richTextCell</span></a><span class="Other">(</span><span class="Identifier">runs</span><span class="Other">:</span> <a href="../legacy.html#XlRiches"><span class="Identifier">XlRiches</span></a><span class="Other">;</span> <span class="Identifier">style</span> <span class="Other">=</span> <span class="DecNumber">0</span><span class="Other">;</span> <span class="Identifier">formula</span> <span class="Other">=</span> <span class="StringLit">&quot;&quot;</span><span class="Other">)</span><span class="Other">:</span> <a href="#XlWriteCell"><span class="Identifier">XlWriteCell</span></a> {.
+  <dt><pre><span class="Keyword">proc</span> <a href="#richTextCell%2CXlRiches%2Cint%2Cstring"><span class="Identifier">richTextCell</span></a><span class="Other">(</span><span class="Identifier">runs</span><span class="Other">:</span> <a href="../core/style.html#XlRiches"><span class="Identifier">XlRiches</span></a><span class="Other">;</span> <span class="Identifier">style</span> <span class="Other">=</span> <span class="DecNumber">0</span><span class="Other">;</span> <span class="Identifier">formula</span> <span class="Other">=</span> <span class="StringLit">&quot;&quot;</span><span class="Other">)</span><span class="Other">:</span> <a href="#XlWriteCell"><span class="Identifier">XlWriteCell</span></a> {.
     <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -1158,7 +1158,7 @@
       <div class="twelve-columns footer">
         <span class="nim-sprite"></span>
         <br>
-        <small style="color: var(--hint);">Made with Nim. Generated: 2026-12-02 22:21:25 UTC</small>
+        <small style="color: var(--hint);">Made with Nim. Generated: 2026-12-03 22:16:21 UTC</small>
       </div>
     </div>
   </div>

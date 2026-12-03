@@ -61,63 +61,9 @@
   <details open>
     <summary><a class="reference reference-toplevel" href="#7" id="57">Types</a></summary>
     <ul class="simple simple-toc-section">
-      <li><a class="reference" href="#XlAlignment" title="XlAlignment = object
-  horizontal*: Option[string]
-  vertical*: Option[string]
-  textRotation*: Option[int]
-  wrapText*: Option[bool]
-  shrinkToFit*: Option[bool]
-  indent*: Option[int]
-  relativeIndent*: Option[int]
-  justifyLastLine*: Option[bool]
-  readingOrder*: Option[int]
-  verticalText*: Option[bool]">XlAlignment</a></li>
-<li><a class="reference" href="#XlBorder" title="XlBorder = object
-  outline*: Option[bool]
-  diagonalUp*: Option[bool]
-  diagonalDown*: Option[bool]
-  left*: Option[XlSide]
-  right*: Option[XlSide]
-  top*: Option[XlSide]
-  bottom*: Option[XlSide]
-  diagonal*: Option[XlSide]
-  vertical*: Option[XlSide]
-  horizontal*: Option[XlSide]">XlBorder</a></li>
-<li><a class="reference" href="#XlCell" title="XlCell = ref object of XlStylable">XlCell</a></li>
+      <li><a class="reference" href="#XlCell" title="XlCell = ref object of XlStylable">XlCell</a></li>
 <li><a class="reference" href="#XlCol" title="XlCol = ref object of XlStylable">XlCol</a></li>
 <li><a class="reference" href="#XlCollection" title="XlCollection = ref object">XlCollection</a></li>
-<li><a class="reference" href="#XlColor" title="XlColor = object
-  rgb*: Option[string]
-  theme*: Option[int]
-  indexed*: Option[int]
-  tint*: Option[float]">XlColor</a></li>
-<li><a class="reference" href="#XlError" title="XlError = object of CatchableError">XlError</a></li>
-<li><a class="reference" href="#XlFill" title="XlFill = object
-  patternFill*: Option[XlPattern]
-  gradientFill*: Option[XlGradient]">XlFill</a></li>
-<li><a class="reference" href="#XlFont" title="XlFont = object
-  name*: Option[string]
-  charset*: Option[int]
-  family*: Option[int]
-  size*: Option[float]
-  bold*: Option[bool]
-  italic*: Option[bool]
-  strike*: Option[bool]
-  underline*: Option[string]
-  vertAlign*: Option[string]
-  color*: Option[XlColor]
-  scheme*: Option[string]">XlFont</a></li>
-<li><a class="reference" href="#XlGradient" title="XlGradient = object
-  gradientType*: Option[string]
-  degree*: Option[float]
-  left*, right*, top*, bottom*: Option[float]
-  stops*: seq[XlColor]">XlGradient</a></li>
-<li><a class="reference" href="#XlNumFmt" title="XlNumFmt = object
-  code*: Option[string]">XlNumFmt</a></li>
-<li><a class="reference" href="#XlPattern" title="XlPattern = object
-  patternType*: Option[string]
-  fgColor*: Option[XlColor]
-  bgColor*: Option[XlColor]">XlPattern</a></li>
 <li><a class="reference" href="#XlProperties" title="XlProperties = object
   title*: string
   subject*: string
@@ -132,13 +78,7 @@
   application*: string
   manager*: string
   company*: string">XlProperties</a></li>
-<li><a class="reference" href="#XlProtection" title="XlProtection = object
-  locked*: Option[bool]
-  hidden*: Option[bool]">XlProtection</a></li>
 <li><a class="reference" href="#XlRange" title="XlRange = ref object">XlRange</a></li>
-<li><a class="reference" href="#XlRC" title="XlRC = tuple[row: int, col: int]">XlRC</a></li>
-<li><a class="reference" href="#XlRCRC" title="XlRCRC = tuple[first: XlRC, last: XlRC]">XlRCRC</a></li>
-<li><a class="reference" href="#XlRiches" title="XlRiches = seq[XlRich]">XlRiches</a></li>
 <li><a class="reference" href="#XlRow" title="XlRow = ref object of XlStylable">XlRow</a></li>
 <li><a class="reference" href="#XlSheet" title="XlSheet = ref object">XlSheet</a></li>
 <li><a class="reference" href="#XlSheetProtection" title="XlSheetProtection = object
@@ -163,16 +103,6 @@
   hashValue*: Option[string]
   saltValue*: Option[string]
   spinCount*: Option[int]">XlSheetProtection</a></li>
-<li><a class="reference" href="#XlSide" title="XlSide = object
-  style*: Option[string]
-  color*: Option[XlColor]">XlSide</a></li>
-<li><a class="reference" href="#XlStyle" title="XlStyle = object
-  numFmt*: XlNumFmt
-  font*: XlFont
-  fill*: XlFill
-  border*: XlBorder
-  alignment*: XlAlignment
-  protection*: XlProtection">XlStyle</a></li>
 <li><a class="reference" href="#XlWorkbook" title="XlWorkbook = ref object">XlWorkbook</a></li>
 <li><a class="reference" href="#XlWorkbookProtection" title="XlWorkbookProtection = object
   lockStructure*: Option[bool]
@@ -695,20 +625,6 @@
 </li>
 <li>
   <details open>
-    <summary><a class="reference reference-toplevel" href="#16" id="66">Converters</a></summary>
-    <ul class="simple simple-toc-section">
-      <ul class="simple nested-toc-section">toSomeOption
-  <li><a class="reference" href="#toSomeOption.c%2CT" title="toSomeOption[T: bool | int | float | string | XlColor | XlSide | XlPattern |
-    XlGradient](x: T): Option[T]">toSomeOption[T: bool | int | float | string | XlColor | XlSide | XlPattern |
-    XlGradient](x: T): Option[T]</a></li>
-
-</ul>
-
-    </ul>
-  </details>
-</li>
-<li>
-  <details open>
     <summary><a class="reference reference-toplevel" href="#18" id="68">Templates</a></summary>
     <ul class="simple simple-toc-section">
       <ul class="simple nested-toc-section">value=
@@ -718,6 +634,9 @@
 
     </ul>
   </details>
+</li>
+<li>
+  <a class="reference reference-toplevel" href="#19" id="69">Exports</a>
 </li>
 
 </ul>
@@ -731,53 +650,13 @@
     <div class="section" id="6">
   <h1><a class="toc-backref" href="#6">Imports</a></h1>
   <dl class="item">
-    <a class="reference external" href="private/xn.html">private/xn</a>, <a class="reference external" href="cfb.html">cfb</a>, <a class="reference external" href="offcrypto.html">offcrypto</a>, <a class="reference external" href="formula/refs.html">formula/refs</a>, <a class="reference external" href="formula/future.html">formula/future</a>
+    <a class="reference external" href="private/xn.html">private/xn</a>, <a class="reference external" href="core/errors.html">core/errors</a>, <a class="reference external" href="core/style.html">core/style</a>, <a class="reference external" href="core/refs.html">core/refs</a>, <a class="reference external" href="cfb.html">cfb</a>, <a class="reference external" href="offcrypto.html">offcrypto</a>, <a class="reference external" href="formula/refs.html">formula/refs</a>, <a class="reference external" href="formula/future.html">formula/future</a>
   </dl>
 </div>
 <div class="section" id="7">
   <h1><a class="toc-backref" href="#7">Types</a></h1>
   <dl class="item">
-    <div id="XlAlignment">
-  <dt><pre><a href="#XlAlignment"><span class="Identifier">XlAlignment</span></a> <span class="Other">=</span> <span class="Keyword">object</span>
-  <span class="Identifier">horizontal</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">string</span><span class="Other">]</span>
-  <span class="Identifier">vertical</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">string</span><span class="Other">]</span>
-  <span class="Identifier">textRotation</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">int</span><span class="Other">]</span>
-  <span class="Identifier">wrapText</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">bool</span><span class="Other">]</span>
-  <span class="Identifier">shrinkToFit</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">bool</span><span class="Other">]</span>
-  <span class="Identifier">indent</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">int</span><span class="Other">]</span>
-  <span class="Identifier">relativeIndent</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">int</span><span class="Other">]</span>
-  <span class="Identifier">justifyLastLine</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">bool</span><span class="Other">]</span>
-  <span class="Identifier">readingOrder</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">int</span><span class="Other">]</span>
-  <span class="Identifier">verticalText</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">bool</span><span class="Other">]</span></pre></dt>
-  <dd>
-    
-    <p>Represent alignment style.</p>
-<p>Possible values of horizontal: <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;general&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;left&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;center&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;right&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;fill&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;justify&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;centerContinuous&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;distributed&quot;</span></span></tt>.</p>
-<p>Possible values of vertical: <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;top&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;center&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;bottom&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;justify&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;distributed&quot;</span></span></tt>.</p>
-<p>Possible values of textRotation: <tt class="docutils literal"><span class="pre"><span class="Operator">-</span><span class="DecNumber">90</span></span></tt>..<tt class="docutils literal"><span class="pre"><span class="DecNumber">180</span></span></tt> or <tt class="docutils literal"><span class="pre"><span class="DecNumber">255</span></span></tt> (vertical text).</p>
-
-    
-  </dd>
-</div>
-<div id="XlBorder">
-  <dt><pre><a href="#XlBorder"><span class="Identifier">XlBorder</span></a> <span class="Other">=</span> <span class="Keyword">object</span>
-  <span class="Identifier">outline</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">bool</span><span class="Other">]</span>
-  <span class="Identifier">diagonalUp</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">bool</span><span class="Other">]</span>
-  <span class="Identifier">diagonalDown</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">bool</span><span class="Other">]</span>
-  <span class="Identifier">left</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><a href="#XlSide"><span class="Identifier">XlSide</span></a><span class="Other">]</span>
-  <span class="Identifier">right</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><a href="#XlSide"><span class="Identifier">XlSide</span></a><span class="Other">]</span>
-  <span class="Identifier">top</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><a href="#XlSide"><span class="Identifier">XlSide</span></a><span class="Other">]</span>
-  <span class="Identifier">bottom</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><a href="#XlSide"><span class="Identifier">XlSide</span></a><span class="Other">]</span>
-  <span class="Identifier">diagonal</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><a href="#XlSide"><span class="Identifier">XlSide</span></a><span class="Other">]</span>
-  <span class="Identifier">vertical</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><a href="#XlSide"><span class="Identifier">XlSide</span></a><span class="Other">]</span>
-  <span class="Identifier">horizontal</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><a href="#XlSide"><span class="Identifier">XlSide</span></a><span class="Other">]</span></pre></dt>
-  <dd>
-    
-    Represent border style.
-    
-  </dd>
-</div>
-<div id="XlCell">
+    <div id="XlCell">
   <dt><pre><a href="#XlCell"><span class="Identifier">XlCell</span></a> <span class="Other">=</span> <span class="Keyword">ref</span> <span class="Keyword">object</span> <span class="Keyword">of</span> <span class="Identifier">XlStylable</span></pre></dt>
   <dd>
     
@@ -798,100 +677,6 @@
   <dd>
     
     Represent a collection of cells.
-    
-  </dd>
-</div>
-<div id="XlColor">
-  <dt><pre><a href="#XlColor"><span class="Identifier">XlColor</span></a> <span class="Other">=</span> <span class="Keyword">object</span>
-  <span class="Identifier">rgb</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">string</span><span class="Other">]</span>
-  <span class="Identifier">theme</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">int</span><span class="Other">]</span>
-  <span class="Identifier">indexed</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">int</span><span class="Other">]</span>
-  <span class="Identifier">tint</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">float</span><span class="Other">]</span></pre></dt>
-  <dd>
-    
-    <p>Represent a color.</p>
-<p>Possible values of rgb: 6 or 8 hexdigits presents RGB or ARGB color.</p>
-<p>Possible values of indexed: <tt class="docutils literal"><span class="pre"><span class="DecNumber">0</span></span></tt>..<tt class="docutils literal"><span class="pre"><span class="DecNumber">64</span></span></tt> system default color index.</p>
-<p>Possible values of tint: <tt class="docutils literal"><span class="pre"><span class="Operator">-</span><span class="FloatNumber">1.0</span></span></tt>..<tt class="docutils literal"><span class="pre"><span class="FloatNumber">1.0</span></span></tt>.</p>
-
-    
-  </dd>
-</div>
-<div id="XlError">
-  <dt><pre><a href="#XlError"><span class="Identifier">XlError</span></a> <span class="Other">=</span> <span class="Keyword">object</span> <span class="Keyword">of</span> <span class="Identifier">CatchableError</span></pre></dt>
-  <dd>
-    
-    Default error object.
-    
-  </dd>
-</div>
-<div id="XlFill">
-  <dt><pre><a href="#XlFill"><span class="Identifier">XlFill</span></a> <span class="Other">=</span> <span class="Keyword">object</span>
-  <span class="Identifier">patternFill</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><a href="#XlPattern"><span class="Identifier">XlPattern</span></a><span class="Other">]</span>
-  <span class="Identifier">gradientFill</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><a href="#XlGradient"><span class="Identifier">XlGradient</span></a><span class="Other">]</span></pre></dt>
-  <dd>
-    
-    Represent fill style.
-    
-  </dd>
-</div>
-<div id="XlFont">
-  <dt><pre><a href="#XlFont"><span class="Identifier">XlFont</span></a> <span class="Other">=</span> <span class="Keyword">object</span>
-  <span class="Identifier">name</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">string</span><span class="Other">]</span>
-  <span class="Identifier">charset</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">int</span><span class="Other">]</span>
-  <span class="Identifier">family</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">int</span><span class="Other">]</span>
-  <span class="Identifier">size</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">float</span><span class="Other">]</span>
-  <span class="Identifier">bold</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">bool</span><span class="Other">]</span>
-  <span class="Identifier">italic</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">bool</span><span class="Other">]</span>
-  <span class="Identifier">strike</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">bool</span><span class="Other">]</span>
-  <span class="Identifier">underline</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">string</span><span class="Other">]</span>
-  <span class="Identifier">vertAlign</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">string</span><span class="Other">]</span>
-  <span class="Identifier">color</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><a href="#XlColor"><span class="Identifier">XlColor</span></a><span class="Other">]</span>
-  <span class="Identifier">scheme</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">string</span><span class="Other">]</span></pre></dt>
-  <dd>
-    
-    <p>Represent font style.</p>
-<p>Possible values of family: <tt class="docutils literal"><span class="pre"><span class="DecNumber">0</span></span></tt>..<tt class="docutils literal"><span class="pre"><span class="DecNumber">14</span></span></tt>.</p>
-<p>Possible values of underline: <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;single&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;double&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;singleAccounting&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;doubleAccounting&quot;</span></span></tt>.</p>
-<p>Possible values of vertAlign: <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;superscript&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;subscript&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;baseline&quot;</span></span></tt>.</p>
-<p>Possible values of scheme: <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;major&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;minor&quot;</span></span></tt>.</p>
-
-    
-  </dd>
-</div>
-<div id="XlGradient">
-  <dt><pre><a href="#XlGradient"><span class="Identifier">XlGradient</span></a> <span class="Other">=</span> <span class="Keyword">object</span>
-  <span class="Identifier">gradientType</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">string</span><span class="Other">]</span>
-  <span class="Identifier">degree</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">float</span><span class="Other">]</span>
-  <span class="Identifier">left</span><span class="Operator">*</span><span class="Other">,</span> <span class="Identifier">right</span><span class="Operator">*</span><span class="Other">,</span> <span class="Identifier">top</span><span class="Operator">*</span><span class="Other">,</span> <span class="Identifier">bottom</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">float</span><span class="Other">]</span>
-  <span class="Identifier">stops</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">seq</span><span class="Other">[</span><a href="#XlColor"><span class="Identifier">XlColor</span></a><span class="Other">]</span></pre></dt>
-  <dd>
-    
-    <p>Represent gradient fill style.</p>
-<p>Possible values of gradientType: <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;linear&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;path&quot;</span></span></tt>.</p>
-
-    
-  </dd>
-</div>
-<div id="XlNumFmt">
-  <dt><pre><a href="#XlNumFmt"><span class="Identifier">XlNumFmt</span></a> <span class="Other">=</span> <span class="Keyword">object</span>
-  <span class="Identifier">code</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">string</span><span class="Other">]</span></pre></dt>
-  <dd>
-    
-    Represent number format.
-    
-  </dd>
-</div>
-<div id="XlPattern">
-  <dt><pre><a href="#XlPattern"><span class="Identifier">XlPattern</span></a> <span class="Other">=</span> <span class="Keyword">object</span>
-  <span class="Identifier">patternType</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">string</span><span class="Other">]</span>
-  <span class="Identifier">fgColor</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><a href="#XlColor"><span class="Identifier">XlColor</span></a><span class="Other">]</span>
-  <span class="Identifier">bgColor</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><a href="#XlColor"><span class="Identifier">XlColor</span></a><span class="Other">]</span></pre></dt>
-  <dd>
-    
-    <p>Represent pattern fill style.</p>
-<p>Possible values of patternType: <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;none&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;solid&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;mediumGray&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;darkGray&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;lightGray&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;darkHorizontal&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;darkVertical&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;darkDown&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;darkUp&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;darkGrid&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;darkTrellis&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;lightHorizontal&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;lightVertical&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;lightDown&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;lightUp&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;lightGrid&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;lightTrellis&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;gray125&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;gray0625&quot;</span></span></tt>.</p>
-
     
   </dd>
 </div>
@@ -916,45 +701,11 @@
     
   </dd>
 </div>
-<div id="XlProtection">
-  <dt><pre><a href="#XlProtection"><span class="Identifier">XlProtection</span></a> <span class="Other">=</span> <span class="Keyword">object</span>
-  <span class="Identifier">locked</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">bool</span><span class="Other">]</span>
-  <span class="Identifier">hidden</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">bool</span><span class="Other">]</span></pre></dt>
-  <dd>
-    
-    Represent protection setting.
-    
-  </dd>
-</div>
 <div id="XlRange">
   <dt><pre><a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Other">=</span> <span class="Keyword">ref</span> <span class="Keyword">object</span></pre></dt>
   <dd>
     
     Represent a rectangle range.
-    
-  </dd>
-</div>
-<div id="XlRC">
-  <dt><pre><a href="#XlRC"><span class="Identifier">XlRC</span></a> <span class="Other">=</span> <span class="Keyword">tuple</span><span class="Other">[</span><span class="Identifier">row</span><span class="Other">:</span> <span class="Identifier">int</span><span class="Other">,</span> <span class="Identifier">col</span><span class="Other">:</span> <span class="Identifier">int</span><span class="Other">]</span></pre></dt>
-  <dd>
-    
-    Represent a cell position.
-    
-  </dd>
-</div>
-<div id="XlRCRC">
-  <dt><pre><a href="#XlRCRC"><span class="Identifier">XlRCRC</span></a> <span class="Other">=</span> <span class="Keyword">tuple</span><span class="Other">[</span><span class="Identifier">first</span><span class="Other">:</span> <a href="#XlRC"><span class="Identifier">XlRC</span></a><span class="Other">,</span> <span class="Identifier">last</span><span class="Other">:</span> <a href="#XlRC"><span class="Identifier">XlRC</span></a><span class="Other">]</span></pre></dt>
-  <dd>
-    
-    Represent a range.
-    
-  </dd>
-</div>
-<div id="XlRiches">
-  <dt><pre><a href="#XlRiches"><span class="Identifier">XlRiches</span></a> <span class="Other">=</span> <span class="Identifier">seq</span><span class="Other">[</span><span class="Identifier">XlRich</span><span class="Other">]</span></pre></dt>
-  <dd>
-    
-    Represent rich string styles.
     
   </dd>
 </div>
@@ -1003,32 +754,6 @@
     
   </dd>
 </div>
-<div id="XlSide">
-  <dt><pre><a href="#XlSide"><span class="Identifier">XlSide</span></a> <span class="Other">=</span> <span class="Keyword">object</span>
-  <span class="Identifier">style</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">string</span><span class="Other">]</span>
-  <span class="Identifier">color</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><a href="#XlColor"><span class="Identifier">XlColor</span></a><span class="Other">]</span></pre></dt>
-  <dd>
-    
-    <p>Represent a side of border.</p>
-<p>Possible values of style: <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;dashDot&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;dashDotDot&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;dashed&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;dotted&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;double&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;hair&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;medium&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;mediumDashDot&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;mediumDashDotDot&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;mediumDashed&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;slantDashDot&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;thick&quot;</span></span></tt>, <tt class="docutils literal"><span class="pre"><span class="StringLit">&quot;thin&quot;</span></span></tt>.</p>
-
-    
-  </dd>
-</div>
-<div id="XlStyle">
-  <dt><pre><a href="#XlStyle"><span class="Identifier">XlStyle</span></a> <span class="Other">=</span> <span class="Keyword">object</span>
-  <span class="Identifier">numFmt</span><span class="Operator">*</span><span class="Other">:</span> <a href="#XlNumFmt"><span class="Identifier">XlNumFmt</span></a>
-  <span class="Identifier">font</span><span class="Operator">*</span><span class="Other">:</span> <a href="#XlFont"><span class="Identifier">XlFont</span></a>
-  <span class="Identifier">fill</span><span class="Operator">*</span><span class="Other">:</span> <a href="#XlFill"><span class="Identifier">XlFill</span></a>
-  <span class="Identifier">border</span><span class="Operator">*</span><span class="Other">:</span> <a href="#XlBorder"><span class="Identifier">XlBorder</span></a>
-  <span class="Identifier">alignment</span><span class="Operator">*</span><span class="Other">:</span> <a href="#XlAlignment"><span class="Identifier">XlAlignment</span></a>
-  <span class="Identifier">protection</span><span class="Operator">*</span><span class="Other">:</span> <a href="#XlProtection"><span class="Identifier">XlProtection</span></a></pre></dt>
-  <dd>
-    
-    Represent all styles.
-    
-  </dd>
-</div>
 <div id="XlWorkbook">
   <dt><pre><a href="#XlWorkbook"><span class="Identifier">XlWorkbook</span></a> <span class="Other">=</span> <span class="Keyword">ref</span> <span class="Keyword">object</span></pre></dt>
   <dd>
@@ -1060,7 +785,7 @@
   <dl class="item">
     <div id="$-procs-all">
   <div id="$,seq[Option[XlColor]]">
-  <dt><pre><span class="Keyword">proc</span> <a href="#%24%2Cseq%5BOption%5BXlColor%5D%5D"><span class="Identifier">`$`</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">seq</span><span class="Other">[</span><span class="Identifier">Option</span><span class="Other">[</span><a href="#XlColor"><span class="Identifier">XlColor</span></a><span class="Other">]</span><span class="Other">]</span><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">string</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#%24%2Cseq%5BOption%5BXlColor%5D%5D"><span class="Identifier">`$`</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">seq</span><span class="Other">[</span><span class="Identifier">Option</span><span class="Other">[</span><a href="core/style.html#XlColor"><span class="Identifier">XlColor</span></a><span class="Other">]</span><span class="Other">]</span><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">string</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
     Convert style related object to string. The output can copy and paste as nim code.
@@ -1084,7 +809,7 @@
   </dd>
 </div>
 <div id="$,XlGradient">
-  <dt><pre><span class="Keyword">proc</span> <a href="#%24%2CXlGradient"><span class="Identifier">`$`</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlGradient"><span class="Identifier">XlGradient</span></a><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">string</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#%24%2CXlGradient"><span class="Identifier">`$`</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="core/style.html#XlGradient"><span class="Identifier">XlGradient</span></a><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">string</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
     Convert style related object to string. The output can copy and paste as nim code.
@@ -1092,10 +817,10 @@
   </dd>
 </div>
 <div id="$_2">
-  <dt><pre><span class="Keyword">proc</span> <a href="#%24_2"><span class="Identifier">`$`</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlNumFmt"><span class="Identifier">XlNumFmt</span></a> <span class="Operator">|</span> <a href="#XlColor"><span class="Identifier">XlColor</span></a> <span class="Operator">|</span> <a href="#XlFont"><span class="Identifier">XlFont</span></a> <span class="Operator">|</span> <a href="#XlAlignment"><span class="Identifier">XlAlignment</span></a> <span class="Operator">|</span> <a href="#XlBorder"><span class="Identifier">XlBorder</span></a> <span class="Operator">|</span> <a href="#XlSide"><span class="Identifier">XlSide</span></a> <span class="Operator">|</span>
-    <a href="#XlFill"><span class="Identifier">XlFill</span></a> <span class="Operator">|</span>
-    <a href="#XlPattern"><span class="Identifier">XlPattern</span></a> <span class="Operator">|</span>
-    <a href="#XlProtection"><span class="Identifier">XlProtection</span></a> <span class="Operator">|</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#%24_2"><span class="Identifier">`$`</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="core/style.html#XlNumFmt"><span class="Identifier">XlNumFmt</span></a> <span class="Operator">|</span> <a href="core/style.html#XlColor"><span class="Identifier">XlColor</span></a> <span class="Operator">|</span> <a href="core/style.html#XlFont"><span class="Identifier">XlFont</span></a> <span class="Operator">|</span> <a href="core/style.html#XlAlignment"><span class="Identifier">XlAlignment</span></a> <span class="Operator">|</span> <a href="core/style.html#XlBorder"><span class="Identifier">XlBorder</span></a> <span class="Operator">|</span> <a href="core/style.html#XlSide"><span class="Identifier">XlSide</span></a> <span class="Operator">|</span>
+    <a href="core/style.html#XlFill"><span class="Identifier">XlFill</span></a> <span class="Operator">|</span>
+    <a href="core/style.html#XlPattern"><span class="Identifier">XlPattern</span></a> <span class="Operator">|</span>
+    <a href="core/style.html#XlProtection"><span class="Identifier">XlProtection</span></a> <span class="Operator">|</span>
     <a href="#XlSheetProtection"><span class="Identifier">XlSheetProtection</span></a><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">string</span></pre></dt>
   <dd>
     
@@ -1112,7 +837,7 @@
   </dd>
 </div>
 <div id="$,XlRiches">
-  <dt><pre><span class="Keyword">proc</span> <a href="#%24%2CXlRiches"><span class="Identifier">`$`</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlRiches"><span class="Identifier">XlRiches</span></a><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">string</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#%24%2CXlRiches"><span class="Identifier">`$`</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="core/style.html#XlRiches"><span class="Identifier">XlRiches</span></a><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">string</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
     Convert XlRiches to string. The output can copy and paste as nim code.
@@ -1128,7 +853,7 @@
   </dd>
 </div>
 <div id="$_3">
-  <dt><pre><span class="Keyword">proc</span> <a href="#%24_3"><span class="Identifier">`$`</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlStyle"><span class="Identifier">XlStyle</span></a> <span class="Operator">|</span> <a href="#XlProperties"><span class="Identifier">XlProperties</span></a><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">string</span></pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#%24_3"><span class="Identifier">`$`</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="core/style.html#XlStyle"><span class="Identifier">XlStyle</span></a> <span class="Operator">|</span> <a href="#XlProperties"><span class="Identifier">XlProperties</span></a><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">string</span></pre></dt>
   <dd>
     
     Convert style related object to string. The output can copy and paste as nim code.
@@ -1144,7 +869,7 @@
   </dd>
 </div>
 <div id="$,array[T,XlRich]">
-  <dt><pre><span class="Keyword">proc</span> <a href="#%24%2Carray%5BT%2CXlRich%5D"><span class="Identifier">`$`</span></a><span class="Other">[</span><span class="Identifier">T</span><span class="Other">]</span><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">array</span><span class="Other">[</span><span class="Identifier">T</span><span class="Other">,</span> <span class="Identifier">XlRich</span><span class="Other">]</span><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">string</span></pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#%24%2Carray%5BT%2CXlRich%5D"><span class="Identifier">`$`</span></a><span class="Other">[</span><span class="Identifier">T</span><span class="Other">]</span><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">array</span><span class="Other">[</span><span class="Identifier">T</span><span class="Other">,</span> <a href="core/style.html#XlRich"><span class="Identifier">XlRich</span></a><span class="Other">]</span><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">string</span></pre></dt>
   <dd>
     
     Convert XlRiches to string. The output can copy and paste as nim code.
@@ -1179,7 +904,7 @@
   </dd>
 </div>
 <div id="[],XlRange,">
-  <dt><pre><span class="Keyword">proc</span> <a href="#%5B%5D%2CXlRange%2C"><span class="Identifier">`[]`</span></a><span class="Other">(</span><span class="Identifier">xr</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">index</span><span class="Other">:</span> <span class="Identifier">int</span> <span class="Operator">|</span> <a href="#XlRC"><span class="Identifier">XlRC</span></a><span class="Other">)</span><span class="Other">:</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a> {.<span class="Identifier">inline</span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#%5B%5D%2CXlRange%2C"><span class="Identifier">`[]`</span></a><span class="Other">(</span><span class="Identifier">xr</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">index</span><span class="Other">:</span> <span class="Identifier">int</span> <span class="Operator">|</span> <a href="core/refs.html#XlRC"><span class="Identifier">XlRC</span></a><span class="Other">)</span><span class="Other">:</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a> {.<span class="Identifier">inline</span>.}</pre></dt>
   <dd>
     
     Return a cell in a range. Syntactic sugar of cell().
@@ -1196,7 +921,7 @@
   </dd>
 </div>
 <div id="[],XlSheet,">
-  <dt><pre><span class="Keyword">proc</span> <a href="#%5B%5D%2CXlSheet%2C"><span class="Identifier">`[]`</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a><span class="Other">;</span> <span class="Identifier">rc</span><span class="Other">:</span> <a href="#XlRC"><span class="Identifier">XlRC</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">)</span><span class="Other">:</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a> {.<span class="Identifier">inline</span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#%5B%5D%2CXlSheet%2C"><span class="Identifier">`[]`</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a><span class="Other">;</span> <span class="Identifier">rc</span><span class="Other">:</span> <a href="core/refs.html#XlRC"><span class="Identifier">XlRC</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">)</span><span class="Other">:</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a> {.<span class="Identifier">inline</span>.}</pre></dt>
   <dd>
     
     Return a cell of a sheet. Indexed by XlRC tuple or cell reference (e.g. &quot;A1&quot;). Syntactic sugar of cell().
@@ -1204,7 +929,7 @@
   </dd>
 </div>
 <div id="[],XlSheet,XlRCRC">
-  <dt><pre><span class="Keyword">proc</span> <a href="#%5B%5D%2CXlSheet%2CXlRCRC"><span class="Identifier">`[]`</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a><span class="Other">;</span> <span class="Identifier">rcrc</span><span class="Other">:</span> <a href="#XlRCRC"><span class="Identifier">XlRCRC</span></a><span class="Other">)</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#%5B%5D%2CXlSheet%2CXlRCRC"><span class="Identifier">`[]`</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a><span class="Other">;</span> <span class="Identifier">rcrc</span><span class="Other">:</span> <a href="core/refs.html#XlRCRC"><span class="Identifier">XlRCRC</span></a><span class="Other">)</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span>
     <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -1280,7 +1005,7 @@
 </div>
 <div id="add-procs-all">
   <div id="add,XlCollection,">
-  <dt><pre><span class="Keyword">proc</span> <a href="#add%2CXlCollection%2C"><span class="Identifier">add</span></a><span class="Other">(</span><span class="Identifier">xco</span><span class="Other">:</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">c</span><span class="Other">:</span> <a href="#XlRC"><span class="Identifier">XlRC</span></a> <span class="Operator">|</span> <a href="#XlRCRC"><span class="Identifier">XlRCRC</span></a> <span class="Operator">|</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">;</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#add%2CXlCollection%2C"><span class="Identifier">add</span></a><span class="Other">(</span><span class="Identifier">xco</span><span class="Other">:</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">c</span><span class="Other">:</span> <a href="core/refs.html#XlRC"><span class="Identifier">XlRC</span></a> <span class="Operator">|</span> <a href="core/refs.html#XlRCRC"><span class="Identifier">XlRCRC</span></a> <span class="Operator">|</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">;</span>
          <span class="Identifier">includeEmpty</span> <span class="Other">=</span> <span class="Identifier">true</span><span class="Other">)</span></pre></dt>
   <dd>
     
@@ -1301,7 +1026,7 @@
 </div>
 <div id="alignment-procs-all">
   <div id="alignment,XlStylable">
-  <dt><pre><span class="Keyword">proc</span> <a href="#alignment%2CXlStylable"><span class="Identifier">alignment</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span><span class="Other">)</span><span class="Other">:</span> <a href="#XlAlignment"><span class="Identifier">XlAlignment</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#alignment%2CXlStylable"><span class="Identifier">alignment</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span><span class="Other">)</span><span class="Other">:</span> <a href="core/style.html#XlAlignment"><span class="Identifier">XlAlignment</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span>
     <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -1313,7 +1038,7 @@
 </div>
 <div id="alignment=-procs-all">
   <div id="alignment=,XlRange,openArray[XlAlignment]">
-  <dt><pre><span class="Keyword">proc</span> <a href="#alignment%3D%2CXlRange%2CopenArray%5BXlAlignment%5D"><span class="Identifier">alignment=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">data</span><span class="Other">:</span> <span class="Identifier">openArray</span><span class="Other">[</span><a href="#XlAlignment"><span class="Identifier">XlAlignment</span></a><span class="Other">]</span><span class="Other">)</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#alignment%3D%2CXlRange%2CopenArray%5BXlAlignment%5D"><span class="Identifier">alignment=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">data</span><span class="Other">:</span> <span class="Identifier">openArray</span><span class="Other">[</span><a href="core/style.html#XlAlignment"><span class="Identifier">XlAlignment</span></a><span class="Other">]</span><span class="Other">)</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span>
     <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -1322,7 +1047,7 @@
   </dd>
 </div>
 <div id="alignment=,,XlAlignment">
-  <dt><pre><span class="Keyword">proc</span> <a href="#alignment%3D%2C%2CXlAlignment"><span class="Identifier">alignment=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">alignment</span><span class="Other">:</span> <a href="#XlAlignment"><span class="Identifier">XlAlignment</span></a><span class="Other">)</span> {.
+  <dt><pre><span class="Keyword">proc</span> <a href="#alignment%3D%2C%2CXlAlignment"><span class="Identifier">alignment=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">alignment</span><span class="Other">:</span> <a href="core/style.html#XlAlignment"><span class="Identifier">XlAlignment</span></a><span class="Other">)</span> {.
     <span class="Identifier">inline</span>.}</pre></dt>
   <dd>
     
@@ -1334,7 +1059,7 @@
 </div>
 <div id="border-procs-all">
   <div id="border,XlStylable">
-  <dt><pre><span class="Keyword">proc</span> <a href="#border%2CXlStylable"><span class="Identifier">border</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span><span class="Other">)</span><span class="Other">:</span> <a href="#XlBorder"><span class="Identifier">XlBorder</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#border%2CXlStylable"><span class="Identifier">border</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span><span class="Other">)</span><span class="Other">:</span> <a href="core/style.html#XlBorder"><span class="Identifier">XlBorder</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
                                        <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -1346,7 +1071,7 @@
 </div>
 <div id="border=-procs-all">
   <div id="border=,XlRange,openArray[XlBorder]">
-  <dt><pre><span class="Keyword">proc</span> <a href="#border%3D%2CXlRange%2CopenArray%5BXlBorder%5D"><span class="Identifier">border=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">data</span><span class="Other">:</span> <span class="Identifier">openArray</span><span class="Other">[</span><a href="#XlBorder"><span class="Identifier">XlBorder</span></a><span class="Other">]</span><span class="Other">)</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#border%3D%2CXlRange%2CopenArray%5BXlBorder%5D"><span class="Identifier">border=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">data</span><span class="Other">:</span> <span class="Identifier">openArray</span><span class="Other">[</span><a href="core/style.html#XlBorder"><span class="Identifier">XlBorder</span></a><span class="Other">]</span><span class="Other">)</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span>
     <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -1355,7 +1080,7 @@
   </dd>
 </div>
 <div id="border=,,XlBorder">
-  <dt><pre><span class="Keyword">proc</span> <a href="#border%3D%2C%2CXlBorder"><span class="Identifier">border=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">border</span><span class="Other">:</span> <a href="#XlBorder"><span class="Identifier">XlBorder</span></a><span class="Other">)</span> {.<span class="Identifier">inline</span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#border%3D%2C%2CXlBorder"><span class="Identifier">border=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">border</span><span class="Other">:</span> <a href="core/style.html#XlBorder"><span class="Identifier">XlBorder</span></a><span class="Other">)</span> {.<span class="Identifier">inline</span>.}</pre></dt>
   <dd>
     
     Set border of a cell, row, or column; or all cells in range or collection. Assign default(XlBorder) to reset to default.
@@ -1366,7 +1091,7 @@
 </div>
 <div id="bottom=-procs-all">
   <div id="bottom=,,XlSide">
-  <dt><pre><span class="Keyword">proc</span> <a href="#bottom%3D%2C%2CXlSide"><span class="Identifier">bottom=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">side</span><span class="Other">:</span> <a href="#XlSide"><span class="Identifier">XlSide</span></a><span class="Other">)</span></pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#bottom%3D%2C%2CXlSide"><span class="Identifier">bottom=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">side</span><span class="Other">:</span> <a href="core/style.html#XlSide"><span class="Identifier">XlSide</span></a><span class="Other">)</span></pre></dt>
   <dd>
     
     Set bottom border of a cell, or all cells in range or collection.
@@ -1422,7 +1147,7 @@
   </dd>
 </div>
 <div id="cell,XlRange,XlRC">
-  <dt><pre><span class="Keyword">proc</span> <a href="#cell%2CXlRange%2CXlRC"><span class="Identifier">cell</span></a><span class="Other">(</span><span class="Identifier">xr</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">rc</span><span class="Other">:</span> <a href="#XlRC"><span class="Identifier">XlRC</span></a><span class="Other">)</span><span class="Other">:</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#cell%2CXlRange%2CXlRC"><span class="Identifier">cell</span></a><span class="Other">(</span><span class="Identifier">xr</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">rc</span><span class="Other">:</span> <a href="core/refs.html#XlRC"><span class="Identifier">XlRC</span></a><span class="Other">)</span><span class="Other">:</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
     <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -1449,7 +1174,7 @@
   </dd>
 </div>
 <div id="cell,XlSheet,XlRC">
-  <dt><pre><span class="Keyword">proc</span> <a href="#cell%2CXlSheet%2CXlRC"><span class="Identifier">cell</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a><span class="Other">;</span> <span class="Identifier">rc</span><span class="Other">:</span> <a href="#XlRC"><span class="Identifier">XlRC</span></a><span class="Other">)</span><span class="Other">:</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#cell%2CXlSheet%2CXlRC"><span class="Identifier">cell</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a><span class="Other">;</span> <span class="Identifier">rc</span><span class="Other">:</span> <a href="core/refs.html#XlRC"><span class="Identifier">XlRC</span></a><span class="Other">)</span><span class="Other">:</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
     <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -1577,7 +1302,7 @@
 </div>
 <div id="color-procs-all">
   <div id="color,XlSheet">
-  <dt><pre><span class="Keyword">proc</span> <a href="#color%2CXlSheet"><span class="Identifier">color</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a><span class="Other">)</span><span class="Other">:</span> <a href="#XlColor"><span class="Identifier">XlColor</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#color%2CXlSheet"><span class="Identifier">color</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a><span class="Other">)</span><span class="Other">:</span> <a href="core/style.html#XlColor"><span class="Identifier">XlColor</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
     Return tab color of a sheet.
@@ -1588,7 +1313,7 @@
 </div>
 <div id="color=-procs-all">
   <div id="color=,XlSheet,XlColor">
-  <dt><pre><span class="Keyword">proc</span> <a href="#color%3D%2CXlSheet%2CXlColor"><span class="Identifier">color=</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a><span class="Other">;</span> <span class="Identifier">color</span><span class="Other">:</span> <a href="#XlColor"><span class="Identifier">XlColor</span></a><span class="Other">)</span> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#color%3D%2CXlSheet%2CXlColor"><span class="Identifier">color=</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a><span class="Other">;</span> <span class="Identifier">color</span><span class="Other">:</span> <a href="core/style.html#XlColor"><span class="Identifier">XlColor</span></a><span class="Other">)</span> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
     <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -1600,7 +1325,7 @@
 </div>
 <div id="contains-procs-all">
   <div id="contains,XlRCRC,XlRC">
-  <dt><pre><span class="Keyword">proc</span> <a href="#contains%2CXlRCRC%2CXlRC"><span class="Identifier">contains</span></a><span class="Other">(</span><span class="Identifier">rcrc</span><span class="Other">:</span> <a href="#XlRCRC"><span class="Identifier">XlRCRC</span></a><span class="Other">;</span> <span class="Identifier">rc</span><span class="Other">:</span> <a href="#XlRC"><span class="Identifier">XlRC</span></a><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">bool</span> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#contains%2CXlRCRC%2CXlRC"><span class="Identifier">contains</span></a><span class="Other">(</span><span class="Identifier">rcrc</span><span class="Other">:</span> <a href="core/refs.html#XlRCRC"><span class="Identifier">XlRCRC</span></a><span class="Other">;</span> <span class="Identifier">rc</span><span class="Other">:</span> <a href="core/refs.html#XlRC"><span class="Identifier">XlRC</span></a><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">bool</span> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
     <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -1609,7 +1334,7 @@
   </dd>
 </div>
 <div id="contains,XlCollection,">
-  <dt><pre><span class="Keyword">proc</span> <a href="#contains%2CXlCollection%2C"><span class="Identifier">contains</span></a><span class="Other">(</span><span class="Identifier">xco</span><span class="Other">:</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">rc</span><span class="Other">:</span> <a href="#XlRC"><span class="Identifier">XlRC</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">bool</span> {.<span class="Identifier">inline</span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#contains%2CXlCollection%2C"><span class="Identifier">contains</span></a><span class="Other">(</span><span class="Identifier">xco</span><span class="Other">:</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">rc</span><span class="Other">:</span> <a href="core/refs.html#XlRC"><span class="Identifier">XlRC</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">bool</span> {.<span class="Identifier">inline</span>.}</pre></dt>
   <dd>
     
     Check if a cell is in a collection.
@@ -1626,7 +1351,7 @@
   </dd>
 </div>
 <div id="contains,XlRange,">
-  <dt><pre><span class="Keyword">proc</span> <a href="#contains%2CXlRange%2C"><span class="Identifier">contains</span></a><span class="Other">(</span><span class="Identifier">xr</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">rc</span><span class="Other">:</span> <a href="#XlRC"><span class="Identifier">XlRC</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">bool</span> {.<span class="Identifier">inline</span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#contains%2CXlRange%2C"><span class="Identifier">contains</span></a><span class="Other">(</span><span class="Identifier">xr</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">rc</span><span class="Other">:</span> <a href="core/refs.html#XlRC"><span class="Identifier">XlRC</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">bool</span> {.<span class="Identifier">inline</span>.}</pre></dt>
   <dd>
     
     Check if a cell is in a range.
@@ -1643,7 +1368,7 @@
   </dd>
 </div>
 <div id="contains,XlSheet,XlRC">
-  <dt><pre><span class="Keyword">proc</span> <a href="#contains%2CXlSheet%2CXlRC"><span class="Identifier">contains</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a><span class="Other">;</span> <span class="Identifier">rc</span><span class="Other">:</span> <a href="#XlRC"><span class="Identifier">XlRC</span></a><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">bool</span> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#contains%2CXlSheet%2CXlRC"><span class="Identifier">contains</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a><span class="Other">;</span> <span class="Identifier">rc</span><span class="Other">:</span> <a href="core/refs.html#XlRC"><span class="Identifier">XlRC</span></a><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">bool</span> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
     <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -1664,7 +1389,7 @@
 </div>
 <div id="copy-procs-all">
   <div id="copy,XlRange,">
-  <dt><pre><span class="Keyword">proc</span> <a href="#copy%2CXlRange%2C"><span class="Identifier">copy</span></a><span class="Other">(</span><span class="Identifier">xr</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">to</span><span class="Other">:</span> <a href="#XlRC"><span class="Identifier">XlRC</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">)</span> {.<span class="Identifier">inline</span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#copy%2CXlRange%2C"><span class="Identifier">copy</span></a><span class="Other">(</span><span class="Identifier">xr</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">to</span><span class="Other">:</span> <a href="core/refs.html#XlRC"><span class="Identifier">XlRC</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">)</span> {.<span class="Identifier">inline</span>.}</pre></dt>
   <dd>
     
     Copy a range. Notice: cell reference in formulas and tables won't be chnaged.
@@ -1753,7 +1478,7 @@
 </div>
 <div id="delete-procs-all">
   <div id="delete,XlCollection,">
-  <dt><pre><span class="Keyword">proc</span> <a href="#delete%2CXlCollection%2C"><span class="Identifier">delete</span></a><span class="Other">(</span><span class="Identifier">xco</span><span class="Other">:</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">c</span><span class="Other">:</span> <a href="#XlRC"><span class="Identifier">XlRC</span></a> <span class="Operator">|</span> <a href="#XlRCRC"><span class="Identifier">XlRCRC</span></a> <span class="Operator">|</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">)</span></pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#delete%2CXlCollection%2C"><span class="Identifier">delete</span></a><span class="Other">(</span><span class="Identifier">xco</span><span class="Other">:</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">c</span><span class="Other">:</span> <a href="core/refs.html#XlRC"><span class="Identifier">XlRC</span></a> <span class="Operator">|</span> <a href="core/refs.html#XlRCRC"><span class="Identifier">XlRCRC</span></a> <span class="Operator">|</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">)</span></pre></dt>
   <dd>
     
     Delete a cell or a range from a collection.
@@ -1769,7 +1494,7 @@
   </dd>
 </div>
 <div id="delete,XlSheet,">
-  <dt><pre><span class="Keyword">proc</span> <a href="#delete%2CXlSheet%2C"><span class="Identifier">delete</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a><span class="Other">;</span> <span class="Identifier">c</span><span class="Other">:</span> <a href="#XlRC"><span class="Identifier">XlRC</span></a> <span class="Operator">|</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">)</span> {.<span class="Identifier">inline</span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#delete%2CXlSheet%2C"><span class="Identifier">delete</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a><span class="Other">;</span> <span class="Identifier">c</span><span class="Other">:</span> <a href="core/refs.html#XlRC"><span class="Identifier">XlRC</span></a> <span class="Operator">|</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">)</span> {.<span class="Identifier">inline</span>.}</pre></dt>
   <dd>
     
     Delete a cell from a sheet. The old XlCell object will become useless, should not edit it anymore.
@@ -1827,7 +1552,7 @@
 </div>
 <div id="dimension-procs-all">
   <div id="dimension">
-  <dt><pre><span class="Keyword">proc</span> <a href="#dimension"><span class="Identifier">dimension</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">)</span><span class="Other">:</span> <a href="#XlRCRC"><span class="Identifier">XlRCRC</span></a> {.<span class="Identifier">inline</span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#dimension"><span class="Identifier">dimension</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">)</span><span class="Other">:</span> <a href="core/refs.html#XlRCRC"><span class="Identifier">XlRCRC</span></a> {.<span class="Identifier">inline</span>.}</pre></dt>
   <dd>
     
     Return dimension of a sheet or range.
@@ -1838,7 +1563,7 @@
 </div>
 <div id="fill-procs-all">
   <div id="fill,XlStylable">
-  <dt><pre><span class="Keyword">proc</span> <a href="#fill%2CXlStylable"><span class="Identifier">fill</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span><span class="Other">)</span><span class="Other">:</span> <a href="#XlFill"><span class="Identifier">XlFill</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#fill%2CXlStylable"><span class="Identifier">fill</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span><span class="Other">)</span><span class="Other">:</span> <a href="core/style.html#XlFill"><span class="Identifier">XlFill</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
                                    <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -1850,7 +1575,7 @@
 </div>
 <div id="fill=-procs-all">
   <div id="fill=,XlRange,openArray[XlFill]">
-  <dt><pre><span class="Keyword">proc</span> <a href="#fill%3D%2CXlRange%2CopenArray%5BXlFill%5D"><span class="Identifier">fill=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">data</span><span class="Other">:</span> <span class="Identifier">openArray</span><span class="Other">[</span><a href="#XlFill"><span class="Identifier">XlFill</span></a><span class="Other">]</span><span class="Other">)</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#fill%3D%2CXlRange%2CopenArray%5BXlFill%5D"><span class="Identifier">fill=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">data</span><span class="Other">:</span> <span class="Identifier">openArray</span><span class="Other">[</span><a href="core/style.html#XlFill"><span class="Identifier">XlFill</span></a><span class="Other">]</span><span class="Other">)</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
     <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -1859,7 +1584,7 @@
   </dd>
 </div>
 <div id="fill=,,XlFill">
-  <dt><pre><span class="Keyword">proc</span> <a href="#fill%3D%2C%2CXlFill"><span class="Identifier">fill=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">fill</span><span class="Other">:</span> <a href="#XlFill"><span class="Identifier">XlFill</span></a><span class="Other">)</span> {.<span class="Identifier">inline</span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#fill%3D%2C%2CXlFill"><span class="Identifier">fill=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">fill</span><span class="Other">:</span> <a href="core/style.html#XlFill"><span class="Identifier">XlFill</span></a><span class="Other">)</span> {.<span class="Identifier">inline</span>.}</pre></dt>
   <dd>
     
     Set fill of a cell, row, or column; or all cells in range or collection. Assign default(XlFill) to reset to default.
@@ -1870,7 +1595,7 @@
 </div>
 <div id="first-procs-all">
   <div id="first">
-  <dt><pre><span class="Keyword">proc</span> <a href="#first"><span class="Identifier">first</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">)</span><span class="Other">:</span> <a href="#XlRC"><span class="Identifier">XlRC</span></a> {.<span class="Identifier">inline</span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#first"><span class="Identifier">first</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">)</span><span class="Other">:</span> <a href="core/refs.html#XlRC"><span class="Identifier">XlRC</span></a> {.<span class="Identifier">inline</span>.}</pre></dt>
   <dd>
     
     Return first cell of a sheet or range.
@@ -1881,7 +1606,7 @@
 </div>
 <div id="font-procs-all">
   <div id="font,XlStylable">
-  <dt><pre><span class="Keyword">proc</span> <a href="#font%2CXlStylable"><span class="Identifier">font</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span><span class="Other">)</span><span class="Other">:</span> <a href="#XlFont"><span class="Identifier">XlFont</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#font%2CXlStylable"><span class="Identifier">font</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span><span class="Other">)</span><span class="Other">:</span> <a href="core/style.html#XlFont"><span class="Identifier">XlFont</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
                                    <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -1893,7 +1618,7 @@
 </div>
 <div id="font=-procs-all">
   <div id="font=,XlRange,openArray[XlFont]">
-  <dt><pre><span class="Keyword">proc</span> <a href="#font%3D%2CXlRange%2CopenArray%5BXlFont%5D"><span class="Identifier">font=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">data</span><span class="Other">:</span> <span class="Identifier">openArray</span><span class="Other">[</span><a href="#XlFont"><span class="Identifier">XlFont</span></a><span class="Other">]</span><span class="Other">)</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#font%3D%2CXlRange%2CopenArray%5BXlFont%5D"><span class="Identifier">font=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">data</span><span class="Other">:</span> <span class="Identifier">openArray</span><span class="Other">[</span><a href="core/style.html#XlFont"><span class="Identifier">XlFont</span></a><span class="Other">]</span><span class="Other">)</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
     <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -1902,7 +1627,7 @@
   </dd>
 </div>
 <div id="font=,,XlFont">
-  <dt><pre><span class="Keyword">proc</span> <a href="#font%3D%2C%2CXlFont"><span class="Identifier">font=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">font</span><span class="Other">:</span> <a href="#XlFont"><span class="Identifier">XlFont</span></a><span class="Other">)</span> {.<span class="Identifier">inline</span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#font%3D%2C%2CXlFont"><span class="Identifier">font=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">font</span><span class="Other">:</span> <a href="core/style.html#XlFont"><span class="Identifier">XlFont</span></a><span class="Other">)</span> {.<span class="Identifier">inline</span>.}</pre></dt>
   <dd>
     
     Set font of a cell, row, or column; or all cells in range or collection. Assign default(XlFont) to reset to default.
@@ -1989,7 +1714,7 @@
 </div>
 <div id="horizontal=-procs-all">
   <div id="horizontal=,XlRange,XlSide">
-  <dt><pre><span class="Keyword">proc</span> <a href="#horizontal%3D%2CXlRange%2CXlSide"><span class="Identifier">horizontal=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">side</span><span class="Other">:</span> <a href="#XlSide"><span class="Identifier">XlSide</span></a><span class="Other">)</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#horizontal%3D%2CXlRange%2CXlSide"><span class="Identifier">horizontal=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">side</span><span class="Other">:</span> <a href="core/style.html#XlSide"><span class="Identifier">XlSide</span></a><span class="Other">)</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
     <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -2115,7 +1840,7 @@
 </div>
 <div id="last-procs-all">
   <div id="last">
-  <dt><pre><span class="Keyword">proc</span> <a href="#last"><span class="Identifier">last</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">)</span><span class="Other">:</span> <a href="#XlRC"><span class="Identifier">XlRC</span></a> {.<span class="Identifier">inline</span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#last"><span class="Identifier">last</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">)</span><span class="Other">:</span> <a href="core/refs.html#XlRC"><span class="Identifier">XlRC</span></a> {.<span class="Identifier">inline</span>.}</pre></dt>
   <dd>
     
     Return last cell of a sheet or range.
@@ -2126,7 +1851,7 @@
 </div>
 <div id="left=-procs-all">
   <div id="left=,,XlSide">
-  <dt><pre><span class="Keyword">proc</span> <a href="#left%3D%2C%2CXlSide"><span class="Identifier">left=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">side</span><span class="Other">:</span> <a href="#XlSide"><span class="Identifier">XlSide</span></a><span class="Other">)</span></pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#left%3D%2C%2CXlSide"><span class="Identifier">left=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">side</span><span class="Other">:</span> <a href="core/style.html#XlSide"><span class="Identifier">XlSide</span></a><span class="Other">)</span></pre></dt>
   <dd>
     
     Set left border of a cell, or all cells in range or collection.
@@ -2199,7 +1924,7 @@
 </div>
 <div id="move-procs-all">
   <div id="move,XlRange,">
-  <dt><pre><span class="Keyword">proc</span> <a href="#move%2CXlRange%2C"><span class="Identifier">move</span></a><span class="Other">(</span><span class="Identifier">xr</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">to</span><span class="Other">:</span> <a href="#XlRC"><span class="Identifier">XlRC</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">)</span> {.<span class="Identifier">inline</span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#move%2CXlRange%2C"><span class="Identifier">move</span></a><span class="Other">(</span><span class="Identifier">xr</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">to</span><span class="Other">:</span> <a href="core/refs.html#XlRC"><span class="Identifier">XlRC</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">)</span> {.<span class="Identifier">inline</span>.}</pre></dt>
   <dd>
     
     Move a range. Notice: cell reference in formulas and tables won't be chnaged.
@@ -2218,7 +1943,7 @@
 </div>
 <div id="name-procs-all">
   <div id="name,XlRC">
-  <dt><pre><span class="Keyword">proc</span> <a href="#name%2CXlRC"><span class="Identifier">name</span></a><span class="Other">(</span><span class="Identifier">rc</span><span class="Other">:</span> <a href="#XlRC"><span class="Identifier">XlRC</span></a><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">string</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#name%2CXlRC"><span class="Identifier">name</span></a><span class="Other">(</span><span class="Identifier">rc</span><span class="Other">:</span> <a href="core/refs.html#XlRC"><span class="Identifier">XlRC</span></a><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">string</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
     Convert a XlRC tuple to named reference (e.g. &quot;A1&quot;).
@@ -2226,7 +1951,7 @@
   </dd>
 </div>
 <div id="name,XlRCRC">
-  <dt><pre><span class="Keyword">proc</span> <a href="#name%2CXlRCRC"><span class="Identifier">name</span></a><span class="Other">(</span><span class="Identifier">rcrc</span><span class="Other">:</span> <a href="#XlRCRC"><span class="Identifier">XlRCRC</span></a><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">string</span> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#name%2CXlRCRC"><span class="Identifier">name</span></a><span class="Other">(</span><span class="Identifier">rcrc</span><span class="Other">:</span> <a href="core/refs.html#XlRCRC"><span class="Identifier">XlRCRC</span></a><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">string</span> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
                                   <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -2309,7 +2034,7 @@
 </div>
 <div id="numFmt-procs-all">
   <div id="numFmt,XlStylable">
-  <dt><pre><span class="Keyword">proc</span> <a href="#numFmt%2CXlStylable"><span class="Identifier">numFmt</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span><span class="Other">)</span><span class="Other">:</span> <a href="#XlNumFmt"><span class="Identifier">XlNumFmt</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#numFmt%2CXlStylable"><span class="Identifier">numFmt</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span><span class="Other">)</span><span class="Other">:</span> <a href="core/style.html#XlNumFmt"><span class="Identifier">XlNumFmt</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
                                        <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -2321,7 +2046,7 @@
 </div>
 <div id="numFmt=-procs-all">
   <div id="numFmt=,XlRange,openArray[XlNumFmt]">
-  <dt><pre><span class="Keyword">proc</span> <a href="#numFmt%3D%2CXlRange%2CopenArray%5BXlNumFmt%5D"><span class="Identifier">numFmt=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">data</span><span class="Other">:</span> <span class="Identifier">openArray</span><span class="Other">[</span><a href="#XlNumFmt"><span class="Identifier">XlNumFmt</span></a><span class="Other">]</span><span class="Other">)</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#numFmt%3D%2CXlRange%2CopenArray%5BXlNumFmt%5D"><span class="Identifier">numFmt=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">data</span><span class="Other">:</span> <span class="Identifier">openArray</span><span class="Other">[</span><a href="core/style.html#XlNumFmt"><span class="Identifier">XlNumFmt</span></a><span class="Other">]</span><span class="Other">)</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span>
     <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -2330,7 +2055,7 @@
   </dd>
 </div>
 <div id="numFmt=,,XlNumFmt">
-  <dt><pre><span class="Keyword">proc</span> <a href="#numFmt%3D%2C%2CXlNumFmt"><span class="Identifier">numFmt=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">numFmt</span><span class="Other">:</span> <a href="#XlNumFmt"><span class="Identifier">XlNumFmt</span></a><span class="Other">)</span> {.<span class="Identifier">inline</span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#numFmt%3D%2C%2CXlNumFmt"><span class="Identifier">numFmt=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">numFmt</span><span class="Other">:</span> <a href="core/style.html#XlNumFmt"><span class="Identifier">XlNumFmt</span></a><span class="Other">)</span> {.<span class="Identifier">inline</span>.}</pre></dt>
   <dd>
     
     Set number format of a cell, row, or column; or all cells in range or collection. Assign default(XlNumFmt) to reset to default.
@@ -2341,7 +2066,7 @@
 </div>
 <div id="outline=-procs-all">
   <div id="outline=,XlRange,XlSide">
-  <dt><pre><span class="Keyword">proc</span> <a href="#outline%3D%2CXlRange%2CXlSide"><span class="Identifier">outline=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">side</span><span class="Other">:</span> <a href="#XlSide"><span class="Identifier">XlSide</span></a><span class="Other">)</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#outline%3D%2CXlRange%2CXlSide"><span class="Identifier">outline=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">side</span><span class="Other">:</span> <a href="core/style.html#XlSide"><span class="Identifier">XlSide</span></a><span class="Other">)</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
     <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -2411,7 +2136,7 @@
 </div>
 <div id="protection-procs-all">
   <div id="protection,XlStylable">
-  <dt><pre><span class="Keyword">proc</span> <a href="#protection%2CXlStylable"><span class="Identifier">protection</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span><span class="Other">)</span><span class="Other">:</span> <a href="#XlProtection"><span class="Identifier">XlProtection</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#protection%2CXlStylable"><span class="Identifier">protection</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span><span class="Other">)</span><span class="Other">:</span> <a href="core/style.html#XlProtection"><span class="Identifier">XlProtection</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
     <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -2441,7 +2166,7 @@
 </div>
 <div id="protection=-procs-all">
   <div id="protection=,XlRange,openArray[XlProtection]">
-  <dt><pre><span class="Keyword">proc</span> <a href="#protection%3D%2CXlRange%2CopenArray%5BXlProtection%5D"><span class="Identifier">protection=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">data</span><span class="Other">:</span> <span class="Identifier">openArray</span><span class="Other">[</span><a href="#XlProtection"><span class="Identifier">XlProtection</span></a><span class="Other">]</span><span class="Other">)</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#protection%3D%2CXlRange%2CopenArray%5BXlProtection%5D"><span class="Identifier">protection=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">data</span><span class="Other">:</span> <span class="Identifier">openArray</span><span class="Other">[</span><a href="core/style.html#XlProtection"><span class="Identifier">XlProtection</span></a><span class="Other">]</span><span class="Other">)</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span>
     <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -2451,7 +2176,7 @@
 </div>
 <div id="protection=,,XlProtection">
   <dt><pre><span class="Keyword">proc</span> <a href="#protection%3D%2C%2CXlProtection"><span class="Identifier">protection=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span>
-                 <span class="Identifier">protection</span><span class="Other">:</span> <a href="#XlProtection"><span class="Identifier">XlProtection</span></a><span class="Other">)</span> {.<span class="Identifier">inline</span>.}</pre></dt>
+                 <span class="Identifier">protection</span><span class="Other">:</span> <a href="core/style.html#XlProtection"><span class="Identifier">XlProtection</span></a><span class="Other">)</span> {.<span class="Identifier">inline</span>.}</pre></dt>
   <dd>
     
     Set protection of a cell, row, or column; or all cells in range or collection. Assign default(XlProtection) to reset to default.
@@ -2488,7 +2213,7 @@
   </dd>
 </div>
 <div id="range,XlRange,XlRCRC">
-  <dt><pre><span class="Keyword">proc</span> <a href="#range%2CXlRange%2CXlRCRC"><span class="Identifier">range</span></a><span class="Other">(</span><span class="Identifier">xr</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">rcrc</span><span class="Other">:</span> <a href="#XlRCRC"><span class="Identifier">XlRCRC</span></a><span class="Other">)</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#range%2CXlRange%2CXlRCRC"><span class="Identifier">range</span></a><span class="Other">(</span><span class="Identifier">xr</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">rcrc</span><span class="Other">:</span> <a href="core/refs.html#XlRCRC"><span class="Identifier">XlRCRC</span></a><span class="Other">)</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
     <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -2505,7 +2230,7 @@
   </dd>
 </div>
 <div id="range,XlSheet,,">
-  <dt><pre><span class="Keyword">proc</span> <a href="#range%2CXlSheet%2C%2C"><span class="Identifier">range</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a><span class="Other">;</span> <span class="Identifier">first</span><span class="Other">:</span> <a href="#XlRC"><span class="Identifier">XlRC</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">;</span> <span class="Identifier">last</span><span class="Other">:</span> <a href="#XlRC"><span class="Identifier">XlRC</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">)</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a></pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#range%2CXlSheet%2C%2C"><span class="Identifier">range</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a><span class="Other">;</span> <span class="Identifier">first</span><span class="Other">:</span> <a href="core/refs.html#XlRC"><span class="Identifier">XlRC</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">;</span> <span class="Identifier">last</span><span class="Other">:</span> <a href="core/refs.html#XlRC"><span class="Identifier">XlRC</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">)</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a></pre></dt>
   <dd>
     
     Return a arbitrary range of a sheet. Indexed by XlRC tuple or cell reference (e.g. &quot;A1&quot;).
@@ -2522,7 +2247,7 @@
   </dd>
 </div>
 <div id="range,XlSheet,XlRCRC">
-  <dt><pre><span class="Keyword">proc</span> <a href="#range%2CXlSheet%2CXlRCRC"><span class="Identifier">range</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a><span class="Other">;</span> <span class="Identifier">rcrc</span><span class="Other">:</span> <a href="#XlRCRC"><span class="Identifier">XlRCRC</span></a><span class="Other">)</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#range%2CXlSheet%2CXlRCRC"><span class="Identifier">range</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a><span class="Other">;</span> <span class="Identifier">rcrc</span><span class="Other">:</span> <a href="core/refs.html#XlRCRC"><span class="Identifier">XlRCRC</span></a><span class="Other">)</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span>
     <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -2534,7 +2259,7 @@
 </div>
 <div id="rc-procs-all">
   <div id="rc,string">
-  <dt><pre><span class="Keyword">proc</span> <a href="#rc%2Cstring"><span class="Identifier">rc</span></a><span class="Other">(</span><span class="Identifier">name</span><span class="Other">:</span> <span class="Identifier">string</span><span class="Other">)</span><span class="Other">:</span> <a href="#XlRC"><span class="Identifier">XlRC</span></a> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#rc%2Cstring"><span class="Identifier">rc</span></a><span class="Other">(</span><span class="Identifier">name</span><span class="Other">:</span> <span class="Identifier">string</span><span class="Other">)</span><span class="Other">:</span> <a href="core/refs.html#XlRC"><span class="Identifier">XlRC</span></a> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
     Convert cell reference (e.g. &quot;A1&quot;) to XlRC tuple.
@@ -2542,7 +2267,7 @@
   </dd>
 </div>
 <div id="rc,XlCell">
-  <dt><pre><span class="Keyword">proc</span> <a href="#rc%2CXlCell"><span class="Identifier">rc</span></a><span class="Other">(</span><span class="Identifier">xc</span><span class="Other">:</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a><span class="Other">)</span><span class="Other">:</span> <a href="#XlRC"><span class="Identifier">XlRC</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#rc%2CXlCell"><span class="Identifier">rc</span></a><span class="Other">(</span><span class="Identifier">xc</span><span class="Other">:</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a><span class="Other">)</span><span class="Other">:</span> <a href="core/refs.html#XlRC"><span class="Identifier">XlRC</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
     Return XlRC tuple of a cell.
@@ -2553,7 +2278,7 @@
 </div>
 <div id="rcrc-procs-all">
   <div id="rcrc,string">
-  <dt><pre><span class="Keyword">proc</span> <a href="#rcrc%2Cstring"><span class="Identifier">rcrc</span></a><span class="Other">(</span><span class="Identifier">name</span><span class="Other">:</span> <span class="Identifier">string</span><span class="Other">)</span><span class="Other">:</span> <a href="#XlRCRC"><span class="Identifier">XlRCRC</span></a> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#rcrc%2Cstring"><span class="Identifier">rcrc</span></a><span class="Other">(</span><span class="Identifier">name</span><span class="Other">:</span> <span class="Identifier">string</span><span class="Other">)</span><span class="Other">:</span> <a href="core/refs.html#XlRCRC"><span class="Identifier">XlRCRC</span></a> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
     Convert range reference (e.g. &quot;A1:C3&quot;) to XlRCRC tuple.
@@ -2561,7 +2286,7 @@
   </dd>
 </div>
 <div id="rcrc,XlRange">
-  <dt><pre><span class="Keyword">proc</span> <a href="#rcrc%2CXlRange"><span class="Identifier">rcrc</span></a><span class="Other">(</span><span class="Identifier">xr</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">)</span><span class="Other">:</span> <a href="#XlRCRC"><span class="Identifier">XlRCRC</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#rcrc%2CXlRange"><span class="Identifier">rcrc</span></a><span class="Other">(</span><span class="Identifier">xr</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">)</span><span class="Other">:</span> <a href="core/refs.html#XlRCRC"><span class="Identifier">XlRCRC</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
     Return XlRCRC tuple of a XlRange object.
@@ -2572,7 +2297,7 @@
 </div>
 <div id="riches-procs-all">
   <div id="riches,XlCell">
-  <dt><pre><span class="Keyword">proc</span> <a href="#riches%2CXlCell"><span class="Identifier">riches</span></a><span class="Other">(</span><span class="Identifier">xc</span><span class="Other">:</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a><span class="Other">)</span><span class="Other">:</span> <a href="#XlRiches"><span class="Identifier">XlRiches</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#riches%2CXlCell"><span class="Identifier">riches</span></a><span class="Other">(</span><span class="Identifier">xc</span><span class="Other">:</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a><span class="Other">)</span><span class="Other">:</span> <a href="core/style.html#XlRiches"><span class="Identifier">XlRiches</span></a> {.<span class="Identifier">inline</span><span class="Other">,</span> <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
     Return XlRiches type of a cell, it represent a rich string.
@@ -2583,7 +2308,7 @@
 </div>
 <div id="riches=-procs-all">
   <div id="riches=,,openArray[XlRich]">
-  <dt><pre><span class="Keyword">proc</span> <a href="#riches%3D%2C%2CopenArray%5BXlRich%5D"><span class="Identifier">riches=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a> <span class="Operator">|</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a><span class="Other">;</span> <span class="Identifier">riches</span><span class="Other">:</span> <span class="Identifier">openArray</span><span class="Other">[</span><span class="Identifier">XlRich</span><span class="Other">]</span><span class="Other">)</span> {.
+  <dt><pre><span class="Keyword">proc</span> <a href="#riches%3D%2C%2CopenArray%5BXlRich%5D"><span class="Identifier">riches=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a> <span class="Operator">|</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a><span class="Other">;</span> <span class="Identifier">riches</span><span class="Other">:</span> <span class="Identifier">openArray</span><span class="Other">[</span><a href="core/style.html#XlRich"><span class="Identifier">XlRich</span></a><span class="Other">]</span><span class="Other">)</span> {.
     <span class="Identifier">inline</span>.}</pre></dt>
   <dd>
     
@@ -2598,7 +2323,7 @@
 </div>
 <div id="right=-procs-all">
   <div id="right=,,XlSide">
-  <dt><pre><span class="Keyword">proc</span> <a href="#right%3D%2C%2CXlSide"><span class="Identifier">right=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">side</span><span class="Other">:</span> <a href="#XlSide"><span class="Identifier">XlSide</span></a><span class="Other">)</span></pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#right%3D%2C%2CXlSide"><span class="Identifier">right=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">side</span><span class="Other">:</span> <a href="core/style.html#XlSide"><span class="Identifier">XlSide</span></a><span class="Other">)</span></pre></dt>
   <dd>
     
     Set right border of a cell, or all cells in range or collection.
@@ -2703,7 +2428,7 @@
 </div>
 <div id="style-procs-all">
   <div id="style,XlStylable">
-  <dt><pre><span class="Keyword">proc</span> <a href="#style%2CXlStylable"><span class="Identifier">style</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span><span class="Other">)</span><span class="Other">:</span> <a href="#XlStyle"><span class="Identifier">XlStyle</span></a> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#style%2CXlStylable"><span class="Identifier">style</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span><span class="Other">)</span><span class="Other">:</span> <a href="core/style.html#XlStyle"><span class="Identifier">XlStyle</span></a> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
     Return XlStyle object of a XlCell, XlRow, or XlCol. The XlStyle object represent all the styles.
@@ -2714,7 +2439,7 @@
 </div>
 <div id="style=-procs-all">
   <div id="style=,XlRange,openArray[XlStyle]">
-  <dt><pre><span class="Keyword">proc</span> <a href="#style%3D%2CXlRange%2CopenArray%5BXlStyle%5D"><span class="Identifier">style=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">data</span><span class="Other">:</span> <span class="Identifier">openArray</span><span class="Other">[</span><a href="#XlStyle"><span class="Identifier">XlStyle</span></a><span class="Other">]</span><span class="Other">)</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#style%3D%2CXlRange%2CopenArray%5BXlStyle%5D"><span class="Identifier">style=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">data</span><span class="Other">:</span> <span class="Identifier">openArray</span><span class="Other">[</span><a href="core/style.html#XlStyle"><span class="Identifier">XlStyle</span></a><span class="Other">]</span><span class="Other">)</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
     <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -2723,7 +2448,7 @@
   </dd>
 </div>
 <div id="style=,,XlStyle">
-  <dt><pre><span class="Keyword">proc</span> <a href="#style%3D%2C%2CXlStyle"><span class="Identifier">style=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">style</span><span class="Other">:</span> <a href="#XlStyle"><span class="Identifier">XlStyle</span></a><span class="Other">)</span></pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#style%3D%2C%2CXlStyle"><span class="Identifier">style=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">XlStylable</span> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">style</span><span class="Other">:</span> <a href="core/style.html#XlStyle"><span class="Identifier">XlStyle</span></a><span class="Other">)</span></pre></dt>
   <dd>
     
     Set style of a cell, row, or column; or all cells in range or collection. Assign default(XlStyle) to reset to default.
@@ -2745,7 +2470,7 @@
 </div>
 <div id="top=-procs-all">
   <div id="top=,,XlSide">
-  <dt><pre><span class="Keyword">proc</span> <a href="#top%3D%2C%2CXlSide"><span class="Identifier">top=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">side</span><span class="Other">:</span> <a href="#XlSide"><span class="Identifier">XlSide</span></a><span class="Other">)</span></pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#top%3D%2C%2CXlSide"><span class="Identifier">top=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlCell"><span class="Identifier">XlCell</span></a> <span class="Operator">|</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> <span class="Operator">|</span> <a href="#XlCollection"><span class="Identifier">XlCollection</span></a><span class="Other">;</span> <span class="Identifier">side</span><span class="Other">:</span> <a href="core/style.html#XlSide"><span class="Identifier">XlSide</span></a><span class="Other">)</span></pre></dt>
   <dd>
     
     Set top border of a cell, or all cells in range or collection.
@@ -2825,7 +2550,7 @@
 </div>
 <div id="vertical=-procs-all">
   <div id="vertical=,XlRange,XlSide">
-  <dt><pre><span class="Keyword">proc</span> <a href="#vertical%3D%2CXlRange%2CXlSide"><span class="Identifier">vertical=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">side</span><span class="Other">:</span> <a href="#XlSide"><span class="Identifier">XlSide</span></a><span class="Other">)</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
+  <dt><pre><span class="Keyword">proc</span> <a href="#vertical%3D%2CXlRange%2CXlSide"><span class="Identifier">vertical=</span></a><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a><span class="Other">;</span> <span class="Identifier">side</span><span class="Other">:</span> <a href="core/style.html#XlSide"><span class="Identifier">XlSide</span></a><span class="Other">)</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
     <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
@@ -2860,7 +2585,7 @@
 </div>
 <div id="{}-procs-all">
   <div id="{},XlSheet,,">
-  <dt><pre><span class="Keyword">proc</span> <a href="#%7B%7D%2CXlSheet%2C%2C"><span class="Identifier">`{}`</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a><span class="Other">;</span> <span class="Identifier">first</span><span class="Other">:</span> <a href="#XlRC"><span class="Identifier">XlRC</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">;</span> <span class="Identifier">last</span><span class="Other">:</span> <a href="#XlRC"><span class="Identifier">XlRC</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">)</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> {.
+  <dt><pre><span class="Keyword">proc</span> <a href="#%7B%7D%2CXlSheet%2C%2C"><span class="Identifier">`{}`</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a><span class="Other">;</span> <span class="Identifier">first</span><span class="Other">:</span> <a href="core/refs.html#XlRC"><span class="Identifier">XlRC</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">;</span> <span class="Identifier">last</span><span class="Other">:</span> <a href="core/refs.html#XlRC"><span class="Identifier">XlRC</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">)</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> {.
     <span class="Identifier">inline</span>.}</pre></dt>
   <dd>
     
@@ -2869,7 +2594,7 @@
   </dd>
 </div>
 <div id="{},XlSheet,">
-  <dt><pre><span class="Keyword">proc</span> <a href="#%7B%7D%2CXlSheet%2C"><span class="Identifier">`{}`</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a><span class="Other">;</span> <span class="Identifier">rcrc</span><span class="Other">:</span> <a href="#XlRCRC"><span class="Identifier">XlRCRC</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">)</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> {.<span class="Identifier">inline</span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#%7B%7D%2CXlSheet%2C"><span class="Identifier">`{}`</span></a><span class="Other">(</span><span class="Identifier">xs</span><span class="Other">:</span> <a href="#XlSheet"><span class="Identifier">XlSheet</span></a><span class="Other">;</span> <span class="Identifier">rcrc</span><span class="Other">:</span> <a href="core/refs.html#XlRCRC"><span class="Identifier">XlRCRC</span></a> <span class="Operator">|</span> <span class="Identifier">string</span><span class="Other">)</span><span class="Other">:</span> <a href="#XlRange"><span class="Identifier">XlRange</span></a> {.<span class="Identifier">inline</span>.}</pre></dt>
   <dd>
     
     Return a arbitrary range of a sheet. Indexed by XlRCRC tuple or range reference (e.g. &quot;A1:C3&quot;) Syntactic sugar of range().
@@ -3000,25 +2725,6 @@
 
   </dl>
 </div>
-<div class="section" id="16">
-  <h1><a class="toc-backref" href="#16">Converters</a></h1>
-  <dl class="item">
-    <div id="toSomeOption-converters-all">
-  <div id="toSomeOption.c,T">
-  <dt><pre><span class="Keyword">converter</span> <a href="#toSomeOption.c%2CT"><span class="Identifier">toSomeOption</span></a><span class="Other">[</span><span class="Identifier">T</span><span class="Other">:</span> <span class="Identifier">bool</span> <span class="Operator">|</span> <span class="Identifier">int</span> <span class="Operator">|</span> <span class="Identifier">float</span> <span class="Operator">|</span> <span class="Identifier">string</span> <span class="Operator">|</span> <a href="#XlColor"><span class="Identifier">XlColor</span></a> <span class="Operator">|</span> <a href="#XlSide"><span class="Identifier">XlSide</span></a> <span class="Operator">|</span>
-    <a href="#XlPattern"><span class="Identifier">XlPattern</span></a> <span class="Operator">|</span>
-    <a href="#XlGradient"><span class="Identifier">XlGradient</span></a><span class="Other">]</span><span class="Other">(</span><span class="Identifier">x</span><span class="Other">:</span> <span class="Identifier">T</span><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">Option</span><span class="Other">[</span><span class="Identifier">T</span><span class="Other">]</span> {.<span class="Identifier">inline</span>.}</pre></dt>
-  <dd>
-    
-    Syntactic sugar for option type to avoid trivial <tt class="docutils literal"><span class="pre"><span class="Identifier">some</span></span></tt>.
-    
-  </dd>
-</div>
-
-</div>
-
-  </dl>
-</div>
 <div class="section" id="18">
   <h1><a class="toc-backref" href="#18">Templates</a></h1>
   <dl class="item">
@@ -3036,6 +2742,12 @@
 
   </dl>
 </div>
+<div class="section" id="19">
+  <h1><a class="toc-backref" href="#19">Exports</a></h1>
+  <dl class="item">
+    <a href="core/errors.html#XlIoError"><span class="Identifier">XlIoError</span></a>, <a href="core/errors.html#XlError"><span class="Identifier">XlError</span></a>, <a href="core/errors.html#XlPasswordError"><span class="Identifier">XlPasswordError</span></a>, <a href="core/errors.html#XlFormatError"><span class="Identifier">XlFormatError</span></a>, <a href="core/errors.html#XlLimitError"><span class="Identifier">XlLimitError</span></a>, <a href="core/style.html#XlRich"><span class="Identifier">XlRich</span></a>, <a href="core/style.html#toSomeOption.c,T"><span class="Identifier">toSomeOption</span></a>, <a href="core/style.html#XlSide"><span class="Identifier">XlSide</span></a>, <a href="core/style.html#XlColor"><span class="Identifier">XlColor</span></a>, <a href="core/style.html#XlPattern"><span class="Identifier">XlPattern</span></a>, <a href="core/style.html#XlProtection"><span class="Identifier">XlProtection</span></a>, <a href="core/style.html#XlStyle"><span class="Identifier">XlStyle</span></a>, <a href="core/style.html#XlRiches"><span class="Identifier">XlRiches</span></a>, <a href="core/style.html#XlBorder"><span class="Identifier">XlBorder</span></a>, <a href="core/style.html#XlGradient"><span class="Identifier">XlGradient</span></a>, <a href="core/style.html#XlFont"><span class="Identifier">XlFont</span></a>, <a href="core/style.html#XlFill"><span class="Identifier">XlFill</span></a>, <a href="core/style.html#XlAlignment"><span class="Identifier">XlAlignment</span></a>, <a href="core/style.html#XlNumFmt"><span class="Identifier">XlNumFmt</span></a>, <a href="core/refs.html#columnIndex,string"><span class="Identifier">columnIndex</span></a>, <a href="core/refs.html#rangeRef,XlRCRC"><span class="Identifier">rangeRef</span></a>, <a href="core/refs.html#XlRC"><span class="Identifier">XlRC</span></a>, <a href="core/refs.html#columnLetters,int"><span class="Identifier">columnLetters</span></a>, <a href="core/refs.html#cellRef,XlRC"><span class="Identifier">cellRef</span></a>, <a href="core/refs.html#XlRCRC"><span class="Identifier">XlRCRC</span></a>
+  </dl>
+</div>
 
   </div>
 </div>
@@ -3043,7 +2755,7 @@
       <div class="twelve-columns footer">
         <span class="nim-sprite"></span>
         <br>
-        <small style="color: var(--hint);">Made with Nim. Generated: 2026-12-02 22:20:52 UTC</small>
+        <small style="color: var(--hint);">Made with Nim. Generated: 2026-12-03 22:15:54 UTC</small>
       </div>
     </div>
   </div>

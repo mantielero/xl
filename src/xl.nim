@@ -24,6 +24,12 @@
 ##
 ## Formula evaluation is a separate package, `xl_calc`.
 
+import xl/core/errors
+export errors
+import xl/core/style
+export style
+import xl/core/refs
+export refs
 import xl/legacy
 export legacy
 import xl/reader

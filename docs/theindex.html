@@ -28,7 +28,7 @@
     <label for="nav-toggle" id="nav-overlay"></label>
     <div class="container">
       <h1 class="title">Index</h1>
-      Modules: <a href="xl.html">xl</a>, <a href="xl/cfb.html">xl/cfb</a>, <a href="xl/features/imagedims.html">xl/features/imagedims</a>, <a href="xl/formula/future.html">xl/formula/future</a>, <a href="xl/formula/parser.html">xl/formula/parser</a>, <a href="xl/formula/refs.html">xl/formula/refs</a>, <a href="xl/legacy.html">xl/legacy</a>, <a href="xl/offcrypto.html">xl/offcrypto</a>, <a href="xl/opc.html">xl/opc</a>, <a href="xl/private/fastfloat.html">xl/private/fastfloat</a>, <a href="xl/private/xn.html">xl/private/xn</a>, <a href="xl/protection.html">xl/protection</a>, <a href="xl/reader.html">xl/reader</a>, <a href="xl/reader/parallel.html">xl/reader/parallel</a>, <a href="xl/reader/stream.html">xl/reader/stream</a>, <a href="xl/richtext.html">xl/richtext</a>, <a href="xl/styles.html">xl/styles</a>, <a href="xl/typemap.html">xl/typemap</a>, <a href="xl/util/autofit.html">xl/util/autofit</a>, <a href="xl/writer.html">xl/writer</a>, <a href="xl/writer/limits.html">xl/writer/limits</a>, <a href="xl/writer/numbers.html">xl/writer/numbers</a>, <a href="xl/writer/stream.html">xl/writer/stream</a>, <a href="xl/writer/styles.html">xl/writer/styles</a>, <a href="xl/xmlio/spandom.html">xl/xmlio/spandom</a>, <a href="xl/xmlio/tokenizer.html">xl/xmlio/tokenizer</a>, <a href="xl/zipdeflate.html">xl/zipdeflate</a>, <a href="xl/zipio.html">xl/zipio</a>, <a href="xl/zipwriter.html">xl/zipwriter</a>.<br/><p /><h2>API symbols</h2>
+      Modules: <a href="xl.html">xl</a>, <a href="xl/cfb.html">xl/cfb</a>, <a href="xl/core/errors.html">xl/core/errors</a>, <a href="xl/core/refs.html">xl/core/refs</a>, <a href="xl/core/style.html">xl/core/style</a>, <a href="xl/features/imagedims.html">xl/features/imagedims</a>, <a href="xl/formula/future.html">xl/formula/future</a>, <a href="xl/formula/parser.html">xl/formula/parser</a>, <a href="xl/formula/refs.html">xl/formula/refs</a>, <a href="xl/legacy.html">xl/legacy</a>, <a href="xl/offcrypto.html">xl/offcrypto</a>, <a href="xl/opc.html">xl/opc</a>, <a href="xl/private/fastfloat.html">xl/private/fastfloat</a>, <a href="xl/private/xn.html">xl/private/xn</a>, <a href="xl/protection.html">xl/protection</a>, <a href="xl/reader.html">xl/reader</a>, <a href="xl/reader/parallel.html">xl/reader/parallel</a>, <a href="xl/reader/stream.html">xl/reader/stream</a>, <a href="xl/richtext.html">xl/richtext</a>, <a href="xl/styles.html">xl/styles</a>, <a href="xl/typemap.html">xl/typemap</a>, <a href="xl/util/autofit.html">xl/util/autofit</a>, <a href="xl/writer.html">xl/writer</a>, <a href="xl/writer/limits.html">xl/writer/limits</a>, <a href="xl/writer/numbers.html">xl/writer/numbers</a>, <a href="xl/writer/stream.html">xl/writer/stream</a>, <a href="xl/writer/styles.html">xl/writer/styles</a>, <a href="xl/xmlio/spandom.html">xl/xmlio/spandom</a>, <a href="xl/xmlio/tokenizer.html">xl/xmlio/tokenizer</a>, <a href="xl/zipdeflate.html">xl/zipdeflate</a>, <a href="xl/zipio.html">xl/zipio</a>, <a href="xl/zipwriter.html">xl/zipwriter</a>.<br/><p /><h2>API symbols</h2>
 <dl><dt><a name="%60%24%24%60" href="#%60%24%24%60"><span>`$$`:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
           data-doc-search-tag="xn: proc `$$`(n: XlNode): string" href="xl/private/xn.html#%24%24%2CXlNode">xn: proc `$$`(n: XlNode): string</a></li>
@@ -345,6 +345,10 @@
           <li><a class="reference external"
           data-doc-search-tag="stream: proc cell(row: XlStreamRow; reference: string): XlStreamCell" href="xl/reader/stream.html#cell%2CXlStreamRow%2Cstring">stream: proc cell(row: XlStreamRow; reference: string): XlStreamCell</a></li>
           </ul></dd>
+<dt><a name="cellRef" href="#cellRef"><span>cellRef:</span></a></dt><dd><ul class="simple">
+<li><a class="reference external"
+          data-doc-search-tag="refs: proc cellRef(rc: XlRC): string" href="xl/core/refs.html#cellRef%2CXlRC">refs: proc cellRef(rc: XlRC): string</a></li>
+          </ul></dd>
 <dt><a name="cells" href="#cells"><span>cells:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
           data-doc-search-tag="legacy: iterator cells(xw: XlWorkbook; index: int): XlCell" href="xl/legacy.html#cells.i%2CXlWorkbook%2Cint">legacy: iterator cells(xw: XlWorkbook; index: int): XlCell</a></li>
@@ -456,6 +460,14 @@
           data-doc-search-tag="legacy: iterator cols(xr: XlRange): XlRange" href="xl/legacy.html#cols.i%2CXlRange">legacy: iterator cols(xr: XlRange): XlRange</a></li>
           <li><a class="reference external"
           data-doc-search-tag="legacy: iterator cols(xs: XlSheet; restrict = false): XlCol" href="xl/legacy.html#cols.i%2CXlSheet">legacy: iterator cols(xs: XlSheet; restrict = false): XlCol</a></li>
+          </ul></dd>
+<dt><a name="columnIndex" href="#columnIndex"><span>columnIndex:</span></a></dt><dd><ul class="simple">
+<li><a class="reference external"
+          data-doc-search-tag="refs: proc columnIndex(letters: string): int" href="xl/core/refs.html#columnIndex%2Cstring">refs: proc columnIndex(letters: string): int</a></li>
+          </ul></dd>
+<dt><a name="columnLetters" href="#columnLetters"><span>columnLetters:</span></a></dt><dd><ul class="simple">
+<li><a class="reference external"
+          data-doc-search-tag="refs: proc columnLetters(col: int): string" href="xl/core/refs.html#columnLetters%2Cint">refs: proc columnLetters(col: int): string</a></li>
           </ul></dd>
 <dt><a name="columnWidthFromPixels" href="#columnWidthFromPixels"><span>columnWidthFromPixels:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
@@ -1303,6 +1315,10 @@
           <li><a class="reference external"
           data-doc-search-tag="legacy: proc range(xs: XlSheet; rcrc: XlRCRC): XlRange" href="xl/legacy.html#range%2CXlSheet%2CXlRCRC">legacy: proc range(xs: XlSheet; rcrc: XlRCRC): XlRange</a></li>
           </ul></dd>
+<dt><a name="rangeRef" href="#rangeRef"><span>rangeRef:</span></a></dt><dd><ul class="simple">
+<li><a class="reference external"
+          data-doc-search-tag="refs: proc rangeRef(rcrc: XlRCRC): string" href="xl/core/refs.html#rangeRef%2CXlRCRC">refs: proc rangeRef(rcrc: XlRCRC): string</a></li>
+          </ul></dd>
 <dt><a name="rawChild" href="#rawChild"><span>rawChild:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
           data-doc-search-tag="xn: proc rawChild(n: XlNode; name: string): XlNode" href="xl/private/xn.html#rawChild%2CXlNode%2Cstring">xn: proc rawChild(n: XlNode; name: string): XlNode</a></li>
@@ -1983,8 +1999,8 @@
           </ul></dd>
 <dt><a name="toSomeOption" href="#toSomeOption"><span>toSomeOption:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
-          data-doc-search-tag="legacy: converter toSomeOption[T: bool | int | float | string | XlColor | XlSide | XlPattern |
-    XlGradient](x: T): Option[T]" href="xl/legacy.html#toSomeOption.c%2CT">legacy: converter toSomeOption[T: bool | int | float | string | XlColor | XlSide | XlPattern |
+          data-doc-search-tag="style: converter toSomeOption[T: bool | int | float | string | XlColor | XlSide | XlPattern |
+    XlGradient](x: T): Option[T]" href="xl/core/style.html#toSomeOption.c%2CT">style: converter toSomeOption[T: bool | int | float | string | XlColor | XlSide | XlPattern |
     XlGradient](x: T): Option[T]</a></li>
           </ul></dd>
 <dt><a name="toXlAttributes" href="#toXlAttributes"><span>toXlAttributes:</span></a></dt><dd><ul class="simple">
@@ -2615,7 +2631,7 @@
           </ul></dd>
 <dt><a name="XlAlignment" href="#XlAlignment"><span>XlAlignment:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
-          data-doc-search-tag="legacy: object XlAlignment" href="xl/legacy.html#XlAlignment">legacy: object XlAlignment</a></li>
+          data-doc-search-tag="style: object XlAlignment" href="xl/core/style.html#XlAlignment">style: object XlAlignment</a></li>
           </ul></dd>
 <dt><a name="XlAttributes" href="#XlAttributes"><span>XlAttributes:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
@@ -2639,7 +2655,7 @@
           </ul></dd>
 <dt><a name="XlBorder" href="#XlBorder"><span>XlBorder:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
-          data-doc-search-tag="legacy: object XlBorder" href="xl/legacy.html#XlBorder">legacy: object XlBorder</a></li>
+          data-doc-search-tag="style: object XlBorder" href="xl/core/style.html#XlBorder">style: object XlBorder</a></li>
           </ul></dd>
 <dt><a name="XlCell" href="#XlCell"><span>XlCell:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
@@ -2723,7 +2739,7 @@
           </ul></dd>
 <dt><a name="XlColor" href="#XlColor"><span>XlColor:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
-          data-doc-search-tag="legacy: object XlColor" href="xl/legacy.html#XlColor">legacy: object XlColor</a></li>
+          data-doc-search-tag="style: object XlColor" href="xl/core/style.html#XlColor">style: object XlColor</a></li>
           </ul></dd>
 <dt><a name="xlColumnName" href="#xlColumnName"><span>xlColumnName:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
@@ -2799,11 +2815,11 @@
           </ul></dd>
 <dt><a name="XlError" href="#XlError"><span>XlError:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
-          data-doc-search-tag="legacy: object XlError" href="xl/legacy.html#XlError">legacy: object XlError</a></li>
+          data-doc-search-tag="errors: object XlError" href="xl/core/errors.html#XlError">errors: object XlError</a></li>
           </ul></dd>
 <dt><a name="XlFill" href="#XlFill"><span>XlFill:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
-          data-doc-search-tag="legacy: object XlFill" href="xl/legacy.html#XlFill">legacy: object XlFill</a></li>
+          data-doc-search-tag="style: object XlFill" href="xl/core/style.html#XlFill">style: object XlFill</a></li>
           </ul></dd>
 <dt><a name="XlFilterColumn" href="#XlFilterColumn"><span>XlFilterColumn:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
@@ -2819,7 +2835,11 @@
           </ul></dd>
 <dt><a name="XlFont" href="#XlFont"><span>XlFont:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
-          data-doc-search-tag="legacy: object XlFont" href="xl/legacy.html#XlFont">legacy: object XlFont</a></li>
+          data-doc-search-tag="style: object XlFont" href="xl/core/style.html#XlFont">style: object XlFont</a></li>
+          </ul></dd>
+<dt><a name="XlFormatError" href="#XlFormatError"><span>XlFormatError:</span></a></dt><dd><ul class="simple">
+<li><a class="reference external"
+          data-doc-search-tag="errors: object XlFormatError" href="xl/core/errors.html#XlFormatError">errors: object XlFormatError</a></li>
           </ul></dd>
 <dt><a name="XlFormatRegistry" href="#XlFormatRegistry"><span>XlFormatRegistry:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
@@ -2877,7 +2897,7 @@
           </ul></dd>
 <dt><a name="XlGradient" href="#XlGradient"><span>XlGradient:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
-          data-doc-search-tag="legacy: object XlGradient" href="xl/legacy.html#XlGradient">legacy: object XlGradient</a></li>
+          data-doc-search-tag="style: object XlGradient" href="xl/core/style.html#XlGradient">style: object XlGradient</a></li>
           </ul></dd>
 <dt><a name="xlHeader" href="#xlHeader"><span>xlHeader:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
@@ -2919,6 +2939,14 @@
 <li><a class="reference external"
           data-doc-search-tag="styles: object XlIndexedColor" href="xl/styles.html#XlIndexedColor">styles: object XlIndexedColor</a></li>
           </ul></dd>
+<dt><a name="XlIoError" href="#XlIoError"><span>XlIoError:</span></a></dt><dd><ul class="simple">
+<li><a class="reference external"
+          data-doc-search-tag="errors: object XlIoError" href="xl/core/errors.html#XlIoError">errors: object XlIoError</a></li>
+          </ul></dd>
+<dt><a name="XlLimitError" href="#XlLimitError"><span>XlLimitError:</span></a></dt><dd><ul class="simple">
+<li><a class="reference external"
+          data-doc-search-tag="errors: object XlLimitError" href="xl/core/errors.html#XlLimitError">errors: object XlLimitError</a></li>
+          </ul></dd>
 <dt><a name="XlNamedStyle" href="#XlNamedStyle"><span>XlNamedStyle:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
           data-doc-search-tag="styles: object XlNamedStyle" href="xl/styles.html#XlNamedStyle">styles: object XlNamedStyle</a></li>
@@ -2937,7 +2965,7 @@
           </ul></dd>
 <dt><a name="XlNumFmt" href="#XlNumFmt"><span>XlNumFmt:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
-          data-doc-search-tag="legacy: object XlNumFmt" href="xl/legacy.html#XlNumFmt">legacy: object XlNumFmt</a></li>
+          data-doc-search-tag="style: object XlNumFmt" href="xl/core/style.html#XlNumFmt">style: object XlNumFmt</a></li>
           </ul></dd>
 <dt><a name="XlNumFmtInfo" href="#XlNumFmtInfo"><span>XlNumFmtInfo:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
@@ -3003,9 +3031,13 @@
 <li><a class="reference external"
           data-doc-search-tag="xn: object XlParserError" href="xl/private/xn.html#XlParserError">xn: object XlParserError</a></li>
           </ul></dd>
+<dt><a name="XlPasswordError" href="#XlPasswordError"><span>XlPasswordError:</span></a></dt><dd><ul class="simple">
+<li><a class="reference external"
+          data-doc-search-tag="errors: object XlPasswordError" href="xl/core/errors.html#XlPasswordError">errors: object XlPasswordError</a></li>
+          </ul></dd>
 <dt><a name="XlPattern" href="#XlPattern"><span>XlPattern:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
-          data-doc-search-tag="legacy: object XlPattern" href="xl/legacy.html#XlPattern">legacy: object XlPattern</a></li>
+          data-doc-search-tag="style: object XlPattern" href="xl/core/style.html#XlPattern">style: object XlPattern</a></li>
           </ul></dd>
 <dt><a name="XlPrintArea" href="#XlPrintArea"><span>XlPrintArea:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
@@ -3025,7 +3057,7 @@
           </ul></dd>
 <dt><a name="XlProtection" href="#XlProtection"><span>XlProtection:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
-          data-doc-search-tag="legacy: object XlProtection" href="xl/legacy.html#XlProtection">legacy: object XlProtection</a></li>
+          data-doc-search-tag="style: object XlProtection" href="xl/core/style.html#XlProtection">style: object XlProtection</a></li>
           </ul></dd>
 <dt><a name="XlProtectionHash" href="#XlProtectionHash"><span>XlProtectionHash:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
@@ -3041,11 +3073,11 @@
           </ul></dd>
 <dt><a name="XlRC" href="#XlRC"><span>XlRC:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
-          data-doc-search-tag="legacy: tuple XlRC" href="xl/legacy.html#XlRC">legacy: tuple XlRC</a></li>
+          data-doc-search-tag="refs: tuple XlRC" href="xl/core/refs.html#XlRC">refs: tuple XlRC</a></li>
           </ul></dd>
 <dt><a name="XlRCRC" href="#XlRCRC"><span>XlRCRC:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
-          data-doc-search-tag="legacy: tuple XlRCRC" href="xl/legacy.html#XlRCRC">legacy: tuple XlRCRC</a></li>
+          data-doc-search-tag="refs: tuple XlRCRC" href="xl/core/refs.html#XlRCRC">refs: tuple XlRCRC</a></li>
           </ul></dd>
 <dt><a name="XlReader" href="#XlReader"><span>XlReader:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
@@ -3075,9 +3107,13 @@
 <li><a class="reference external"
           data-doc-search-tag="opc: object XlRelationship" href="xl/opc.html#XlRelationship">opc: object XlRelationship</a></li>
           </ul></dd>
+<dt><a name="XlRich" href="#XlRich"><span>XlRich:</span></a></dt><dd><ul class="simple">
+<li><a class="reference external"
+          data-doc-search-tag="style: tuple XlRich" href="xl/core/style.html#XlRich">style: tuple XlRich</a></li>
+          </ul></dd>
 <dt><a name="XlRiches" href="#XlRiches"><span>XlRiches:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
-          data-doc-search-tag="legacy: type XlRiches" href="xl/legacy.html#XlRiches">legacy: type XlRiches</a></li>
+          data-doc-search-tag="style: type XlRiches" href="xl/core/style.html#XlRiches">style: type XlRiches</a></li>
           </ul></dd>
 <dt><a name="XlRichTextState" href="#XlRichTextState"><span>XlRichTextState:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
@@ -3133,7 +3169,7 @@
           </ul></dd>
 <dt><a name="XlSide" href="#XlSide"><span>XlSide:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
-          data-doc-search-tag="legacy: object XlSide" href="xl/legacy.html#XlSide">legacy: object XlSide</a></li>
+          data-doc-search-tag="style: object XlSide" href="xl/core/style.html#XlSide">style: object XlSide</a></li>
           </ul></dd>
 <dt><a name="XlSlice" href="#XlSlice"><span>XlSlice:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
@@ -3201,7 +3237,7 @@
           </ul></dd>
 <dt><a name="XlStyle" href="#XlStyle"><span>XlStyle:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
-          data-doc-search-tag="legacy: object XlStyle" href="xl/legacy.html#XlStyle">legacy: object XlStyle</a></li>
+          data-doc-search-tag="style: object XlStyle" href="xl/core/style.html#XlStyle">style: object XlStyle</a></li>
           </ul></dd>
 <dt><a name="XlStylesDocument" href="#XlStylesDocument"><span>XlStylesDocument:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
@@ -3613,7 +3649,7 @@
       <div class="twelve-columns footer">
         <span class="nim-sprite"></span>
         <br>
-        <small style="color: var(--hint);">Made with Nim. Generated: 2026-12-02 22:21:41 UTC</small>
+        <small style="color: var(--hint);">Made with Nim. Generated: 2026-12-03 22:16:36 UTC</small>
       </div>
     </div>
   </div>

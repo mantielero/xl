@@ -18,7 +18,7 @@
 ## `DateTime`/`Time` values use a date-formatted Excel serial number.
 
 import std/[macros, math, options, strutils, times]
-import ./legacy
+import ./core/style
 import ./reader/stream as readstream
 import ./util/autofit
 import ./writer/styles
