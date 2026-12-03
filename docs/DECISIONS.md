@@ -1873,3 +1873,16 @@ the code.
   31 that make up the library. With it, consumers and the `xl_calc` package
   resolve the real modules, and `xl_calc` is excluded from the `xl` package so it
   stays a separate dependency.
+
+## 2026-12-03 — PLAN-V2 phase 0: defer moving legacy/xn out of src/
+
+- **Decision:** Phase 0 does not move `legacy.nim`/`private/xn.nim` to
+  `tests/oracle/legacy/`. The move happens in phase 1, together with the
+  extraction of `core/`.
+- **Discarded alternative:** move them now, as the plan's phase 0 step 4 says.
+  That breaks the build: `styles.nim`, `typemap.nim`, `richtext.nim` and
+  `writer/.nim` import `legacy` for its style/value types and have nothing to
+  import until `core/` exists, so `nimble t1` would be red.
+- **Reason:** the plan's own rule is "cada commit de fase deja `nimble t1`
+  verde". Delaying the move by one phase keeps every commit green and still
+  removes `legacy` from `src/` before phase 2 starts using the new editor.

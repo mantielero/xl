@@ -33,4 +33,4 @@ after each gate.
 
 | Date | Commit | t0 | t1 | t2 | Notes |
 |------|--------|----|----|----|-------|
-|      |        |    |    |    |       |
+| 2026-12-03 | phase 0 | ok | ok | – | goldens basic/edit generated; legacy move deferred to phase 1 |
