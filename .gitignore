@@ -85,3 +85,7 @@ nimcache/
 
 # Generated NimDoc index files
 /docs/**/*.idx
+
+# Golden scenario binaries
+/tests/golden/scenarios_basic
+/tests/golden/scenarios_edit

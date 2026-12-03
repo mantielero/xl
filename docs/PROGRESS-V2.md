@@ -1,0 +1,36 @@
+# PLAN-V2 progress
+
+One checkbox per phase/block. Record the last `t1`/`t2` result (date + commit)
+after each gate.
+
+## Phases
+
+- [x] **Phase 0 — preparation** (see notes below)
+- [ ] Phase 1 — shared `core` types
+- [ ] Phase 2 — editor engine (`book/`)
+- [ ] Phase 3 — ergonomic facade
+- [ ] Phase 4 — functional parity (blocks 1–7)
+- [ ] Phase 5 — migrate tests, examples, CLI and docs
+- [ ] Phase 6 — delete `legacy`
+- [ ] Phase 7 — rebuild CI
+
+## Phase 0 checklist
+
+- [x] Tag `v1-legacy-final` on the last legacy commit.
+- [x] Disable CI (`.github/workflows/test.yml` → `workflow_dispatch` only).
+- [x] Local test infra: `nimble t0|t1|t2|tsan`, `tools/check-deps.sh`,
+      `tools/ratchet.sh`, `.githooks/pre-push` (install with
+      `git config core.hooksPath .githooks`).
+- [x] Baseline `.ratchet` (56 files, 2044 `doAssert`).
+- [ ] Move `legacy.nim` + `private/xn.nim` out of `src/` — **deferred to phase 1**
+      (see `DECISIONS.md`: moving them now breaks `styles/typemap/richtext/
+      writer`, which still need their types until phase 1 extracts `core`).
+- [ ] Capture legacy goldens (`tests/golden/`).
+- [x] `docs/API-V2.md` (frozen target API).
+- [ ] `tests/contract/tapi_sketch.nim` compiling (kept out of `t1` until phase 3).
+
+## Gate log
+
+| Date | Commit | t0 | t1 | t2 | Notes |
+|------|--------|----|----|----|-------|
+|      |        |    |    |    |       |

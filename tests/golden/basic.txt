@@ -1,0 +1,14 @@
+[Data]
+A1	Product
+A2	Ada
+A3	Grace
+A5	TRUE
+A6	45363.98976851852
+B1	Qty
+B2	10
+B3	20
+B4	=SUM(B2:B3)
+C1	3.5
+merge	A8:C8
+[Other]
+A1	=Data!B2*2

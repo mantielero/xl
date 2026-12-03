@@ -1,0 +1,7 @@
+[Edit]
+A1	a
+A3	b
+A4	c
+B1	=A3&"!"
+B5	=SUM(A1:A4)
+D1	z

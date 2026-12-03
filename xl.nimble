@@ -5,6 +5,8 @@
 #
 #====================================================================
 
+import std/os
+
 # Package
 version       = "1.1.0"
 author        = "Ward"
@@ -124,6 +126,44 @@ task docs, "Generate the HTML API documentation into docs/ (GitHub Pages root)":
   writeFile("docs/index.html", "<meta http-equiv=\"refresh\" content=\"0; url=xl.html\" />\n")
   writeFile("docs/.nojekyll", "")
 
-# Sweep
-task sweep, "Delete all xlsx files":
-  exec "cmd /c IF EXIST examples\\*.xlsx del examples\\*.xlsx"
+# Local v2 migration levels (PLAN-V2, section 5.2). CI stays disabled until
+# phase 7; these run everything locally.
+task t0, "Fast checks: type-check, dependency rules, ratchet":
+  exec "nim check --mm:orc src/xl.nim"
+  exec "sh tools/check-deps.sh"
+  exec "sh tools/ratchet.sh"
+
+task t1, "Full unit/integration suite plus dependency rules":
+  exec "nim check --mm:orc src/xl.nim"
+  exec "sh tools/check-deps.sh"
+  exec "sh tools/ratchet.sh"
+  exec "nim c -r --mm:orc tests/contract/tgolden.nim"
+  exec "nim c -r --mm:orc tests/contract/tsrc.nim"
+  exec "nim c -r --mm:orc tests/integration/tformulacorpus.nim"
+  # `nimble test` runs the complete suite defined above.
+  exec "nimble test"
+
+task t2, "t1 plus differentials, up to 5x parallel runs and docs examples":
+  exec "nimble t1"
+  exec "nim c -r --mm:orc tests/integration/tdifferential.nim"
+  exec "nim c -r --mm:orc tests/integration/tdifferential_stream.nim"
+  for i in 1 .. 5:
+    exec "nim c -r --mm:orc tests/integration/tparallel.nim"
+
+task tsan, "AddressSanitizer and UndefinedBehaviorSanitizer run (Linux)":
+  exec "nim c -r --mm:orc -d:useMalloc " &
+       "--passC:-fsanitize=address,undefined " &
+       "--passL:-fsanitize=address,undefined tests/contract/tgolden.nim"
+
+# Golden capture/verification with the legacy oracle (PLAN-V2, 4.2).
+# `nimble golden` verifies. To regenerate a scenario, run its binary with
+# `--update` (e.g. `./tests/golden/scenarios_basic --update`).
+task golden, "Run legacy golden scenarios against the stored snapshots":
+  exec "nim c -r --mm:orc tests/golden/scenarios_basic.nim"
+  exec "nim c -r --mm:orc tests/golden/scenarios_edit.nim"
+
+# Sweep (cross-platform)
+task sweep, "Delete generated *.xlsx files under examples/":
+  for f in listFiles("examples"):
+    if f.endsWith(".xlsx"):
+      rmFile("examples" / f)

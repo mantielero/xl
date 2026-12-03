@@ -1,14 +1,13 @@
 name: test
 
+# Disabled during the v2 migration (PLAN-V2, phase 0). Run manually when needed.
 on:
-  push:
-  pull_request:
   workflow_dispatch:
     inputs:
       run_macos:
         description: "Run macOS compatibility smoke tests"
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read

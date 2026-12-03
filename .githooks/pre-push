@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Local pre-push guard (PLAN-V2, 5.3). Enable with:
+#   git config core.hooksPath .githooks
+#
+# Runs the fast local checks before every push: dependency rules and the quick
+# test level. If the staged diff touches src/, the full t1 level also runs.
+
+set -u
+cd "$(git rev-parse --show-toplevel)"
+
+echo "pre-push: check-deps"
+./tools/check-deps.sh || { echo "pre-push: dependency rules failed" >&2; exit 1; }
+
+echo "pre-push: ratchet"
+./tools/ratchet.sh || { echo "pre-push: test ratchet failed" >&2; exit 1; }
+
+if git diff --cached --name-only | grep -q '^src/' || \
+   git diff --name-only @{push}.. 2>/dev/null | grep -q '^src/'; then
+  echo "pre-push: src/ changed, running nimble t1"
+  nimble t1 || { echo "pre-push: nimble t1 failed" >&2; exit 1; }
+else
+  echo "pre-push: nimble t0"
+  nimble t0 || { echo "pre-push: nimble t0 failed" >&2; exit 1; }
+fi
+
+exit 0
