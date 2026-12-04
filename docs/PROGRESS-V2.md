@@ -44,8 +44,12 @@ after each gate.
       for created workbooks; styled-but-empty cells keep their `s=`. Opened-file
       styling (preserving the original `styles.xml`) is deferred to a later
       block. Tests: `tests/unit/tbookstyles.nim`.
-      Next: blocks 2–7 (formulas, structure, editing, features, document,
-      containers).
+      **block 2 (formulas) done** — `Cell`/`Range` `formula=`, `formula(cell)`,
+      `arrayFormula(cell, f, ref)`, `dynamicFormula(cell, f, ref)` and a
+      `formula"..."` literal; formulas are `_xlfn.`-qualified automatically and
+      dates get a built-in date number format. Tests:
+      `tests/unit/tbookformulas.nim`.
+      Next: blocks 3–7 (structure, editing, features, document, containers).
 - [ ] Phase 5 — migrate tests, examples, CLI and docs
 - [ ] Phase 6 — delete `legacy`
 - [ ] Phase 7 — rebuild CI
@@ -78,3 +82,4 @@ after each gate.
 | 2026-12-03 | phase 3b | ok | ok | – | append/merge/freeze/col width with schema-ordered injection; Value flattened; tbookapi3b |
 | 2026-12-03 | phase 3c | ok | ok | – | writeObjects/readObjects + streaming facade; tbookobjects |
 | 2026-12-03 | phase 4·1 | ok | ok | – | styles builder + styles.xml for created workbooks; tbookstyles |
+| 2026-12-03 | phase 4·2 | ok | ok | – | formulas (plain/array/dynamic, _xlfn, dates); tbookformulas |

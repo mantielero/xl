@@ -23,6 +23,7 @@ import ../core/value
 import ../core/refs
 import ../core/errors
 import ../core/style
+import ../formula/future
 import ./model
 import ./convert
 import ./sheetxml
@@ -214,11 +215,13 @@ proc `[]=`*(cell: Cell, value: Value) =
   ## Write a value into the cell.
   let sheet = cell.sheet
   var modelValue = toModelValue(value)
-  if value.kind == xvkDate:
-    # Date cells need a date number format; use the built-in id 14 (m/d/yy) via
-    # the style table in a later phase. For now store as a date kind so the
-    # serializer and reader treat it as a date.
-    discard
+  if value.kind == xvkDate and modelValue.style == 0:
+    # Give date cells the built-in date number format (id 14, m/d/yy) so Excel
+    # displays them as dates. Requires a created workbook's style table.
+    let wb = sheet.book
+    if wb.doc != nil and wb.doc.styleTable != nil:
+      modelValue.style = wb.doc.styleTable.register(
+        XlStyle(numFmt: XlNumFmt(code: some("m/d/yyyy"))))
   sheet.modelOf().setCell(cell.row - 1, cell.col - 1, modelValue)
   sheet.ensureSheet().dirty = true
 
@@ -436,3 +439,70 @@ proc rawFill*(s: Style): string =
     if p.fgColor.isSome: p.fgColor.get.rgb.get("")
     else: ""
   else: ""
+
+# ----------------------------------------------------------------------------
+# Formulas
+# ----------------------------------------------------------------------------
+
+proc stripEquals(f: string): string {.inline.} =
+  ## Excel stores formulas without a leading `=`.
+  if f.len > 0 and f[0] == '=': f[1 .. ^1] else: f
+
+proc formula*(cell: Cell): string =
+  ## The cell's formula text (without `=`), or "" when it has none.
+  cell.sheet.modelOf().cell(cell.row - 1, cell.col - 1).formula
+
+proc `formula=`*(cell: Cell, f: string) =
+  ## Set the cell's formula, qualifying Excel 2010+ function names.
+  let sheet = cell.sheet
+  let model = sheet.modelOf()
+  var v = model.cell(cell.row - 1, cell.col - 1)
+  v.formula = qualifyFormula(stripEquals(f))
+  if v.kind == xckEmpty:
+    v = XlCellValue(kind: xckNumber, number: 0, stringIndex: -1,
+                    style: v.style, formula: v.formula)
+  model.setCell(cell.row - 1, cell.col - 1, v)
+  sheet.ensureSheet().dirty = true
+
+proc `formula=`*(r: Range, f: string) =
+  ## Set the same formula in every cell of a range.
+  for cell in r:
+    cell.formula = f
+
+proc `arrayFormula=`*(cell: Cell, f: string) =
+  ## Set a legacy CSE array formula on the top-left cell of its range. Use
+  ## `arrayRef=` afterwards to give the range, or `arrayFormula(cell, f, ref)`.
+  let sheet = cell.sheet
+  let model = sheet.modelOf()
+  var v = model.cell(cell.row - 1, cell.col - 1)
+  v.formula = qualifyFormula(stripEquals(f))
+  v.formulaArray = true
+  if v.kind == xckEmpty:
+    v = XlCellValue(kind: xckNumber, number: 0, stringIndex: -1,
+                    style: v.style, formula: v.formula, formulaArray: true)
+  model.setCell(cell.row - 1, cell.col - 1, v)
+  sheet.ensureSheet().dirty = true
+
+proc arrayFormula*(cell: Cell, f, range: string) =
+  ## Set a legacy CSE array formula with its `ref` range.
+  cell.arrayFormula = f
+  let sheet = cell.sheet
+  var v = sheet.modelOf().cell(cell.row - 1, cell.col - 1)
+  v.formulaRef = range
+  sheet.modelOf().setCell(cell.row - 1, cell.col - 1, v)
+  sheet.ensureSheet().dirty = true
+
+proc dynamicFormula*(cell: Cell, f, range: string) =
+  ## Set a dynamic-array formula (`cm="1"` plus `ref`).
+  cell.arrayFormula = f
+  let sheet = cell.sheet
+  var v = sheet.modelOf().cell(cell.row - 1, cell.col - 1)
+  v.formulaArray = true
+  v.formulaRef = range
+  v.dynamicArray = true
+  sheet.modelOf().setCell(cell.row - 1, cell.col - 1, v)
+  sheet.ensureSheet().dirty = true
+
+template formula*(f: string): string =
+  ## Formula literal helper: `formula"SUM(A1:A3)"` is the same as the string.
+  f

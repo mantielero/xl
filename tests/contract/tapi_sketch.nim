@@ -85,6 +85,19 @@ wbs.save(ps)
 wbs.close()
 removeFile(ps)
 
+# Formulas (phase 4 block 2).
+let wbf = newWorkbook()
+let wsf = wbf.active
+wsf["A1"] = 1
+wsf["A2"] = 2
+wsf["A3"].formula = "SUM(A1:A2)"
+wsf["B1"].arrayFormula("SUM(A1:A2)", "B1:B2")
+doAssert wsf["A3"].formula == "SUM(A1:A2)"
+let pf = absolutePath("formulas.xlsx")
+wbf.save(pf)
+wbf.close()
+removeFile(pf)
+
 when defined(xlApiV2Full):
   discard
     # Full surface.
