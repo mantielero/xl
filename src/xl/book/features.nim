@@ -555,14 +555,14 @@ proc imageDrawingRelsXml*(items: openArray[(string, string)]): string =
 # ----------------------------------------------------------------------------
 
 type
-  XlCustomPropertyKind* = enum
+  XlDocPropertyKind* = enum
     ## The value type of a custom property.
-    xcpText, xcpNumber, xcpBoolean, xcpDate
+    xdpText, xdpNumber, xdpBoolean, xdpDate
 
-  XlCustomProperty* = object
+  XlDocProperty* = object
     ## One `<property>` in `docProps/custom.xml`.
     name*: string
-    kind*: XlCustomPropertyKind
+    kind*: XlDocPropertyKind
     value*: string
       ## The value rendered as text (dates as ISO-8601).
 
@@ -579,7 +579,7 @@ type
     modified*: string
     application*: string
     company*: string
-    custom*: seq[XlCustomProperty]
+    custom*: seq[XlDocProperty]
     touched*: bool
       ## Whether any field was set (so core/app are only rewritten then).
 
@@ -634,10 +634,10 @@ proc customPropertiesXml*(p: XlDocProperties): string =
     " xmlns:vt=\"http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes\">"
   for i, item in p.custom:
     let tag = case item.kind
-      of xcpText: "lpwstr"
-      of xcpNumber: "r8"
-      of xcpBoolean: "bool"
-      of xcpDate: "date"
+      of xdpText: "lpwstr"
+      of xdpNumber: "r8"
+      of xdpBoolean: "bool"
+      of xdpDate: "date"
     result.add "<property fmtid=\"" & fmtid & "\" pid=\"" & $(i + 2) &
       "\" name=\"" & xmlEscape(item.name) & "\"><vt:" & tag & ">" &
       xmlEscape(item.value) & "</vt:" & tag & "></property>"
@@ -722,3 +722,51 @@ proc workbookProtectionXml*(p: XlWorkbookProtectionSpec): string =
       "\" workbookSaltValue=\"" & p.saltValue &
       "\" workbookSpinCount=\"" & $p.spinCount & "\""
   result.add "/>"
+
+proc setCoreField(xml, element, value: string, insertBefore: string): string =
+  ## Replace `<element>...</element>` (or a self-closing/empty form) in `xml`
+  ## with a new value, or insert it before `insertBefore` when absent.
+  let openPat = "<" & element
+  let at = xml.find(openPat)
+  if at >= 0:
+    # Find the end of the opening tag; handle both <e>v</e> and <e/>.
+    let gt = xml.find('>', at)
+    if gt < 0: return xml
+    let openTag = xml[at .. gt]
+    if openTag.endsWith("/>"):
+      let newTag = "<" & element & ">" & xmlEscape(value) & "</" & element & ">"
+      return xml[0 ..< at] & newTag & xml[gt + 1 .. ^1]
+    let closeTag = "</" & element & ">"
+    let close = xml.find(closeTag, gt)
+    if close < 0: return xml
+    let newTag = "<" & element & ">" & xmlEscape(value) & "</" & element & ">"
+    return xml[0 ..< at] & newTag & xml[close + closeTag.len .. ^1]
+  let anchor = xml.find(insertBefore)
+  if anchor < 0: return xml
+  xml[0 ..< anchor] & "<" & element & ">" & xmlEscape(value) &
+    "</" & element & ">" & xml[anchor .. ^1]
+
+proc mergeCoreProperties*(original: string, p: XlDocProperties): string =
+  ## Apply the non-empty fields of `p` to an existing `core.xml`, leaving all
+  ## other elements (language, revision, contentStatus, ...) untouched.
+  result = original
+  if p.title.len > 0:
+    result = setCoreField(result, "dc:title", p.title, "</cp:coreProperties>")
+  if p.subject.len > 0:
+    result = setCoreField(result, "dc:subject", p.subject, "</cp:coreProperties>")
+  if p.creator.len > 0:
+    result = setCoreField(result, "dc:creator", p.creator, "</cp:coreProperties>")
+  if p.keywords.len > 0:
+    result = setCoreField(result, "cp:keywords", p.keywords, "</cp:coreProperties>")
+  if p.description.len > 0:
+    result = setCoreField(result, "dc:description", p.description,
+                          "</cp:coreProperties>")
+  if p.lastModifiedBy.len > 0:
+    result = setCoreField(result, "cp:lastModifiedBy", p.lastModifiedBy,
+                          "</cp:coreProperties>")
+  if p.created.len > 0:
+    result = setCoreField(result, "dcterms:created", p.created,
+                          "</cp:coreProperties>")
+  if p.modified.len > 0:
+    result = setCoreField(result, "dcterms:modified", p.modified,
+                          "</cp:coreProperties>")

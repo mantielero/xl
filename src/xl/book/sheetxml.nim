@@ -39,6 +39,8 @@ type
       ## Whether the column is hidden.
     outlineLevel*: int
       ## Outline level (0..7), or 0 for none.
+    collapsed*: bool
+      ## Whether the outline group is collapsed.
 
   XlRowOptions* = object
     ## Presentation options for a row set by the editor.
@@ -322,6 +324,92 @@ proc parseBody(body: string, model: XlSheetModel) =
 # Load
 # ----------------------------------------------------------------------------
 
+proc findLocalTag(xml, local: string, startAt: int): int =
+  ## Offset of the next `<[prefix:]local` opening tag at/after `startAt`, or -1.
+  var i = startAt
+  while true:
+    let lt = xml.find('<', i)
+    if lt < 0: return -1
+    var j = lt + 1
+    while j < xml.len and (xml[j] in {'a'..'z', 'A'..'Z', '_', ':'}):
+      inc j
+    let name = xml[lt + 1 ..< j]
+    let localName = if ':' in name: name[name.rfind(':') + 1 .. ^1] else: name
+    if localName == local:
+      return lt
+    i = lt + 1
+
+proc tagAttr(tag, name: string): string =
+  ## The value of `name="..."` in `tag`, or "".
+  let at = tag.find(name & "=\"")
+  if at < 0: return ""
+  let start = at + name.len + 2
+  let stop = tag.find('"', start)
+  if stop <= start: return ""
+  tag[start ..< stop]
+
+proc tagAttrFloat(tag, name: string, default: float): float =
+  let v = tagAttr(tag, name)
+  if v.len == 0: return default
+  try: parseFloat(v) except ValueError: default
+
+proc tagAttrInt(tag, name: string, default: int): int =
+  let v = tagAttr(tag, name)
+  if v.len == 0: return default
+  try: parseInt(v) except ValueError: default
+
+proc parseCols(doc: var XlSheetDocument, prefix: string) =
+  ## Collect `<col>` formats from the prefix.
+  var i = 0
+  while true:
+    let p = findLocalTag(prefix, "col", i)
+    if p < 0: break
+    let gt = prefix.find('>', p)
+    if gt < 0: break
+    let tag = prefix[p .. gt]
+    i = gt + 1
+    let minCol = tagAttrInt(tag, "min", 1)
+    let maxCol = tagAttrInt(tag, "max", minCol)
+    if minCol < 1 or maxCol > 16384: continue
+    let width = tagAttrFloat(tag, "width", 0.0)
+    let hidden = tagAttr(tag, "hidden") == "1"
+    let outline = tagAttrInt(tag, "outlineLevel", 0)
+    let collapsed = tagAttr(tag, "collapsed") == "1"
+    let effWidth = if tag.contains("customWidth"): width else: 0.0
+    for col in minCol .. maxCol:
+      # Merge by column index; a later `<col>` for the same column wins.
+      var replaced = false
+      for item in doc.columnWidths.mitems:
+        if item.col == col - 1:
+          item = XlColumnWidth(col: col - 1, width: effWidth, hidden: hidden,
+                               outlineLevel: outline, collapsed: collapsed)
+          replaced = true
+          break
+      if not replaced:
+        doc.columnWidths.add XlColumnWidth(col: col - 1, width: effWidth,
+          hidden: hidden, outlineLevel: outline, collapsed: collapsed)
+
+proc parseRowOptions(doc: var XlSheetDocument, prefix, body: string) =
+  ## Collect row presentation attributes from `<row>` tags.
+  for source in [prefix, body]:
+    var i = 0
+    while true:
+      let p = findLocalTag(source, "row", i)
+      if p < 0: break
+      let gt = source.find('>', p)
+      if gt < 0: break
+      let tag = source[p .. gt]
+      i = gt + 1
+      let r = tagAttrInt(tag, "r", 0)
+      if r < 1: continue
+      let height = tagAttrFloat(tag, "ht", 0.0)
+      let hidden = tagAttr(tag, "hidden") == "1"
+      let outline = tagAttrInt(tag, "outlineLevel", 0)
+      let collapsed = tagAttr(tag, "collapsed") == "1"
+      if height > 0 or hidden or outline > 0 or collapsed:
+        doc.rowOptions[r - 1] = XlRowOptions(height: height, hidden: hidden,
+          outlineLevel: outline, collapsed: collapsed)
+
 proc parseSheetXml*(xml: string): XlSheetDocument =
   ## Parse a worksheet part into its frame and cell model.
   let (prefix, body, suffix, ok) = splitSheetData(xml)
@@ -334,6 +422,9 @@ proc parseSheetXml*(xml: string): XlSheetDocument =
   result.hasMergeCells = suffix.contains("<mergeCells")
   if ok and body.len > 0:
     parseBody(body, result.model)
+  if result.hasCols:
+    parseCols(result, prefix)
+  parseRowOptions(result, prefix, body)
 
 # ----------------------------------------------------------------------------
 # Serialization
@@ -526,6 +617,8 @@ proc colsXml(doc: XlSheetDocument): string =
       result.add " hidden=\"1\""
     if item.outlineLevel > 0:
       result.add " outlineLevel=\"" & $item.outlineLevel & "\""
+    if item.collapsed:
+      result.add " collapsed=\"1\""
     result.add "/>"
   result.add "</cols>"
 

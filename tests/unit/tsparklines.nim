@@ -6,6 +6,7 @@
 
 import std/[os, strutils]
 import ../../src/xl
+import ../../src/xl/book/bookapi
 import ../../src/xl/xmlio/spandom
 import ../../src/xl/zipio
 import ../../src/xl/zipwriter
@@ -96,8 +97,8 @@ proc makeSparklineSource(root: string): string =
 proc testLegacyPreservation(root: string) =
   let source = makeSparklineSource(root)
   let path = tempPath("legacy.xlsx")
-  var workbook = xl.load(source)
-  workbook.sheet(0).cell("A1").value = "Changed"
+  var workbook = openWorkbook(source)
+  workbook[1]["A1"] = "Changed"
   workbook.save(path)
   doAssert partText(path, SheetPart).contains(SparklineExtension),
     "legacy edit changed the sparkline extension"
@@ -111,8 +112,8 @@ proc testNestedExtensionPreservation(root: string) =
   let before = extensionFragment(source)
   doAssert before.len > 0
   let path = tempPath("nested.xlsx")
-  var workbook = xl.load(source)
-  workbook.sheet(0).cell("A1").value = "Changed"
+  var workbook = openWorkbook(source)
+  workbook[1]["A1"] = "Changed"
   workbook.save(path)
   doAssert extensionFragment(path) == before
   removeFile(path)

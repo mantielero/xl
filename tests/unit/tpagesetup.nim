@@ -8,6 +8,7 @@
 
 import std/[options, os, strutils]
 import ../../src/xl
+import ../../src/xl/book/bookapi
 import ../../src/xl/xmlio/spandom
 import ../../src/xl/zipio
 import ../../tools/xmlcmp
@@ -296,8 +297,8 @@ proc testLegacyPreservation(root: string) =
     before.add fragment(source, name)
 
   let path = tempPath("legacy")
-  var workbook = xl.load(source)
-  workbook.sheet(0).cell("A1").value = "changed"
+  var workbook = openWorkbook(source)
+  workbook[1]["A1"] = "changed"
   workbook.save(path)
 
   # The legacy DOM reorders attributes when it re-serialises the worksheet,

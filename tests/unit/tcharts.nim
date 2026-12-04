@@ -7,6 +7,7 @@
 
 import std/[os, strutils]
 import ../../src/xl
+import ../../src/xl/book/bookapi
 import ../../src/xl/opc
 import ../../src/xl/xmlio/spandom
 import ../../src/xl/zipio
@@ -55,8 +56,8 @@ proc chartParts(): seq[string] =
     result.add "xl/charts/chart" & $i & ".xml"
 
 proc editAndSave(source, path: string) =
-  var workbook = xl.load(source)
-  workbook.sheet(0).cell("A1").value = "Changed"
+  var workbook = openWorkbook(source)
+  workbook[1]["A1"] = "Changed"
   workbook.save(path)
 
 proc testChartPreservation(root: string) =
@@ -140,7 +141,9 @@ proc testExternalDataPreservation(root: string) =
     "xl/embeddings/workbook1.xlsx")
   doAssert partContentType(path, "xl/embeddings/workbook1.xlsx") ==
     partContentType(source, "xl/embeddings/workbook1.xlsx")
-  discard xl.load(path)
+  block:
+    let w = openWorkbook(path)
+    w.close()
   removeFile(source)
   removeFile(path)
 

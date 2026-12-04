@@ -68,15 +68,31 @@ type
     protectWorkbook*: bool
       ## Whether `workbookProtection` should be written.
 
+proc findTag(xml, local: string, startAt: int): int =
+  ## Offset of the next `<[prefix:]local` opening tag at or after `startAt`, or -1.
+  var i = startAt
+  while true:
+    let lt = xml.find('<', i)
+    if lt < 0: return -1
+    var j = lt + 1
+    while j < xml.len and (xml[j] in {'a'..'z', 'A'..'Z', '_', ':'}):
+      inc j
+    let name = xml[lt + 1 ..< j]
+    let localName = if ':' in name: name[name.rfind(':') + 1 .. ^1] else: name
+    if localName == local:
+      return lt
+    i = lt + 1
+
 proc sheetPartNames(pkg: XlOpcPackage): seq[tuple[name, rid: string]] =
   ## Worksheet `(name, r:id)` pairs in workbook order.
   ##
-  ## Reads `<sheets>` from `xl/workbook.xml`. The name is the `name` attribute
-  ## and the rid the `r:id`; the part is resolved through the relationships.
+  ## Reads `<sheets>` from `xl/workbook.xml`, matching `<sheet>` regardless of
+  ## the namespace prefix. The name is the `name` attribute and the rid the
+  ## `r:id`; the part is resolved through the relationships.
   let workbook = pkg.readPart("xl/workbook.xml")
   var i = 0
   while true:
-    let p = workbook.find("<sheet ", i)
+    let p = workbook.findTag("sheet", i)
     if p < 0:
       break
     let close = workbook.find('>', p)
@@ -308,7 +324,10 @@ proc saveWorkbookDocument*(book: XlWorkbookDocument, path = "") =
     let core = corePropertiesXml(book.properties)
     let app = appPropertiesXml(book.properties)
     if book.pkg.hasPart("docProps/core.xml"):
-      book.pkg.markDirty("docProps/core.xml", core)
+      # Preserve unknown core fields (language, revision, ...) when editing.
+      book.pkg.markDirty("docProps/core.xml",
+        mergeCoreProperties(book.pkg.readPart("docProps/core.xml"),
+                            book.properties))
     else:
       discard book.pkg.addPart("docProps/core.xml", coreCt, core)
       discard book.pkg.addRelationship("",

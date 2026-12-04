@@ -7,6 +7,7 @@
 
 import std/[options, os, strutils]
 import ../../src/xl
+import ../../src/xl/book/bookapi
 import ../../src/xl/xmlio/spandom
 import ../../src/xl/zipio
 import ../../tools/xmlcmp
@@ -178,14 +179,14 @@ proc testLegacyPreservation(root: string) =
   let source = root / HiddenSheets
   let before = workbookFragment(source, "definedNames")
   let path = tempPath("legacy")
-  var workbook = xl.load(source)
-  workbook.sheet(0).cell("A1").value = "changed"
+  var workbook = openWorkbook(source)
+  workbook[1]["A1"] = "changed"
   workbook.save(path)
 
   doAssert sameXml(parseXmlString(before),
                    parseXmlString(workbookFragment(path, "definedNames")))
-  let loaded = xl.load(path)
-  doAssert loaded.sheet(0).cell("A1").value == "changed"
+  let loaded = openWorkbook(path)
+  doAssert loaded[1]["A1"].value.asString == "changed"
   removeFile(path)
 
 when isMainModule:

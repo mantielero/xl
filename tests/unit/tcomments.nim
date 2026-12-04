@@ -9,6 +9,7 @@
 
 import std/[os, strutils]
 import ../../src/xl
+import ../../src/xl/book/bookapi
 import ../../src/xl/opc
 import ../../src/xl/xmlio/spandom
 import ../../src/xl/zipio
@@ -261,9 +262,9 @@ proc testLegacyNotePreservation(root: string) =
                                      "legacyDrawing")
 
   let path = tempPath("legacy")
-  var workbook = xl.load(source)
-  workbook.sheet(0).cell("A1").value = "Changed"
-  workbook.sheet(2).cell("A1").value = "Changed too"
+  var workbook = openWorkbook(source)
+  workbook[1]["A1"] = "Changed"
+  workbook[3]["A1"] = "Changed too"
   workbook.save(path)
 
   for i, part in parts:
@@ -351,8 +352,8 @@ proc testThreadedCommentPreservation(root: string) =
   doAssert extensionBefore.len > 0
 
   let path = tempPath("threaded")
-  var workbook = xl.load(source)
-  workbook.sheet(0).cell("A1").value = "Changed"
+  var workbook = openWorkbook(source)
+  workbook[1]["A1"] = "Changed"
   workbook.save(path)
 
   for i, part in parts:

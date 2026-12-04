@@ -8,6 +8,7 @@
 
 import std/[options, os, strutils]
 import ../../src/xl
+import ../../src/xl/book/bookapi
 import ../../src/xl/opc
 import ../../src/xl/xmlio/spandom
 import ../../src/xl/zipio
@@ -303,8 +304,8 @@ proc testMultipleTablesAndCoexistence() =
     reader.close()
 
   let saved = tempPath("multiple-saved")
-  var workbook = xl.load(path)
-  workbook.sheet(0).cell("A1").value = "changed"
+  var workbook = openWorkbook(path)
+  workbook[1]["A1"] = "changed"
   workbook.save(saved)
   doAssert partText(saved, "xl/tables/table1.xml") ==
     partText(path, "xl/tables/table1.xml")
@@ -325,8 +326,8 @@ proc testLegacyPreservation(root: string) =
                                   "tableParts")
   doAssert hasTableRelationship(source)
   let path = tempPath("legacy")
-  var workbook = xl.load(source)
-  workbook.sheet(0).cell("C3").value = "changed"
+  var workbook = openWorkbook(source)
+  workbook[1]["C3"] = "changed"
   workbook.save(path)
 
   doAssert partText(path, "xl/tables/table1.xml") == tableBefore

@@ -323,6 +323,10 @@ type
     index*: int
       ## Zero-based column index.
 
+proc col*(sheet: Sheet, index: int): Column =
+  ## Column by 1-based index.
+  Column(sheet: sheet, index: index - 1)
+
 proc col*(sheet: Sheet, name: string): Column =
   ## Column by A1 letters (`"A"`, `"C"`).
   var idx = 0
@@ -770,9 +774,9 @@ proc setCreator*(wb: Workbook, creator: string) =
   wb.doc.properties.touched = true
 
 proc addCustomProperty*(wb: Workbook, name: string, value: string,
-                        kind = xcpText) =
+                        kind = xdpText) =
   ## Add a custom property; written to `docProps/custom.xml` on save.
-  wb.doc.properties.custom.add XlCustomProperty(name: name, kind: kind,
+  wb.doc.properties.custom.add XlDocProperty(name: name, kind: kind,
                                                 value: value)
   wb.doc.properties.touched = true
 
@@ -812,3 +816,66 @@ proc protectWorkbook*(wb: Workbook, password = "",
     spec.password = legacySheetPasswordHash(password)
   wb.doc.workbookProtection = spec
   wb.doc.protectWorkbook = true
+
+# ----------------------------------------------------------------------------
+# Row/column presentation getters and collapsed flags
+# ----------------------------------------------------------------------------
+
+proc `collapsed=`*(r: RowHandle, collapsed: bool) =
+  ## Collapse or expand the row's outline group.
+  let bs = r.sheet.ensureSheet()
+  bs.document.rowOptions.mgetOrPut(r.index, XlRowOptions()).collapsed = collapsed
+  bs.dirty = true
+
+proc `outlineLevel`*(r: RowHandle): int =
+  ## The row's outline level (0 when unset).
+  let bs = r.sheet.ensureSheet()
+  if r.index in bs.document.rowOptions: bs.document.rowOptions[r.index].outlineLevel
+  else: 0
+
+proc `collapsed`*(r: RowHandle): bool =
+  ## Whether the row's outline group is collapsed.
+  let bs = r.sheet.ensureSheet()
+  if r.index in bs.document.rowOptions: bs.document.rowOptions[r.index].collapsed
+  else: false
+
+proc `hidden`*(r: RowHandle): bool =
+  ## Whether the row is hidden.
+  let bs = r.sheet.ensureSheet()
+  if r.index in bs.document.rowOptions: bs.document.rowOptions[r.index].hidden
+  else: false
+
+proc columnOptions(c: Column): var XlColumnWidth =
+  ## The mutable column record for `c` (created on demand).
+  let bs = c.sheet.ensureSheet()
+  for item in bs.document.columnWidths.mitems:
+    if item.col == c.index:
+      return item
+  bs.document.columnWidths.add XlColumnWidth(col: c.index)
+  bs.document.columnWidths[^1]
+
+proc `collapsed=`*(c: Column, collapsed: bool) =
+  ## Collapse or expand the column's outline group.
+  columnOptions(c).collapsed = collapsed
+  c.sheet.ensureSheet().dirty = true
+
+proc `outlineLevel`*(c: Column): int =
+  ## The column's outline level (0 when unset).
+  let bs = c.sheet.ensureSheet()
+  for item in bs.document.columnWidths:
+    if item.col == c.index: return item.outlineLevel
+  0
+
+proc `collapsed`*(c: Column): bool =
+  ## Whether the column's outline group is collapsed.
+  let bs = c.sheet.ensureSheet()
+  for item in bs.document.columnWidths:
+    if item.col == c.index: return item.collapsed
+  false
+
+proc `hidden`*(c: Column): bool =
+  ## Whether the column is hidden.
+  let bs = c.sheet.ensureSheet()
+  for item in bs.document.columnWidths:
+    if item.col == c.index: return item.hidden
+  false

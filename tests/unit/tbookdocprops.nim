@@ -18,7 +18,7 @@ block: # core, app and custom document properties
   wb.setTitle("Quarterly Report")
   wb.setCreator("Alice")
   wb.addCustomProperty("Department", "Finance")
-  wb.addCustomProperty("Reviewed", "true", xcpBoolean)
+  wb.addCustomProperty("Reviewed", "true", xdpBoolean)
   wb.save(path)
   wb.close()
   doAssert "<dc:title>Quarterly Report</dc:title>" in partXml(path, "docProps/core.xml")

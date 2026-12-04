@@ -7,6 +7,7 @@
 
 import std/[os, strutils]
 import ../../src/xl
+import ../../src/xl/book/bookapi
 import ../../src/xl/zipio
 
 const
@@ -186,9 +187,9 @@ proc testValidation() =
 proc testLegacy(root: string) =
   let source = root / HideUnhide
   let path = tempPath("legacy")
-  var workbook = xl.load(source)
-  var sheet = workbook.sheet(0)
-  sheet.cell("A1").value = "changed"
+  var workbook = openWorkbook(source)
+  var sheet = workbook[1]
+  sheet["A1"] = "changed"
   sheet.row(2).outlineLevel = 2
   sheet.row(2).collapsed = true
   sheet.col(2).outlineLevel = 1
@@ -200,13 +201,13 @@ proc testLegacy(root: string) =
   doAssert xml.contains("outlineLevel=\"2\"")
   doAssert xml.contains("collapsed=\"1\"")
 
-  let loaded = xl.load(path)
-  let restored = loaded.sheet(0)
+  let loaded = openWorkbook(path)
+  let restored = loaded[1]
   doAssert restored.row(2).outlineLevel == 2
   doAssert restored.row(2).collapsed
   doAssert restored.col(2).outlineLevel == 1
   doAssert restored.col(2).collapsed
-  doAssert restored.row(0).hidden
+  doAssert restored.row(1).hidden
 
 when isMainModule:
   let root = repoRoot()

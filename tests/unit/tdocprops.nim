@@ -6,6 +6,7 @@
 
 import std/[os, strutils]
 import ../../src/xl
+import ../../src/xl/book/bookapi
 import ../../src/xl/opc
 import ../../src/xl/zipio
 import ../../src/xl/zipwriter
@@ -49,8 +50,8 @@ proc partContentType(path, part: string): string =
   pkg.part(part).contentType
 
 proc editAndSave(source, path: string) =
-  var workbook = xl.load(source)
-  workbook.sheet(0).cell("A1").value = "Changed"
+  var workbook = openWorkbook(source)
+  workbook[1]["A1"] = "Changed"
   workbook.save(path)
 
 proc makeCustomSource(root: string): string =
@@ -161,8 +162,8 @@ proc testChangedProperties(root: string) =
   ## Changing one typed field must not drop fields outside the 13-field view.
   let source = root / "tests/fixtures/calamine/date_1904.xlsx"
   let path = tempPath("changed-core.xlsx")
-  var workbook = xl.load(source)
-  workbook.properties.title = "New title"
+  var workbook = openWorkbook(source)
+  workbook.setTitle("New title")
   workbook.save(path)
   let core = partText(path, "docProps/core.xml")
   doAssert "<dc:title>New title</dc:title>" in core

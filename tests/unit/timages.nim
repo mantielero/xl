@@ -10,6 +10,7 @@
 
 import std/[os, strutils]
 import ../../src/xl
+import ../../src/xl/book/bookapi
 import ../../src/xl/opc
 import ../../src/xl/xmlio/spandom
 import ../../src/xl/zipio
@@ -97,8 +98,8 @@ proc preserveParts(root, fixture, name: string, parts: openArray[string],
   doAssert drawingBefore.len > 0
 
   let path = tempPath(name)
-  var workbook = xl.load(source)
-  workbook.sheet(0).cell("A1").value = "Changed"
+  var workbook = openWorkbook(source)
+  workbook[1]["A1"] = "Changed"
   workbook.save(path)
 
   for i, part in parts:
@@ -130,8 +131,8 @@ proc testBmpImagePreservation(root: string) =
     "xl/drawings/drawing1.xml", "xl/drawings/drawing1.xml")
   let source = root / ImageFixture
   let path = tempPath("bmp-rels")
-  var workbook = xl.load(source)
-  workbook.sheet(0).cell("A1").value = "Changed"
+  var workbook = openWorkbook(source)
+  workbook[1]["A1"] = "Changed"
   workbook.save(path)
   doAssert hasRelationshipSuffix(path, "xl/drawings/drawing1.xml", "/image",
                                  "xl/media/image1.bmp")
@@ -254,8 +255,8 @@ proc testSyntheticAnchorPreservation(root: string) =
     before.add partText(source, part)
 
   let path = tempPath("synthetic")
-  var workbook = xl.load(source)
-  workbook.sheet(0).cell("A1").value = "Changed"
+  var workbook = openWorkbook(source)
+  workbook[1]["A1"] = "Changed"
   workbook.save(path)
 
   for i, part in parts:
@@ -510,7 +511,9 @@ proc testSheetCopyDropsDrawings(root: string) =
     doAssert reader.sheet(1).images.len == 0
   finally:
     reader.close()
-  discard xl.load(path)
+  block:
+    let w = openWorkbook(path)
+    w.close()
   zip.close()
   removeFile(path)
 
@@ -536,7 +539,9 @@ proc testSheetCopyDropsLegacyDrawings(root: string) =
   doAssert childFragment(path, "xl/worksheets/sheet2.xml", "legacyDrawing") == ""
   let zip = openZip(path)
   doAssert not zip.hasEntry("xl/worksheets/_rels/sheet2.xml.rels")
-  discard xl.load(path)
+  block:
+    let w = openWorkbook(path)
+    w.close()
   zip.close()
   removeFile(path)
 
