@@ -74,7 +74,13 @@ after each gate.
       `xl/media/imageN.ext`, a `drawingN.xml` with a one-cell anchor (EMU extents
       from the header at 96 DPI or explicit), the drawing rels and `<drawing>`.
       Tests: `tests/unit/tbookcomments.nim`.
-      Next: block 6 (document/protection), block 7 (containers).
+      **block 6 (document properties + protection) done** — `setTitle`/
+      `setCreator`/`setProperties`/`addCustomProperty` write
+      `docProps/core.xml`, `app.xml` and `custom.xml`; `protectSheet`/
+      `unprotectSheet` (legacy XOR hash via `xl/protection`) write
+      `<sheetProtection>`, and `protectWorkbook` writes `<workbookProtection>`
+      into `xl/workbook.xml`. Tests: `tests/unit/tbookdocprops.nim`.
+      Next: block 7 (containers: `.xlsm`, encryption, preserve-only).
 - [ ] Phase 5 — migrate tests, examples, CLI and docs
 - [ ] Phase 6 — delete `legacy`
 - [ ] Phase 7 — rebuild CI
@@ -113,3 +119,4 @@ after each gate.
 | 2026-12-03 | phase 4·5a | ok | ok | – | data validation + conditional formatting; tbookvalidation, tbookcf |
 | 2026-12-03 | phase 4·5b-1 | ok | ok | – | OPC add-part + worksheet tables; tbooktables |
 | 2026-12-03 | phase 4·5b-2 | ok | ok | – | comments (notes+VML) and one-cell-anchor images; tbookcomments |
+| 2026-12-03 | phase 4·6 | ok | ok | – | doc properties (core/app/custom) + sheet/workbook protection; tbookdocprops |

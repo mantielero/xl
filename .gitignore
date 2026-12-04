@@ -104,3 +104,4 @@ nimcache/
 /tests/unit/tbookcf
 /tests/unit/tbooktables
 /tests/unit/tbookcomments
+/tests/unit/tbookdocprops

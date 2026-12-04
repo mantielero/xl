@@ -30,6 +30,7 @@ import ./sheetxml
 import ./workbook
 import ./create
 import ./structure
+import ../protection
 import ./features
 export features
 import ./styletable
@@ -744,3 +745,67 @@ proc addImage*(sheet: Sheet, at: string, data: string,
     inc i
   sheet.addImage(Cell(sheet: sheet, row: r, col: c), data, width, height,
                  name, description)
+
+# ----------------------------------------------------------------------------
+# Document properties
+# ----------------------------------------------------------------------------
+
+proc setProperties*(wb: Workbook, properties: XlDocProperties) =
+  ## Replace the document's core/extended/custom properties; written on save.
+  var props = properties
+  props.touched = true
+  wb.doc.properties = props
+
+proc setTitle*(wb: Workbook, title: string) =
+  ## Set the core `dc:title` property.
+  wb.doc.properties.title = title
+  wb.doc.properties.touched = true
+
+proc setCreator*(wb: Workbook, creator: string) =
+  ## Set the core `dc:creator` property.
+  wb.doc.properties.creator = creator
+  wb.doc.properties.touched = true
+
+proc addCustomProperty*(wb: Workbook, name: string, value: string,
+                        kind = xcpText) =
+  ## Add a custom property; written to `docProps/custom.xml` on save.
+  wb.doc.properties.custom.add XlCustomProperty(name: name, kind: kind,
+                                                value: value)
+  wb.doc.properties.touched = true
+
+# ----------------------------------------------------------------------------
+# Protection
+# ----------------------------------------------------------------------------
+
+proc protectSheet*(sheet: Sheet, password = "",
+                   allowFormatting = false, allowSorting = false,
+                   allowAutoFilter = false) =
+  ## Protect the sheet. With a `password`, the legacy XOR hash is stored so Excel
+  ## accepts it; the `allow*` flags unprotect the matching operations.
+  var spec = XlSheetProtectionSpec(sheet: true)
+  if password.len > 0:
+    spec.password = legacySheetPasswordHash(password)
+  spec.formatCells = allowFormatting
+  spec.formatColumns = allowFormatting
+  spec.formatRows = allowFormatting
+  spec.sort = allowSorting
+  spec.autoFilter = allowAutoFilter
+  let bs = sheet.ensureSheet()
+  bs.document.protection = spec
+  bs.dirty = true
+
+proc unprotectSheet*(sheet: Sheet) =
+  ## Remove sheet protection.
+  let bs = sheet.ensureSheet()
+  bs.document.protection = XlSheetProtectionSpec(sheet: false)
+  bs.dirty = true
+
+proc protectWorkbook*(wb: Workbook, password = "",
+                      lockStructure = true, lockWindows = false) =
+  ## Protect the workbook structure (and optionally windows).
+  var spec = XlWorkbookProtectionSpec(lockStructure: lockStructure,
+                                      lockWindows: lockWindows)
+  if password.len > 0:
+    spec.password = legacySheetPasswordHash(password)
+  wb.doc.workbookProtection = spec
+  wb.doc.protectWorkbook = true

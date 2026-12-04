@@ -81,6 +81,8 @@ type
       ## Relationship id assigned to the VML drawing for `<legacyDrawing>`.
     images*: seq[XlImageSpec]
       ## Pictures (written as a drawing part + `<drawing>`).
+    protection*: XlSheetProtectionSpec
+      ## Sheet protection (written as `<sheetProtection>`).
     drawingRId*: string
       ## Relationship id assigned to the drawing part for `<drawing>`.
     hasSheetViews*: bool
@@ -563,6 +565,9 @@ proc serialize*(doc: XlSheetDocument): string =
   result.add tail
   result.add serializeBody(doc.model, doc.rowOptions)
   result.add "</sheetData>"
+  # sheetProtection precedes mergeCells in the schema.
+  if not doc.suffix.contains("<sheetProtection"):
+    result.add sheetProtectionXml(doc.protection)
   # After sheetData: mergeCells goes before other suffix elements.
   if not doc.hasMergeCells:
     result.add mergesXml(doc)

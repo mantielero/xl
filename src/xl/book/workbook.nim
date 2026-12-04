@@ -58,6 +58,12 @@ type
       ## Number of drawing parts assigned so far in this document.
     mediaCount*: int
       ## Number of media parts assigned so far in this document.
+    properties*: XlDocProperties
+      ## Core/extended/custom document properties; written when `touched`.
+    workbookProtection*: XlWorkbookProtectionSpec
+      ## Workbook protection; written into `xl/workbook.xml` when set.
+    protectWorkbook*: bool
+      ## Whether `workbookProtection` should be written.
 
 proc sheetPartNames(pkg: XlOpcPackage): seq[tuple[name, rid: string]] =
   ## Worksheet `(name, r:id)` pairs in workbook order.
@@ -196,6 +202,41 @@ proc saveWorkbookDocument*(book: XlWorkbookDocument, path = "") =
   # Created workbooks serialize their style table; opened files keep theirs.
   if book.created and book.styleTable != nil:
     book.pkg.markDirty("xl/styles.xml", writerStyles.serialize(book.styleTable.registry))
+  if book.protectWorkbook:
+    let wbXml = book.pkg.readPart("xl/workbook.xml")
+    if not wbXml.contains("<workbookProtection"):
+      let frag = workbookProtectionXml(book.workbookProtection)
+      let at = wbXml.find("<sheets")
+      if at >= 0:
+        book.pkg.markDirty("xl/workbook.xml",
+          wbXml[0 ..< at] & frag & wbXml[at .. ^1])
+  if book.properties.touched:
+    const coreCt = "application/vnd.openxmlformats-package.core-properties+xml"
+    const appCt = "application/vnd.openxmlformats-officedocument.extended-properties+xml"
+    let core = corePropertiesXml(book.properties)
+    let app = appPropertiesXml(book.properties)
+    if book.pkg.hasPart("docProps/core.xml"):
+      book.pkg.markDirty("docProps/core.xml", core)
+    else:
+      discard book.pkg.addPart("docProps/core.xml", coreCt, core)
+      discard book.pkg.addRelationship("",
+        "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties",
+        "docProps/core.xml")
+    if book.pkg.hasPart("docProps/app.xml"):
+      book.pkg.markDirty("docProps/app.xml", app)
+    else:
+      discard book.pkg.addPart("docProps/app.xml", appCt, app)
+      discard book.pkg.addRelationship("",
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties",
+        "docProps/app.xml")
+    let custom = customPropertiesXml(book.properties)
+    if custom.len > 0:
+      discard book.pkg.addPart("docProps/custom.xml",
+        "application/vnd.openxmlformats-officedocument.custom-properties+xml",
+        custom)
+      discard book.pkg.addRelationship("", 
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties",
+        "docProps/custom.xml")
   let target = if path.len > 0: path else: book.path
   book.pkg.save(target)
   book.path = target

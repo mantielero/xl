@@ -142,6 +142,17 @@ wbx.save(px)
 wbx.close()
 removeFile(px)
 
+# Document properties and protection (phase 4 block 6).
+let wbd = newWorkbook()
+wbd.active["A1"] = 1
+wbd.setTitle("Report")
+wbd.active.protectSheet("pw")
+wbd.protectWorkbook("pw2")
+let pd = absolutePath("docprops.xlsx")
+wbd.save(pd)
+wbd.close()
+removeFile(pd)
+
 when defined(xlApiV2Full):
   discard
     # Full surface.

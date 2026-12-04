@@ -549,3 +549,176 @@ proc imageDrawingRelsXml*(items: openArray[(string, string)]): string =
     result.add "<Relationship Id=\"" & item[1] & "\" Type=\"" & ImageRelsNs &
       "/image\" Target=\"" & target & "\"/>"
   result.add "</Relationships>"
+
+# ----------------------------------------------------------------------------
+# Document properties
+# ----------------------------------------------------------------------------
+
+type
+  XlCustomPropertyKind* = enum
+    ## The value type of a custom property.
+    xcpText, xcpNumber, xcpBoolean, xcpDate
+
+  XlCustomProperty* = object
+    ## One `<property>` in `docProps/custom.xml`.
+    name*: string
+    kind*: XlCustomPropertyKind
+    value*: string
+      ## The value rendered as text (dates as ISO-8601).
+
+  XlDocProperties* = object
+    ## Core, extended and custom document properties.
+    title*: string
+    subject*: string
+    creator*: string
+    keywords*: string
+    description*: string
+    lastModifiedBy*: string
+    created*: string
+      ## ISO-8601 timestamp (e.g. `"2024-03-15T00:00:00Z"`).
+    modified*: string
+    application*: string
+    company*: string
+    custom*: seq[XlCustomProperty]
+    touched*: bool
+      ## Whether any field was set (so core/app are only rewritten then).
+
+proc xmlEscape*(s: string): string =
+  ## Escape `&`, `<` and `>` for element text.
+  result = newStringOfCap(s.len + 8)
+  for c in s:
+    case c
+    of '&': result.add "&amp;"
+    of '<': result.add "&lt;"
+    of '>': result.add "&gt;"
+    else: result.add c
+
+proc corePropertiesXml*(p: XlDocProperties): string =
+  ## `docProps/core.xml` content.
+  result = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" &
+    "<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\"" &
+    " xmlns:dc=\"http://purl.org/dc/elements/1.1/\"" &
+    " xmlns:dcterms=\"http://purl.org/dc/terms/\"" &
+    " xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">"
+  if p.title.len > 0: result.add "<dc:title>" & xmlEscape(p.title) & "</dc:title>"
+  if p.subject.len > 0: result.add "<dc:subject>" & xmlEscape(p.subject) & "</dc:subject>"
+  if p.creator.len > 0: result.add "<dc:creator>" & xmlEscape(p.creator) & "</dc:creator>"
+  if p.keywords.len > 0: result.add "<cp:keywords>" & xmlEscape(p.keywords) & "</cp:keywords>"
+  if p.description.len > 0: result.add "<dc:description>" & xmlEscape(p.description) & "</dc:description>"
+  if p.lastModifiedBy.len > 0:
+    result.add "<cp:lastModifiedBy>" & xmlEscape(p.lastModifiedBy) & "</cp:lastModifiedBy>"
+  if p.created.len > 0:
+    result.add "<dcterms:created xsi:type=\"dcterms:W3CDTF\">" &
+      xmlEscape(p.created) & "</dcterms:created>"
+  if p.modified.len > 0:
+    result.add "<dcterms:modified xsi:type=\"dcterms:W3CDTF\">" &
+      xmlEscape(p.modified) & "</dcterms:modified>"
+  result.add "</cp:coreProperties>"
+
+proc appPropertiesXml*(p: XlDocProperties): string =
+  ## `docProps/app.xml` content.
+  let app = if p.application.len > 0: p.application else: "xl"
+  result = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" &
+    "<Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/extended-properties\">" &
+    "<Application>" & xmlEscape(app) & "</Application>"
+  if p.company.len > 0:
+    result.add "<Company>" & xmlEscape(p.company) & "</Company>"
+  result.add "</Properties>"
+
+proc customPropertiesXml*(p: XlDocProperties): string =
+  ## `docProps/custom.xml` content, or "" when there are no custom properties.
+  if p.custom.len == 0: return ""
+  const fmtid = "{D5CDD505-2E9C-101B-9397-08002B2CF9AE}"
+  result = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" &
+    "<Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/custom-properties\"" &
+    " xmlns:vt=\"http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes\">"
+  for i, item in p.custom:
+    let tag = case item.kind
+      of xcpText: "lpwstr"
+      of xcpNumber: "r8"
+      of xcpBoolean: "bool"
+      of xcpDate: "date"
+    result.add "<property fmtid=\"" & fmtid & "\" pid=\"" & $(i + 2) &
+      "\" name=\"" & xmlEscape(item.name) & "\"><vt:" & tag & ">" &
+      xmlEscape(item.value) & "</vt:" & tag & "></property>"
+  result.add "</Properties>"
+
+# ----------------------------------------------------------------------------
+# Protection
+# ----------------------------------------------------------------------------
+
+type
+  XlSheetProtectionSpec* = object
+    ## `<sheetProtection>` attributes. `use* = true` writes the `=1` flag; the
+    ## operation flags are only written when `lockedExceptions` is non-empty,
+    ## matching Excel (absent flags default to "protected").
+    sheet*: bool
+      ## Protect the sheet (`sheet="1"`).
+    objects*, scenarios*: bool
+    formatCells*, formatColumns*, formatRows*: bool
+    insertColumns*, insertRows*, insertHyperlinks*: bool
+    deleteColumns*, deleteRows*: bool
+    sort*, autoFilter*, pivotTables*: bool
+    selectLockedCells*, selectUnlockedCells*: bool
+      ## When true, selecting is allowed (`=0` is *not* written; Excel writes the
+      ## attribute only to grant the permission, so these are inverted below).
+    password*: string
+      ## Legacy XOR hash (hex) or "" for none.
+    algorithmName*, hashValue*, saltValue*: string
+      ## Modern SHA protection fields, or "".
+    spinCount*: int
+      ## Modern spin count; 0 omits it.
+
+proc sheetProtectionXml*(p: XlSheetProtectionSpec): string =
+  ## `<sheetProtection .../>`, or "" when the sheet is not protected.
+  if not p.sheet and p.password.len == 0 and p.hashValue.len == 0:
+    return ""
+  result = "<sheetProtection sheet=\"1\""
+  template flag(name: string, v: bool) =
+    if v: result.add " " & name & "=\"1\""
+  flag("objects", p.objects)
+  flag("scenarios", p.scenarios)
+  if p.formatCells: result.add " formatCells=\"0\""
+  if p.formatColumns: result.add " formatColumns=\"0\""
+  if p.formatRows: result.add " formatRows=\"0\""
+  if p.insertColumns: result.add " insertColumns=\"0\""
+  if p.insertRows: result.add " insertRows=\"0\""
+  if p.insertHyperlinks: result.add " insertHyperlinks=\"0\""
+  if p.deleteColumns: result.add " deleteColumns=\"0\""
+  if p.deleteRows: result.add " deleteRows=\"0\""
+  if p.sort: result.add " sort=\"0\""
+  if p.autoFilter: result.add " autoFilter=\"0\""
+  if p.pivotTables: result.add " pivotTables=\"0\""
+  if p.selectLockedCells: result.add " selectLockedCells=\"0\""
+  if p.selectUnlockedCells: result.add " selectUnlockedCells=\"0\""
+  if p.password.len > 0:
+    result.add " password=\"" & p.password & "\""
+  if p.hashValue.len > 0:
+    result.add " algorithmName=\"" & p.algorithmName & "\" hashValue=\"" &
+      p.hashValue & "\" saltValue=\"" & p.saltValue & "\" spinCount=\"" &
+      $p.spinCount & "\""
+  result.add "/>"
+
+type
+  XlWorkbookProtectionSpec* = object
+    ## `<workbookProtection>` attributes.
+    lockStructure*, lockWindows*: bool
+    password*: string
+    algorithmName*, hashValue*, saltValue*: string
+    spinCount*: int
+
+proc workbookProtectionXml*(p: XlWorkbookProtectionSpec): string =
+  ## `<workbookProtection .../>`, or "" when nothing is protected.
+  if not p.lockStructure and not p.lockWindows and p.password.len == 0 and
+     p.hashValue.len == 0:
+    return ""
+  result = "<workbookProtection"
+  if p.lockStructure: result.add " lockStructure=\"1\""
+  if p.lockWindows: result.add " lockWindows=\"1\""
+  if p.password.len > 0: result.add " workbookPassword=\"" & p.password & "\""
+  if p.hashValue.len > 0:
+    result.add " workbookAlgorithmName=\"" & p.algorithmName &
+      "\" workbookHashValue=\"" & p.hashValue &
+      "\" workbookSaltValue=\"" & p.saltValue &
+      "\" workbookSpinCount=\"" & $p.spinCount & "\""
+  result.add "/>"
