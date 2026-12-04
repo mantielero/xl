@@ -130,6 +130,18 @@ wbv.save(pv)
 wbv.close()
 removeFile(pv)
 
+# Tables, comments and images (phase 4 block 5b).
+let wbx = newWorkbook()
+let wsx = wbx.active
+wsx.append("A", "B")
+wsx.append("1", "2")
+wsx.addTable("A1:B2", "T", ["A", "B"])
+wsx["A1"].addComment("note")
+let px = absolutePath("features.xlsx")
+wbx.save(px)
+wbx.close()
+removeFile(px)
+
 when defined(xlApiV2Full):
   discard
     # Full surface.

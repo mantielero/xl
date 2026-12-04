@@ -694,3 +694,53 @@ proc addTable*(sheet: Sheet, reference, name: string,
     showRowStripes: showRowStripes)
   bs.document.tables.add spec
   bs.dirty = true
+
+# ----------------------------------------------------------------------------
+# Comments (legacy notes)
+# ----------------------------------------------------------------------------
+
+proc addComment*(cell: Cell, text: string, author = "Author") =
+  ## Attach a legacy note to `cell`. The comments and VML parts are created on
+  ## save together with the `<legacyDrawing>` reference.
+  let sheet = cell.sheet
+  let bs = sheet.ensureSheet()
+  var spec = XlCommentSpec(reference: cellRef((cell.row - 1, cell.col - 1)),
+                           author: author, text: text)
+  bs.document.comments.add spec
+  bs.dirty = true
+
+# ----------------------------------------------------------------------------
+# Images
+# ----------------------------------------------------------------------------
+
+proc addImage*(sheet: Sheet, cell: Cell, data: string,
+               width = 0'i64, height = 0'i64, name = "",
+               description = "") =
+  ## Anchor a picture to the top-left of `cell` with a one-cell anchor.
+  ##
+  ## `width`/`height` are EMU extents; 0 derives them from the image header at
+  ## 96 DPI. The drawing, media and relationship parts are created on save.
+  let bs = sheet.ensureSheet()
+  var spec = XlImageSpec(data: data, name: name, description: description,
+    fromRow: cell.row - 1, fromCol: cell.col - 1,
+    width: width, height: height)
+  bs.document.images.add spec
+  bs.dirty = true
+
+proc addImage*(sheet: Sheet, at: string, data: string,
+               width = 0'i64, height = 0'i64, name = "",
+               description = "") =
+  ## Anchor a picture to the cell named by `at` (e.g. `"B2"`).
+  var row, col: int
+  # Parse a plain A1 reference.
+  var i = 0
+  var c = 0
+  while i < at.len and at[i] in {'A' .. 'Z'}:
+    c = c * 26 + (ord(at[i]) - ord('A') + 1)
+    inc i
+  var r = 0
+  while i < at.len and at[i] in {'0' .. '9'}:
+    r = r * 10 + (ord(at[i]) - ord('0'))
+    inc i
+  sheet.addImage(Cell(sheet: sheet, row: r, col: c), data, width, height,
+                 name, description)

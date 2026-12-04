@@ -23,6 +23,9 @@ import ../xmlio/tokenizer
 import ../writer/numbers
 import ./model
 
+const DocumentRelationshipsUri =
+  "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+
 export model, features
 
 type
@@ -72,6 +75,14 @@ type
       ## Conditional-formatting blocks (written as `<conditionalFormatting>`).
     tables*: seq[XlTableSpec]
       ## Worksheet tables (written as `<tableParts>`).
+    comments*: seq[XlCommentSpec]
+      ## Legacy notes (written as a comments part + `<legacyDrawing>`).
+    legacyRId*: string
+      ## Relationship id assigned to the VML drawing for `<legacyDrawing>`.
+    images*: seq[XlImageSpec]
+      ## Pictures (written as a drawing part + `<drawing>`).
+    drawingRId*: string
+      ## Relationship id assigned to the drawing part for `<drawing>`.
     hasSheetViews*: bool
       ## The original prefix already contains `<sheetViews>`.
     hasCols*: bool
@@ -561,6 +572,14 @@ proc serialize*(doc: XlSheetDocument): string =
       result.add conditionalFormattingXml(cfBlock.sqref, cfBlock.rules)
   if doc.validations.len > 0 and not doc.suffix.contains("<dataValidations"):
     result.add dataValidationsXml(doc.validations)
+  if doc.images.len > 0 and doc.drawingRId.len > 0 and
+     not doc.suffix.contains("<drawing "):
+    result.add "<drawing r:id=\"" & doc.drawingRId &
+      "\" xmlns:r=\"" & DocumentRelationshipsUri & "\"/>"
+  if doc.comments.len > 0 and doc.legacyRId.len > 0 and
+     not doc.suffix.contains("<legacyDrawing"):
+    result.add "<legacyDrawing r:id=\"" & doc.legacyRId &
+      "\" xmlns:r=\"" & DocumentRelationshipsUri & "\"/>"
   if doc.tables.len > 0 and not doc.suffix.contains("<tableParts"):
     result.add tablePartsXml(doc.tables)
   result.add doc.suffix

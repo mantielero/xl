@@ -18,6 +18,7 @@ import ../opc
 import ../writer/styles as writerStyles
 import ./styletable
 import ./sheetxml
+import ../features/imagedims
 
 export opc, sheetxml
 
@@ -51,6 +52,12 @@ type
       ## True when this document came from `newWorkbook` (styles are serialized).
     tableCount*: int
       ## Number of `tableN.xml` parts assigned so far in this document.
+    commentCount*: int
+      ## Number of comment parts assigned so far in this document.
+    drawingCount*: int
+      ## Number of drawing parts assigned so far in this document.
+    mediaCount*: int
+      ## Number of media parts assigned so far in this document.
 
 proc sheetPartNames(pkg: XlOpcPackage): seq[tuple[name, rid: string]] =
   ## Worksheet `(name, r:id)` pairs in workbook order.
@@ -119,6 +126,33 @@ proc markEdited*(sheet: XlBookSheet) =
   ## Record that the sheet was changed and must be rewritten on save.
   sheet.dirty = true
 
+proc materializeImages(book: XlWorkbookDocument, sheet: XlBookSheet) =
+  ## Write media + drawing parts for a sheet's images and add the `<drawing>`
+  ## relationship.
+  const rels = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+  const drawingCt = "application/vnd.openxmlformats-officedocument.drawing+xml"
+  var anchors: seq[(XlImageSpec, tuple[w, h: int64])]
+  var relPairs: seq[(string, string)]
+  for image in sheet.document.images.mitems:
+    let ext = imageExtension(image.data)
+    book.mediaCount = book.mediaCount + 1
+    image.mediaPart = "xl/media/image" & $book.mediaCount & "." & ext
+    discard book.pkg.addPart(image.mediaPart, imageContentType(ext), image.data)
+    image.mediaRelId = "rId" & $(anchors.len + 1)
+    var size = imageSize(image.data)
+    let extent = imageExtent(image.width, image.height, size.width, size.height)
+    anchors.add (image, extent)
+    relPairs.add (image.mediaPart, image.mediaRelId)
+  book.drawingCount = book.drawingCount + 1
+  let n = book.drawingCount
+  let drawingPart = "xl/drawings/drawing" & $n & ".xml"
+  discard book.pkg.addPart(drawingPart, drawingCt, imageDrawingXml(anchors))
+  discard book.pkg.addPart("xl/drawings/_rels/drawing" & $n & ".xml.rels",
+    "application/vnd.openxmlformats-package.relationships+xml",
+    imageDrawingRelsXml(relPairs))
+  sheet.document.drawingRId = book.pkg.addRelationship(sheet.partName,
+    rels & "/drawing", "../drawings/drawing" & $n & ".xml")
+
 proc saveWorkbookDocument*(book: XlWorkbookDocument, path = "") =
   ## Save the package, rewriting only edited sheets.
   ##
@@ -131,6 +165,22 @@ proc saveWorkbookDocument*(book: XlWorkbookDocument, path = "") =
     if sheet.dirty:
       # Materialize any tables: write tableN.xml parts and add the sheet
       # relationship so `<tableParts r:id>` resolves.
+      if sheet.document.images.len > 0 and sheet.document.drawingRId.len == 0:
+        book.materializeImages(sheet)
+      if sheet.document.comments.len > 0 and sheet.document.legacyRId.len == 0:
+        let n = book.commentCount + 1
+        book.commentCount = n
+        const rels = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+        const commentsCt = "application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml"
+        const vmlCt = "application/vnd.openxmlformats-officedocument.vmlDrawing"
+        discard book.pkg.addPart("xl/comments" & $n & ".xml", commentsCt,
+                                 commentsXml(sheet.document.comments))
+        discard book.pkg.addPart("xl/drawings/vmlDrawing" & $n & ".vml", vmlCt,
+                                 vmlDrawingXml(sheet.document.comments))
+        discard book.pkg.addRelationship(sheet.partName, rels & "/comments",
+          "../comments" & $n & ".xml")
+        sheet.document.legacyRId = book.pkg.addRelationship(sheet.partName,
+          rels & "/vmlDrawing", "../drawings/vmlDrawing" & $n & ".vml")
       for table in sheet.document.tables.mitems:
         if table.partName.len == 0:
           let n = book.tableCount + 1

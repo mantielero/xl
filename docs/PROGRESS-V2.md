@@ -68,8 +68,13 @@ after each gate.
       overrides preserving PartName case, new `.rels`); `addTable` writes
       `tableN.xml`, the sheet relationship, the content-type override and
       `<tableParts>` on save. Tests: `tests/unit/tbooktables.nim`.
-      Next: block 5b-2 (comments, images), block 6 (document/protection),
-      block 7 (containers).
+      **block 5b-2 (comments + images) done** — `addComment` writes a
+      `commentsN.xml` part, a `vmlDrawingN.vml` note shape and `<legacyDrawing>`
+      plus the sheet relationships/content types; `addImage` writes
+      `xl/media/imageN.ext`, a `drawingN.xml` with a one-cell anchor (EMU extents
+      from the header at 96 DPI or explicit), the drawing rels and `<drawing>`.
+      Tests: `tests/unit/tbookcomments.nim`.
+      Next: block 6 (document/protection), block 7 (containers).
 - [ ] Phase 5 — migrate tests, examples, CLI and docs
 - [ ] Phase 6 — delete `legacy`
 - [ ] Phase 7 — rebuild CI
@@ -107,3 +112,4 @@ after each gate.
 | 2026-12-03 | phase 4·4 | ok | ok | – | insert/delete rows and cols with formula rewriting; tbookedit |
 | 2026-12-03 | phase 4·5a | ok | ok | – | data validation + conditional formatting; tbookvalidation, tbookcf |
 | 2026-12-03 | phase 4·5b-1 | ok | ok | – | OPC add-part + worksheet tables; tbooktables |
+| 2026-12-03 | phase 4·5b-2 | ok | ok | – | comments (notes+VML) and one-cell-anchor images; tbookcomments |

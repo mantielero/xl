@@ -11,6 +11,7 @@
 ## depending on the reader or writer. Formula text is `_xlfn.`-qualified the
 ## same way the streaming writer does it.
 
+import std/strutils
 import ../formula/future
 
 type
@@ -364,3 +365,187 @@ proc tablePartsXml*(specs: openArray[XlTableSpec]): string =
   for spec in specs:
     result.add "<tablePart r:id=\"" & spec.relationshipId & "\"/>"
   result.add "</tableParts>"
+
+# ----------------------------------------------------------------------------
+# Legacy comments (notes)
+# ----------------------------------------------------------------------------
+
+const
+  MainNs = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+  DocumentRelsNs = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+  VmlV = "urn:schemas-microsoft-com:vml"
+  VmlO = "urn:schemas-microsoft-com:office:office"
+  VmlX = "urn:schemas-microsoft-com:office:excel"
+
+type
+  XlCommentSpec* = object
+    ## One legacy note.
+    reference*: string
+      ## The A1 cell the note is attached to.
+    author*: string
+    text*: string
+
+proc commentPosition(reference: string): (int, int) =
+  ## Zero-based (row, col) for an A1 reference, or (-1, -1) if malformed.
+  var col = 0
+  var row = 0
+  var i = 0
+  while i < reference.len and reference[i] in {'A' .. 'Z'}:
+    col = col * 26 + (ord(reference[i]) - ord('A') + 1)
+    inc i
+  if i == 0 or i == reference.len:
+    return (-1, -1)
+  while i < reference.len and reference[i] in {'0' .. '9'}:
+    row = row * 10 + (ord(reference[i]) - ord('0'))
+    inc i
+  if i != reference.len or row < 1:
+    return (-1, -1)
+  (row - 1, col - 1)
+
+proc commentsXml*(items: openArray[XlCommentSpec]): string =
+  ## `xl/commentsN.xml` content for `items` (one dedicated author each).
+  result = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" &
+    "<comments xmlns=\"" & MainNs & "\"><authors>"
+  for item in items:
+    result.add "<author>"
+    result.addEscapedText(item.author)
+    result.add "</author>"
+  result.add "</authors><commentList>"
+  for i, item in items:
+    result.add "<comment ref=\"" & item.reference & "\" authorId=\"" & $i & "\">" &
+      "<text><t>"
+    result.addEscapedText(item.text)
+    result.add "</t></text></comment>"
+  result.add "</commentList></comments>"
+
+proc commentShapeXml(item: XlCommentSpec, index: int): string =
+  ## A default VML note shape for `item`.
+  let (row, col) = commentPosition(item.reference)
+  let left = 59.25 + 48.0 * float(col)
+  let top = max(1.5, 15.0 * float(row) - 7.5)
+  result = "<v:shape id=\"_x0000_s" & $(1026 + index) &
+    "\" type=\"#_x0000_t202\" style='position:absolute;margin-left:" &
+    $left & "pt;margin-top:" & $top &
+    "pt;width:108pt;height:59.25pt;z-index:" & $(index + 1) &
+    ";visibility:hidden' fillcolor=\"#ffffe1\" o:insetmode=\"auto\">" &
+    "<v:fill color2=\"#ffffe1\"/><v:shadow color=\"black\" obscured=\"t\"/>" &
+    "<v:path o:connecttype=\"none\"/><v:textbox " &
+    "style='mso-direction-alt:auto'><div style='text-align:left'></div>" &
+    "</v:textbox><x:ClientData ObjectType=\"Note\">" &
+    "<x:MoveWithCells/><x:SizeWithCells/><x:Anchor>" &
+    $(col + 1) & ", 15, " & $max(0, row - 1) & ", 2, " & $(col + 3) &
+    ", 31, " & $(row + 1) & ", 1</x:Anchor><x:AutoFill>False</x:AutoFill>" &
+    "<x:Row>" & $row & "</x:Row><x:Column>" & $col &
+    "</x:Column></x:ClientData></v:shape>"
+
+proc vmlDrawingXml*(items: openArray[XlCommentSpec]): string =
+  ## `xl/drawings/vmlDrawingN.vml` content for `items`.
+  result = "<xml xmlns:v=\"" & VmlV & "\"\n xmlns:o=\"" & VmlO &
+    "\"\n xmlns:x=\"" & VmlX & "\">\n" &
+    " <o:shapelayout v:ext=\"edit\">\n" &
+    "  <o:idmap v:ext=\"edit\" data=\"1\"/>\n" &
+    " </o:shapelayout><v:shapetype id=\"_x0000_t202\" " &
+    "coordsize=\"21600,21600\" o:spt=\"202\"\n" &
+    "  path=\"m,l,21600r21600,l21600,xe\">\n" &
+    "  <v:stroke joinstyle=\"miter\"/>\n" &
+    "  <v:path gradientshapeok=\"t\" o:connecttype=\"rect\"/>\n" &
+    " </v:shapetype>"
+  for i, item in items:
+    result.add commentShapeXml(item, i)
+  result.add "</xml>"
+
+# ----------------------------------------------------------------------------
+# Images
+# ----------------------------------------------------------------------------
+
+const
+  EmuPerPixel = 9525'i64
+  DrawingNs = "http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"
+  DrawingMlNs = "http://schemas.openxmlformats.org/drawingml/2006/main"
+  ImageRelsNs = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+
+type
+  XlImageSpec* = object
+    ## A picture anchored to one cell (one-cell anchor).
+    data*: string
+      ## Raw image bytes.
+    mediaPart*: string
+      ## Assigned `xl/media/imageN.ext` on save.
+    drawingPart*: string
+      ## Assigned `xl/drawings/drawingN.xml` on save.
+    mediaRelId*: string
+      ## Relationship id of the media inside the drawing part.
+    width*, height*: int64
+      ## EMU extents; 0 derives them from the image header.
+    fromCol*, fromRow*: int
+      ## Zero-based top-left cell.
+    fromColOffset*, fromRowOffset*: int64
+      ## EMU offsets within the top-left cell.
+    name*, description*: string
+
+proc imageExtension*(data: string): string =
+  ## Infer a media extension from the image signature.
+  if data.len >= 8 and data[0] == '\x89' and data[1] == 'P' and
+     data[2] == 'N' and data[3] == 'G':
+    return "png"
+  if data.len >= 2 and data[0] == '\xFF' and data[1] == '\xD8':
+    return "jpeg"
+  if data.len >= 4 and data[0] == 'G' and data[1] == 'I' and data[2] == 'F':
+    return "gif"
+  if data.len >= 2 and data[0] == 'B' and data[1] == 'M':
+    return "bmp"
+  "png"
+
+proc imageContentType*(ext: string): string =
+  case ext
+  of "png": "image/png"
+  of "jpeg", "jpg": "image/jpeg"
+  of "gif": "image/gif"
+  of "bmp": "image/bmp"
+  else: "image/png"
+
+proc imageExtent*(extentW, extentH: int64;
+                 pixelW, pixelH: int): tuple[w, h: int64] =
+  ## Explicit EMU extents, or derived from pixel size at 96 DPI.
+  if extentW > 0 and extentH > 0:
+    return (extentW, extentH)
+  (int64(pixelW) * EmuPerPixel, int64(pixelH) * EmuPerPixel)
+
+proc imageAnchorXml(spec: XlImageSpec, id: int,
+                    extent: tuple[w, h: int64]): string =
+  ## One `<xdr:oneCellAnchor>` for `spec`.
+  let name = if spec.name.len > 0: spec.name else: "Picture " & $id
+  result = "<xdr:oneCellAnchor>" &
+    "<xdr:from><xdr:col>" & $spec.fromCol & "</xdr:col><xdr:colOff>" &
+    $spec.fromColOffset & "</xdr:colOff><xdr:row>" & $spec.fromRow &
+    "</xdr:row><xdr:rowOff>" & $spec.fromRowOffset & "</xdr:rowOff></xdr:from>" &
+    "<xdr:ext cx=\"" & $extent.w & "\" cy=\"" & $extent.h & "\"/>" &
+    "<xdr:pic><xdr:nvPicPr><xdr:cNvPr id=\"" & $id & "\" name=\"" & name & "\""
+  if spec.description.len > 0:
+    result.add " descr=\"" & spec.description & "\""
+  result.add "/><xdr:cNvPicPr><a:picLocks noChangeAspect=\"1\"/>" &
+    "</xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"" &
+    spec.mediaRelId & "\"/><a:stretch><a:fillRect/></a:stretch>" &
+    "</xdr:blipFill><xdr:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"" &
+    $extent.w & "\" cy=\"" & $extent.h & "\"/></a:xfrm>" &
+    "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>" &
+    "<xdr:clientData/></xdr:oneCellAnchor>"
+
+proc imageDrawingXml*(items: openArray[(XlImageSpec, tuple[w, h: int64])]): string =
+  ## `xl/drawings/drawingN.xml` content for a set of pictures.
+  result = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" &
+    "<xdr:wsDr xmlns:xdr=\"" & DrawingNs & "\" xmlns:a=\"" & DrawingMlNs &
+    "\" xmlns:r=\"" & ImageRelsNs & "\">"
+  for i, item in items:
+    result.add imageAnchorXml(item[0], i + 2, item[1])
+  result.add "</xdr:wsDr>"
+
+proc imageDrawingRelsXml*(items: openArray[(string, string)]): string =
+  ## `xl/drawings/_rels/drawingN.xml.rels` for `(mediaPart, relId)` pairs.
+  result = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" &
+    "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+  for item in items:
+    let target = "../media/" & item[0][item[0].rfind('/') + 1 .. ^1]
+    result.add "<Relationship Id=\"" & item[1] & "\" Type=\"" & ImageRelsNs &
+      "/image\" Target=\"" & target & "\"/>"
+  result.add "</Relationships>"
