@@ -17,7 +17,6 @@
 
 import std/[algorithm, math, os, sequtils, strutils, tables]
 import ../src/xl/reader
-import ../src/xl/core/errors
 
 type
   XlCliResult* = object

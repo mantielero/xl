@@ -372,7 +372,7 @@ proc freeze*(wb: Workbook, rows = 0, cols = 0) =
 type
   Style* = object
     ## An immutable cell style, combinable with `+`.
-    raw: XlStyle
+    raw*: XlStyle
 
 proc style*(bold = false, italic = false, size = 0.0,
             fill = "", color = "", numFmt = ""): Style =

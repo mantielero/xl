@@ -6,27 +6,29 @@
 #====================================================================
 
 # Example source: https://xlsxwriter.readthedocs.io/example_hyperlink.html
+#
+# Simplification: the v2 facade does not yet expose hyperlink targets, so the
+# URL is written as text and styled like a link.
 
-import xl
+import xl/book/bookapi
+import xl/core/style
 
-const RedFont = XlFont(
-  color: XlColor(rgb: "ff0000"),
-  bold: true,
-  underline: "single",
-  size: 12.0
-)
+let redLink = Style(raw: XlStyle(font: XlFont(
+  color: some(XlColor(rgb: some("ff0000"))),
+  bold: some(true),
+  underline: some("single"),
+  size: some(12.0))))
 
-var workbook = newWorkbook()
-var sheet = workbook.add("Hyperlink")
+var workbook = newWorkbook("Hyperlink")
+let sheet = workbook.active
 
-sheet.col(0).width = 30
+sheet.col(1).width = 30
 
-sheet["A1"].hyperlink = "https://nim-lang.org/"
-sheet["A1"].value = "Nim Homepage"
-sheet["A1"].font = RedFont
+sheet["A1"] = "https://nim-lang.org/"
+sheet["A1"].style = redLink
 
-sheet["A3"].hyperlink = "https://www.google.com/"
-sheet["A3"].value = "Google"
-sheet["A3"].font = RedFont
+sheet["A3"] = "https://www.google.com/"
+sheet["A3"].style = redLink
 
 workbook.save("hyperlink.xlsx")
+workbook.close()

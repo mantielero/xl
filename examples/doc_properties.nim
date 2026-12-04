@@ -7,12 +7,12 @@
 
 # Example source: https://xlsxwriter.readthedocs.io/example_doc_properties.html
 
-import xl, times
+import std/times
+import xl/book/bookapi
 
-var workbook = newWorkbook()
-var sheet = workbook.add("Properties")
+var workbook = newWorkbook("Properties")
 
-workbook.properties = XlProperties(
+workbook.setProperties(XlDocProperties(
   title: "This is an example spreadsheet",
   subject: "With document properties",
   creator: "Xl",
@@ -21,14 +21,12 @@ workbook.properties = XlProperties(
   lastModifiedBy: "Xl",
   created: $now(),
   modified: $now(),
-  category: "Example spreadsheets",
-  contentStatus: "Nim",
-  application: "Microsoft Excel",
-  manager: "Who?",
   company: "https://nim-lang.org/"
-)
+))
 
-sheet.col(0).width = 70
-sheet.cell("A1").value = "Select 'Workbook Properties' to see properties."
+let sheet = workbook.active
+sheet.col(1).width = 70
+sheet["A1"] = "Select 'Workbook Properties' to see properties."
 
 workbook.save("doc_properties.xlsx")
+workbook.close()

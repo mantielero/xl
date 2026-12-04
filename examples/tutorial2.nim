@@ -7,7 +7,11 @@
 
 # Example source: https://xlsxwriter.readthedocs.io/tutorial01.html
 
-import xl
+# Simplification: the legacy `collection()` object does not exist in the v2
+# API, so the bold/money formats are applied directly to the cells they cover.
+
+import xl/book/bookapi
+import xl/core/style
 
 # Some data we want to write to the worksheet.
 const expenses = {
@@ -18,36 +22,33 @@ const expenses = {
 }
 
 # Create a workbook and add a worksheet.
-var workbook = newWorkbook()
-var sheet = workbook.add("Tutorial2")
+var workbook = newWorkbook("Tutorial2")
+let sheet = workbook.active
 
-# Create empty collections.
-var bold = sheet.collection()
-var money = sheet.collection()
+# Formats used by the cells below.
+let bold = style(bold = true)
+let money = style(numFmt = "$#,##0")
 
-# Write some data headers. `[]` is syntactic sugar of cell in sheet.
-sheet["A1"].value = "Item"
-sheet["B1"].value = "Cost"
-bold.add sheet.range("A1:B1")
+# Write some data headers. `[]` is syntactic sugar of a cell in a sheet.
+sheet["A1"] = "Item"
+sheet["B1"] = "Cost"
+sheet.range("A1:B1").style = bold
 
 # Start from the first cell below the headers.
-var row = 1
+var row = 2
 
 # Iterate over the data and write it out row by row.
 for (item, cost) in expenses:
-  sheet[row, 0].value = item
-  sheet[row, 1].value = cost
-  money.add (row, 1)
-  row.inc
+  sheet[row, 1] = item
+  sheet[row, 2] = cost
+  sheet[row, 2].style = money
+  inc row
 
 # Write a total using a formula (without prefix "=").
-sheet[row, 0].value = "Total"
-sheet[row, 1].formula = "SUM(B2:B5)"
-bold.add (row, 0)
-money.add (row, 1)
-
-# Set styles to cells in collections.
-bold.font = XlFont(bold: true)
-money.numFmt = XlNumFmt(code: "$#,##0")
+sheet[row, 1] = "Total"
+sheet[row, 2].formula = "SUM(B2:B5)"
+sheet[row, 1].style = bold
+sheet[row, 2].style = money
 
 workbook.save("tutorial2.xlsx")
+workbook.close()

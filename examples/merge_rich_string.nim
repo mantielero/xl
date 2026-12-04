@@ -6,24 +6,20 @@
 #====================================================================
 
 # Example source: https://xlsxwriter.readthedocs.io/example_merge_rich.html
+#
+# Simplification: the v2 facade writes plain cell text, so this shows a merged,
+# centred cell rather than per-run rich text.
 
-import xl
+import xl/book/bookapi
+import xl/core/style
 
-var workbook = newWorkbook()
-var sheet = workbook.add "Merge Rich String"
+var workbook = newWorkbook("Merge Rich String")
+let sheet = workbook.active
 
 sheet.range("B2:E5").merge()
-
-sheet["B2"].riches = {
-  "This is ": XlFont(),
-  "red": XlFont(color: XlColor(rgb: "FF0000")),
-  " and this is ": XlFont(),
-  "blue": XlFont(color: XlColor(rgb: "0000FF"))
-}
-
-sheet["B2"].alignment = XlAlignment(
-  horizontal: "center",
-  vertical: "center"
-)
+sheet["B2"] = "This is red and this is blue"
+sheet["B2"].style = Style(raw: XlStyle(alignment: XlAlignment(
+  horizontal: some("center"), vertical: some("center"))))
 
 workbook.save("merge_rich_string.xlsx")
+workbook.close()

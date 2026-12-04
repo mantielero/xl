@@ -7,44 +7,45 @@
 
 # Example source: https://www.gemboxsoftware.com/spreadsheet/examples/c-sharp-excel-range/204
 
-import xl
+# Simplification: the v2 facade has no per-range border/outline styling
+# (`sheet.range(...).outline = ...`), so only the range bounds are shown here.
+
+import xl/book/bookapi
 import std/strformat
 
-var workbook = newWorkbook()
-var sheet = workbook.add("Referencing")
+var workbook = newWorkbook("Referencing")
+let sheet = workbook.active
 
 # Adjust the column width.
-for i in 0..<1024:
+for i in 1..1024:
   sheet.col(i).width = 10
 
-# Referencing cells from sheet using cell names and indexes.
-sheet.cell("A1").value = "Cell A1."
-sheet.cell(1, 0).value = "Cell in 2nd row and 1st column [A2]."
+# Referencing cells from the sheet using cell names and (1-based) indexes.
+sheet["A1"] = "Cell A1."
+sheet[2, 1] = "Cell in 2nd row and 1st column [A2]."
 
-# Referencing cells from row using cell names and indexes.
-sheet.row("4").cell("B").value = "Cell in row 4 and column B [B4].";
-sheet.row(4).cell(1).value = "Cell in 5th row and 2nd column [B5].";
+# Referencing cells by row and column index.
+sheet[4, 2] = "Cell in row 4 and column B [B4]."
+sheet[5, 2] = "Cell in 5th row and 2nd column [B5]."
 
-# Referencing cells from column using cell names and indexes.
-sheet.col("C").cell("7").value = "Cell in column C and row 7 [C7].";
-sheet.col(2).cell(7).value = "Cell in 3rd column and 8th row [C8].";
+# Referencing cells by column letter/index together with a row number.
+sheet[7, 3] = "Cell in column C and row 7 [C7]."
+sheet[8, 3] = "Cell in 3rd column and 8th row [C8]."
 
-# Referencing cell range using A1 notation [G2:N12].
+# Referencing a cell range using A1 notation [G2:N12].
 var r = sheet.range("G2:N12")
-r[0].value = &"From {r.first.name} to {r.last.name}"
-r[1, 0].value = &"From ({r.first.row}, {r.first.col}) to ({r.last.row}, {r.last.col})"
-r.outline = XlSide(style: "thick", color: XlColor(rgb: "FF0000"))
+sheet["G2"] = &"Range {r.refText}: rows {r.firstRow}..{r.lastRow}, " &
+  &"columns {r.firstCol}..{r.lastCol}"
 
-# Referencing cell range using absolute position [I5:M11].
-r = sheet.range((4, 8), (10, 12))
-r[0].value = &"From {r.first.name} to {r.last.name}"
-r[1, 0].value = &"From ({r.first.row}, {r.first.col}) to ({r.last.row}, {r.last.col})"
-r.outline = XlSide(style: "medium", color: XlColor(rgb: "00B050"))
+# Referencing another cell range built from its bounds [I5:M11].
+r = sheet.range("I5:M11")
+sheet["I5"] = &"Range {r.refText}: rows {r.firstRow}..{r.lastRow}, " &
+  &"columns {r.firstCol}..{r.lastCol}"
 
-# Referencing cell range using relative position [K8:L9].
-r = sheet.range("K8".rc, "L9".rc)
-r[0].value = &"From {r.first.name} to {r.last.name}"
-r[1, 0].value = &"From ({r.first.row}, {r.first.col}) to ({r.last.row}, {r.last.col})"
-r.outline = XlSide(style: "thin", color: XlColor(rgb: "0070C0"))
+# Referencing a small cell range [K8:L9].
+r = sheet.range("K8:L9")
+sheet["K8"] = &"Range {r.refText}: rows {r.firstRow}..{r.lastRow}, " &
+  &"columns {r.firstCol}..{r.lastCol}"
 
 workbook.save("cell_referencing.xlsx")
+workbook.close()

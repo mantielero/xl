@@ -7,121 +7,133 @@
 
 # Example source: https://www.gemboxsoftware.com/spreadsheet/examples/c-sharp-vb-net-excel-style-formatting/202
 
-import xl
+import xl/book/bookapi
+import xl/core/style
 
-var workbook = newWorkbook()
-var sheet = workbook.add("Styles")
+var workbook = newWorkbook("Styles")
+let sheet = workbook.active
 
-sheet.col(0).width = 30
-sheet.col(1).width = 35
+sheet.col(1).width = 30
+sheet.col(2).width = 35
 
-sheet[0, 0].value = "Style"
-sheet[0, 1].value = "Result"
+# Header row.
+sheet["A1"] = "Style"
+sheet["B1"] = "Result"
+let headerStyle = Style(raw: XlStyle(
+  font: XlFont(size: some(15.0), bold: some(true),
+               color: some(XlColor(rgb: some("44546A")))),
+  border: XlBorder(bottom: some(XlSide(style: some("thick"),
+                                       color: some(XlColor(rgb: some("4472C4"))))))))
+sheet["A1"].style = headerStyle
+sheet["B1"].style = headerStyle
 
-sheet.row(0).style = XlStyle(
-  font: XlFont(size: 15.0, bold: true, color: XlColor(rgb: "44546A")),
-  border: XlBorder(bottom: XlSide(style: "thick", color: XlColor(rgb: "4472C4")))
-)
+proc setRow(row: int, label: string) =
+  sheet[row, 1] = label
 
-var row = 0
+var row = 2
 
-var side = XlSide(style: "thin", color: XlColor(rgb: "FC0101"))
-row.inc(2)
-sheet[row, 0].value = "border"
-sheet[row, 1].border = XlBorder(
-  left: side, right: side, top: side, bottom: side, diagonal: side,
-  diagonalUp: true, diagonalDown: true
-)
+let side = XlSide(style: some("thin"), color: some(XlColor(rgb: some("FC0101"))))
+setRow(row, "border")
+sheet[row, 2].style = Style(raw: XlStyle(border: XlBorder(
+  left: some(side), right: some(side), top: some(side), bottom: some(side),
+  diagonal: some(side), diagonalUp: some(true), diagonalDown: some(true))))
 
-row.inc(2)
-sheet[row, 0].value = "fill.patternFill"
-sheet[row, 1].fill = XlFill(
-  patternFill: XlPattern(
-    patternType: "lightGrid",
-    fgColor: XlColor(rgb: "FF00B050"),
-    bgColor: XlColor(rgb: "FFFFFF00")
-  )
-)
+row += 2
+setRow(row, "fill.patternFill")
+sheet[row, 2].style = Style(raw: XlStyle(fill: XlFill(patternFill: some(
+  XlPattern(patternType: some("lightGrid"),
+            fgColor: some(XlColor(rgb: some("FF00B050"))),
+            bgColor: some(XlColor(rgb: some("FFFFFF00"))))))))
 
-row.inc(2)
-sheet[row, 0].value = "font.color"
-sheet[row, 1].font = XlFont(color: XlColor(rgb: "0070C0"))
-sheet[row, 1].value = "XlColor(rgb: \"0070C0\")"
+row += 2
+setRow(row, "font.color")
+sheet[row, 2] = "XlColor(rgb: 0070C0)"
+sheet[row, 2].style = Style(raw: XlStyle(font: XlFont(
+  color: some(XlColor(rgb: some("0070C0"))))))
 
-row.inc(2)
-sheet[row, 0].value = "font.italic"
-sheet[row, 1].font = XlFont(italic: true)
-sheet[row, 1].value = "true"
+row += 2
+setRow(row, "font.italic")
+sheet[row, 2] = "true"
+sheet[row, 2].style = style(italic = true)
 
-row.inc(2)
-sheet[row, 0].value = "font.name"
-sheet[row, 1].font = XlFont(name: "Comic Sans MS")
-sheet[row, 1].value = "Comic Sans MS"
+row += 2
+setRow(row, "font.name")
+sheet[row, 2] = "Comic Sans MS"
+sheet[row, 2].style = Style(raw: XlStyle(font: XlFont(name: some("Comic Sans MS"))))
 
-row.inc(2)
-sheet[row, 0].value = "font.vertAlign"
-sheet[row, 1].font = XlFont(vertAlign: "superscript")
-sheet[row, 1].value = "superscript"
+row += 2
+setRow(row, "font.vertAlign")
+sheet[row, 2] = "superscript"
+sheet[row, 2].style = Style(raw: XlStyle(font: XlFont(
+  vertAlign: some("superscript"))))
 
-row.inc(2)
-sheet[row, 0].value = "font.size"
-sheet[row, 1].font = XlFont(size: 18.0)
-sheet[row, 1].value = "18.0"
+row += 2
+setRow(row, "font.size")
+sheet[row, 2] = "18.0"
+sheet[row, 2].style = style(size = 18.0)
 
-row.inc(2)
-sheet[row, 0].value = "font.strike"
-sheet[row, 1].font = XlFont(strike: true)
-sheet[row, 1].value = "true"
+row += 2
+setRow(row, "font.strike")
+sheet[row, 2] = "true"
+sheet[row, 2].style = Style(raw: XlStyle(font: XlFont(strike: some(true))))
 
-row.inc(2)
-sheet[row, 0].value = "font.underline"
-sheet[row, 1].font = XlFont(underline: "double")
-sheet[row, 1].value = "double"
+row += 2
+setRow(row, "font.underline")
+sheet[row, 2] = "double"
+sheet[row, 2].style = Style(raw: XlStyle(font: XlFont(underline: some("double"))))
 
-row.inc(2)
-sheet[row, 0].value = "font.bold"
-sheet[row, 1].font = XlFont(bold: true)
-sheet[row, 1].value = "true"
+row += 2
+setRow(row, "font.bold")
+sheet[row, 2] = "true"
+sheet[row, 2].style = style(bold = true)
 
-row.inc(2)
-sheet[row, 0].value = "alignment.horizontal"
-sheet[row, 1].alignment = XlAlignment(horizontal: "center")
-sheet[row, 1].value = "center"
+row += 2
+setRow(row, "alignment.horizontal")
+sheet[row, 2] = "center"
+sheet[row, 2].style = Style(raw: XlStyle(alignment: XlAlignment(
+  horizontal: some("center"))))
 
-row.inc(2)
-sheet[row, 0].value = "alignment.indent"
-sheet[row, 1].alignment = XlAlignment(indent: 5)
-sheet[row, 1].value = "five"
+row += 2
+setRow(row, "alignment.indent")
+sheet[row, 2] = "five"
+sheet[row, 2].style = Style(raw: XlStyle(alignment: XlAlignment(indent: some(5))))
 
-row.inc(2)
-sheet[row, 0].value = "alignment.verticalText"
-sheet[row, 1].alignment = XlAlignment(verticalText: true)
-sheet[row, 1].value = "true"
+row += 2
+setRow(row, "alignment.verticalText")
+sheet[row, 2] = "true"
+sheet[row, 2].style = Style(raw: XlStyle(alignment: XlAlignment(
+  verticalText: some(true))))
 
-row.inc(2)
-sheet[row, 0].value = "numFmt.code"
-sheet[row, 1].numFmt = XlNumFmt(code: "#.##0,00 [$Krakozhian Money Units]")
-sheet[row, 1].value = 1234
+row += 2
+setRow(row, "numFmt.code")
+sheet[row, 2] = 1234
+sheet[row, 2].style = style(numFmt = "#.##0,00 [$Krakozhian Money Units]")
 
-row.inc(2)
-sheet[row, 0].value = "alignment.textRotation"
-sheet[row, 1].alignment = XlAlignment(textRotation: 35)
-sheet[row, 1].value = "35 degrees up"
+row += 2
+setRow(row, "alignment.textRotation")
+sheet[row, 2] = "35 degrees up"
+sheet[row, 2].style = Style(raw: XlStyle(alignment: XlAlignment(
+  textRotation: some(35))))
 
-row.inc(2)
-sheet[row, 0].value = "alignment.shrinkToFit"
-sheet[row, 1].alignment = XlAlignment(shrinkToFit: true)
-sheet[row, 1].value = "This property is set to true so this text appears shrunk."
+row += 2
+setRow(row, "alignment.shrinkToFit")
+sheet[row, 2] = "This property is set to true so this text appears shrunk."
+sheet[row, 2].style = Style(raw: XlStyle(alignment: XlAlignment(
+  shrinkToFit: some(true))))
 
-row.inc(2)
-sheet[row, 0].value = "alignment.vertical"
-sheet[row, 1].alignment = XlAlignment(vertical: "top")
-sheet[row, 1].value = "top"
-sheet.row(row).height = 35
+row += 2
+setRow(row, "alignment.vertical")
+sheet[row, 2] = "top"
+sheet[row, 2].style = Style(raw: XlStyle(alignment: XlAlignment(
+  vertical: some("top"))))
+sheet.row(row).height = 35.0
 
-row.inc(2)
-sheet[row, 0].value = "alignment.wrapText"
-sheet[row, 1].alignment = XlAlignment(wrapText: true)
-sheet[row, 1].value = "This property is set to true so this text appears broken into multiple lines."
+row += 2
+setRow(row, "alignment.wrapText")
+sheet[row, 2] = "This property is set to true so this text appears broken into " &
+  "multiple lines."
+sheet[row, 2].style = Style(raw: XlStyle(alignment: XlAlignment(
+  wrapText: some(true))))
 
 workbook.save("styles.xlsx")
+workbook.close()

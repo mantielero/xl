@@ -7,50 +7,36 @@
 
 # Example source: https://github.com/GemBoxLtd/GemBox.Spreadsheet.Examples/tree/master/C%23/Common%20Uses/Reading
 
-import xl
 import std/strutils
+import xl/book/bookapi
 
-# Function to output a cell.
-proc output(cell: XlCell) =
-  var value = cell.value
-  if value == "": value = "EMPTY"
-  if value.len >= 9: value = value[0..<9] & "..."
-  if not cell.isNumber: value = '"' & value & '"'
-  stdout.write(alignLeft(value, 15))
+# Print one cell value, padded and quoted unless numeric.
+proc output(cell: Cell) =
+  let value = cell.value
+  var text = if value.isText: value.asString else: value.asString
+  if text == "":
+    text = "EMPTY"
+  if text.len >= 9:
+    text = text[0 ..< 9] & "..."
+  if not value.isNumber:
+    text = "\"" & text & "\""
+  stdout.write(alignLeft(text, 15))
 
-# Method1: using cells iterator.
-proc reader1(workbook: XlWorkbook) =
-  for name in workbook.sheetNames:
-    echo "Worksheet: ", name
+let workbook = openWorkbook("files/data.xlsx")
 
-    # This is the fastest way to iterate over readonly cells of a sheet.
-    # Notice: the empty cell may be skipped.
-    var lastRow = 0
-    for cell in workbook.cells(name):
-      if cell.rc.row != lastRow:
-        lastRow = cell.rc.row
-        stdout.write("\n")
-
-      cell.output()
-
-    stdout.write("\n")
-  stdout.write("\n")
-
-# Method2: using standard way.
-proc reader2(workbook: XlWorkbook) =
-  for name in workbook.sheetNames:
-    echo "Worksheet: ", name
-
-    # The standard way to iterate rows and editable cells.
-    for row in workbook.sheet(name).range.rows:
-      for cell in row:
-        cell.output()
-
+# Iterate every worksheet by name, then every non-empty cell row-major.
+for i in 1 .. workbook.sheetCount:
+  let sheet = workbook[i]
+  echo "Worksheet: ", sheet.name
+  for row in 1 .. 100:
+    var wrote = false
+    for col in 1 .. 20:
+      let cell = sheet[row, col]
+      if not cell.value.isEmpty:
+        output(cell)
+        wrote = true
+    if wrote:
       stdout.write("\n")
-    stdout.write("\n")
   stdout.write("\n")
 
-when isMainModule:
-  var workbook = xl.load("files/data.xlsx")
-  workbook.reader1()
-  workbook.reader2()
+workbook.close()

@@ -13,23 +13,26 @@
 
 import std/[options, os, strutils, times]
 import xl
+import xl/book/bookapi as bookapi
 import ../tools/xl_cli
 
 proc tempPath(name: string): string =
   getTempDir() / "xl-compat-" & name & ".xlsx"
 
-proc legacyExample() =
-  ## The original DOM API: create, modify and read back a workbook.
-  let path = tempPath("legacy")
-  var workbook = newWorkbook()
-  var sheet = workbook.add("Hello")
-  sheet.cell("A1").value = "English:"
-  sheet["B1"].value = "Hello"
+proc editorExample() =
+  ## The v2 editor: create, write and read back a workbook.
+  let path = tempPath("editor")
+  var workbook = bookapi.newWorkbook("Hello")
+  let sheet = workbook.active
+  sheet["A1"] = "English:"
+  sheet["B1"] = "Hello"
   workbook.save(path)
+  workbook.close()
 
-  var loaded = xl.load(path)
-  doAssert loaded.active["A1"].value == "English:"
-  doAssert loaded.active["B1"].value == "Hello"
+  var loaded = bookapi.openWorkbook(path)
+  doAssert loaded.active["A1"].value.asString == "English:"
+  doAssert loaded.active["B1"].value.asString == "Hello"
+  loaded.close()
   removeFile(path)
 
 proc streamingExample() =
@@ -128,7 +131,7 @@ proc chartExample() =
   removeFile(path)
 
 when isMainModule:
-  legacyExample()
+  editorExample()
   streamingExample()
   typedExample()
   autofitExample()

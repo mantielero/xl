@@ -7,7 +7,7 @@
 
 # Example source: https://xlsxwriter.readthedocs.io/tutorial01.html
 
-import xl
+import xl/book/bookapi
 
 # Some data we want to write to the worksheet.
 const expenses = {
@@ -18,20 +18,21 @@ const expenses = {
 }
 
 # Create a workbook and add a worksheet.
-var workbook = newWorkbook()
-var sheet = workbook.add("Tutorial1")
+var workbook = newWorkbook("Tutorial1")
+let sheet = workbook.active
 
-# Start from the first cell. Rows and columns are zero indexed.
-var row = 0
+# Start from the first cell. Rows and columns are 1-based in the v2 API.
+var row = 1
 
 # Iterate over the data and write it out row by row.
 for (item, cost) in expenses:
-  sheet.cell(row, 0).value = item
-  sheet.cell(row, 1).value = cost
-  row.inc
+  sheet[row, 1] = item
+  sheet[row, 2] = cost
+  inc row
 
-# Write a total using a formula (without prefix "=").
-sheet.cell(row, 0).value = "Total"
-sheet.cell(row, 1).formula = "SUM(B1:B4)"
+# Write a total using a formula (leading "=" is optional).
+sheet[row, 1] = "Total"
+sheet[row, 2].formula = "SUM(B1:B4)"
 
 workbook.save("tutorial1.xlsx")
+workbook.close()

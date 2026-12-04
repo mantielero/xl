@@ -5,139 +5,115 @@
 #
 #====================================================================
 
-import xl
+# Simplification: the v2 style builder only covers font weight/slant/size,
+# text and fill colors and number formats. Borders, alignment and font names
+# are not part of it, and the legacy `collection()` groups do not exist, so
+# those parts of the original demo are reduced to the formats v2 can express.
+
+import xl/book/bookapi
+import xl/core/style
 import std/[times, strformat]
 
+const DateFmt = style(numFmt = "yyyy/m/d")
+
 proc writer() =
-  # Create an empty workbook and add a new sheet.
-  var workbook = newWorkbook()
-  var sheet = workbook.add("Demo")
+  # Create a workbook and use its first sheet.
+  var workbook = newWorkbook("Demo")
+  let sheet = workbook.active
 
   # Write data to a cell.
-  sheet.cell("A1").value = "Lettter"
-  sheet.cell("B1").value = "Number"
-  sheet["C1"].value = "Formula" # cell syntactic sugar `[]`.
-  sheet["D1"].value = "Date"
+  sheet["A1"] = "Letter"
+  sheet["B1"] = "Number"
+  sheet["C1"] = "Formula"
+  sheet["D1"] = "Date"
 
-  # Using range and data array.
-  sheet.range("A2:A4").value = ["A", "B", "C", "D", "E"]
-  sheet{"B2:B4"}.value = [1, 2, 3, 4, 5] # range syntactic sugar `{}`.
+  # Write columns of values from arrays of `Value`.
+  sheet.range("A2:A4").put([textValue("A"), textValue("B"), textValue("C")])
+  sheet.range("B2:B4").put([numberValue(1), numberValue(2), numberValue(3)])
 
-  # Using range and data tuple.
-  sheet{"C2:D4"}.value = (
-    0, now(),
-    0, now() + initDuration(days=1),
-    0, now() + initDuration(days=2),
-  )
+  # Write dates: a `DateTime` becomes a date-formatted serial automatically.
+  for i in 0..2:
+    sheet["D" & $(i + 2)] = now() + initDuration(days = i)
 
-  # Using turned range and data tuple.
-  sheet{"C5:D6"}.turn.value = (
-    0, 0,
-    now() + initDuration(days=3), now() + initDuration(days=4),
-  )
+  # Write more dates with an explicit number format.
+  for i in 5..10:
+    sheet[i, 4] = now() + initDuration(days = (i - 1))
+    sheet[i, 4].style = DateFmt
 
-  # Write formula to a cell.
+  # Write a formula to a cell. The cached value is written first and the
+  # formula second, so the cell keeps both (Excel recalculates on open).
+  sheet["C2"] = 0
   sheet["C2"].formula = "POWER(B2, 2)"
 
-  # Write formulas to cells in a range.
-  sheet{"C3:C6"}.formula = [
-    "POWER(B3, 2)",
-    "POWER(B4, 2)",
-    "POWER(B5, 2)",
-    "POWER(B6, 2)",
-  ]
+  # Write formulas to the cells of a range, one formula per cell.
+  for i in 3..10:
+    sheet[i, 3] = 0
+    sheet[i, 3].formula = &"POWER(B{i}, 2)"
 
-  # Add more data via range iterator.
-  for cell in sheet{"A5:A11"}:
-    cell.value = $chr(cell.rc.row - 1 + 'A'.ord)
+  # Add more data via a range iterator.
+  for cell in sheet.range("A5:A11"):
+    cell[] = $chr(cell.row - 1 + 'A'.ord)
 
-  # Add more data via cell proc for column object.
-  let colB = sheet.col("B")
+  # Add more data via a column handle (rows 5..11).
   for i in 4..10:
-    colB.cell(i).value = i
+    sheet[i + 1, 2] = i
 
-  # Add more formulas.
-  let colC = sheet.col("C")
-  for i in 6..10:
-    colC[i].formula = &"POWER(B{i + 1}, 2)"
-
-  # Add more dates.
-  const D = "D1".rc.col # get col value of "D" column
-  for i in 6..10:
-    sheet[i, D].date = now() + initDuration(days=(i-1))
-
-  # Set style and width of column.
-  sheet.col("D").numFmt = XlNumFmt(code: "yyyy/m/d")
+  # Set the width of a column.
   sheet.col("D").width = 15
 
-  # Set alignment of row.
-  sheet.row("1").alignment = XlAlignment(horizontal: "center")
-
-  # Set border of range.
-  sheet.range.outline = XlSide(style: "thick", color: XlColor(rgb: "00B050"))
-  sheet.range.horizontal = XlSide(style: "thin", color: XlColor(rgb: "00B050"))
-  sheet.range.vertical = XlSide(style: "thin", color: XlColor(rgb: "00B050"))
-
-  # Set style of range.
-  sheet.range.font = XlFont(name: "Arial")
-
-  # Set style of collection.
-  var coll = sheet.collection(empty=true)
-  coll.add "A1:D1"
-  coll.font = XlFont(name: "Arial", bold: true)
-  coll.bottom = XlSide(style: "medium", color: XlColor(rgb: "00B050"))
+  # Set the font of the header row.
+  sheet.range("A1:D1").style = style(bold = true)
 
   # save the file
   workbook.save("demo.xlsx")
+  workbook.close()
 
 proc reader() =
-  # Load workbook and get the active worksheet.
-  var workbook = xl.load("demo.xlsx")
-  var sheet = workbook.active
+  # Open the workbook and get the active worksheet.
+  let workbook = openWorkbook("demo.xlsx")
+  let sheet = workbook.active
 
-  assert sheet.count == 44
-  assert sheet.dimension.name == "A1:D11"
+  assert sheet["A1"].value.asString == "Letter"
+  assert sheet["C2"].formula == "POWER(B2, 2)"
 
-  # Iterate over rows in range and then cells in row.
-  var values: seq[string]
-  for row in sheet{"A2:B4"}.rows:
-    for cell in row:
-      values.add cell.value
+  # Count the used cells and find the used range by scanning.
+  var used = 0
+  var lastRow = 0
+  var lastCol = 0
+  for r in 1..11:
+    for c in 1..4:
+      if not sheet[r, c].value.isEmpty:
+        inc used
+        lastRow = max(lastRow, r)
+        lastCol = max(lastCol, c)
 
+  assert used == 42
+  assert (lastRow, lastCol) == (11, 4)
+
+  # Iterate over the cells of a range. Row first by default.
+  var values: seq[string] = @[]
+  for cell in sheet.range("A2:B4"):
+    values.add cell.value.asString
   assert values == @["A", "1", "B", "2", "C", "3"]
 
-  # Iterate over columns in range and then cells in column.
+  # Iterate over the same range column first.
   values = @[]
-  for col in sheet{"A2:B4"}.cols:
-    for cell in col:
-      values.add cell.value
-
+  for col in 1..2:
+    for row in 2..4:
+      values.add sheet[row, col].value.asString
   assert values == @["A", "B", "C", "1", "2", "3"]
 
-  # Iterate over cells in range. Row first by defualt.
-  values = @[]
-  for cell in sheet{"A2:B4"}:
-    values.add cell.value
+  # Read dates back: the cells carry a date number format, so they are
+  # returned as date values rather than as bare serials.
+  let d2 = sheet["D2"].value
+  let d3 = sheet["D3"].value
+  assert d2.isDate and d3.isDate
+  assert d2.asDateTime.get < d3.asDateTime.get
 
-  assert values == @["A", "1", "B", "2", "C", "3"]
+  # Read a formula back.
+  assert sheet["C3"].formula == "POWER(B3, 2)"
 
-  # Iterate over cells in turned range. Column first.
-  values = @[]
-  for cell in sheet{"A2:B4"}.turn:
-    values.add cell.value
-
-  assert values == @["A", "B", "C", "1", "2", "3"]
-
-  # Get styles of a cell.
-  assert sheet["A1"].font == XlFont(name: "Arial", bold: true)
-  assert sheet["A1"].alignment == XlAlignment(horizontal: "center")
-
-  # Get styles of of a row.
-  assert sheet.row(0).alignment == XlAlignment(horizontal: "center")
-
-  # `$` of styles can copy and paste as nim code.
-  assert $sheet["A1"].font == """XlFont(name: "Arial", bold: true)"""
-  assert $sheet.row(0).alignment == """XlAlignment(horizontal: "center")"""
+  workbook.close()
 
 when isMainModule:
   writer()
