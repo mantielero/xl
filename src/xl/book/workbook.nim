@@ -17,8 +17,11 @@ import std/strutils
 import ../opc
 import ../writer/styles as writerStyles
 import ./styletable
+import ./styleappend
 import ./sheetxml
 import ../features/imagedims
+import ../core/errors
+import ./create
 
 export opc, sheetxml
 
@@ -110,6 +113,9 @@ proc openWorkbookDocument*(path: string, password = ""): XlWorkbookDocument =
     if target.len == 0:
       continue
     result.sheets.add XlBookSheet(name: name, partName: target, rId: rid)
+  # Seed the style table from the file's styles.xml so new records append.
+  if result.pkg.hasPart("xl/styles.xml"):
+    result.styleTable = newStyleTableFromXml(result.pkg.readPart("xl/styles.xml"))
 
 proc close*(book: XlWorkbookDocument) =
   ## Release the underlying package.
@@ -159,6 +165,70 @@ proc materializeImages(book: XlWorkbookDocument, sheet: XlBookSheet) =
   sheet.document.drawingRId = book.pkg.addRelationship(sheet.partName,
     rels & "/drawing", "../drawings/drawing" & $n & ".xml")
 
+proc maxSheetPart(book: XlWorkbookDocument): int =
+  ## Highest `sheetN.xml` number already used.
+  for sheet in book.sheets:
+    let name = sheet.partName
+    let marker = "sheet"
+    let slash = name.rfind('/')
+    let stem = if slash >= 0: name[slash + 1 .. ^1] else: name
+    if stem.startsWith(marker) and stem.endsWith(".xml"):
+      let digits = stem[marker.len ..< stem.len - 4]
+      try:
+        result = max(result, parseInt(digits))
+      except ValueError:
+        discard
+
+proc maxSheetId(book: XlWorkbookDocument): int =
+  ## Highest `sheetId` used in `xl/workbook.xml`.
+  let wb = book.pkg.readPart("xl/workbook.xml")
+  var i = 0
+  while true:
+    let p = wb.find("<sheet ", i)
+    if p < 0: break
+    let close = wb.find('>', p)
+    if close < 0: break
+    let tag = wb[p .. close]
+    let at = tag.find("sheetId=\"")
+    if at >= 0:
+      let start = at + "sheetId=\"".len
+      let stop = tag.find('"', start)
+      if stop > start:
+        try: result = max(result, parseInt(tag[start ..< stop]))
+        except ValueError: discard
+    i = close + 1
+
+proc addSheetDocument*(book: XlWorkbookDocument, name: string): XlBookSheet =
+  ## Add a new empty worksheet to an opened or created workbook.
+  ##
+  ## Creates `xl/worksheets/sheetN.xml`, a workbook relationship, the content
+  ## type override and a `<sheet>` entry in `xl/workbook.xml`. The sheet is
+  ## serialized on the next save like any edited sheet.
+  for sheet in book.sheets:
+    if sheet.name.toLowerAscii == name.toLowerAscii:
+      raise newException(XlError, "duplicate sheet name: " & name)
+  let n = book.maxSheetPart + 1
+  let partName = "xl/worksheets/sheet" & $n & ".xml"
+  discard book.pkg.addPart(partName,
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml",
+    emptySheetXml())
+  let rid = book.pkg.addRelationship("xl/workbook.xml",
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet",
+    "worksheets/sheet" & $n & ".xml")
+  let sheetId = book.maxSheetId + 1
+  let wb = book.pkg.readPart("xl/workbook.xml")
+  let close = wb.find("</sheets>")
+  if close < 0:
+    raise newException(XlError, "xl/workbook.xml has no </sheets>")
+  let entry = "<sheet name=\"" & name & "\" sheetId=\"" & $sheetId &
+    "\" r:id=\"" & rid & "\"/>"
+  book.pkg.markDirty("xl/workbook.xml",
+    wb[0 ..< close] & entry & wb[close .. ^1])
+  result = XlBookSheet(name: name, partName: partName, rId: rid,
+                       loaded: true,
+                       document: parseSheetXml(emptySheetXml()), dirty: true)
+  book.sheets.add result
+
 proc saveWorkbookDocument*(book: XlWorkbookDocument, path = "") =
   ## Save the package, rewriting only edited sheets.
   ##
@@ -199,9 +269,21 @@ proc saveWorkbookDocument*(book: XlWorkbookDocument, path = "") =
           discard book.pkg.addPart(table.partName, tableContentType,
                                    tableXml(table, n))
       book.pkg.markDirty(sheet.partName, serialize(sheet.document))
-  # Created workbooks serialize their style table; opened files keep theirs.
-  if book.created and book.styleTable != nil:
-    book.pkg.markDirty("xl/styles.xml", writerStyles.serialize(book.styleTable.registry))
+  # Created workbooks serialize their style table from scratch; opened files
+  # append only the editor's new records into the original part.
+  if book.styleTable != nil:
+    if book.created:
+      book.pkg.markDirty("xl/styles.xml",
+        writerStyles.serialize(book.styleTable.registry))
+    elif book.pkg.hasPart("xl/styles.xml"):
+      if book.styleTable.registry.addedXfCount > 0 or
+         book.styleTable.registry.addedFontCount > 0 or
+         book.styleTable.registry.addedFillCount > 0 or
+         book.styleTable.registry.addedBorderCount > 0 or
+         book.styleTable.registry.addedNumFmtCount > 0:
+        book.pkg.markDirty("xl/styles.xml",
+          spliceStylesXml(book.pkg.readPart("xl/styles.xml"),
+                          book.styleTable.registry))
   if book.protectWorkbook:
     let wbXml = book.pkg.readPart("xl/workbook.xml")
     if not wbXml.contains("<workbookProtection"):

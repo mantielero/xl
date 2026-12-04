@@ -488,3 +488,48 @@ proc serializeNumFmt*(id: int, code: string): string =
 proc flush*(registry: XlFormatRegistry, writer: XlZipWriter) =
   ## Write `xl/styles.xml` to `writer`; call this before closing the archive.
   writer.addEntry(StylesPart, registry.serialize())
+
+# ----------------------------------------------------------------------------
+# Appending to an existing styles.xml
+# ----------------------------------------------------------------------------
+
+proc seedCounts*(registry: XlFormatRegistry, fontCount, fillCount,
+                 borderCount, xfCount, nextCustomNumFmt: int) =
+  ## Seed the registry so newly registered records get ids after the ones that
+  ## already exist in an opened file's `styles.xml`.
+  registry.fontCount = max(1, fontCount)
+  registry.fillCount = max(2, fillCount)
+  registry.borderCount = max(1, borderCount)
+  registry.xfCount = max(1, xfCount)
+  registry.nextCustomNumFmt = max(FirstCustomNumFmt, nextCustomNumFmt)
+
+proc appendedNumFmts*(registry: XlFormatRegistry): string =
+  ## `<numFmt>` fragments for the custom number formats registered here.
+  for code, id in registry.numFmts:
+    result.add serializeNumFmt(id, code)
+
+proc appendedFonts*(registry: XlFormatRegistry): string =
+  ## `<font>` fragments for the fonts registered here.
+  for font in registry.fonts.keys:
+    addFont(result, font)
+
+proc appendedFills*(registry: XlFormatRegistry): string =
+  ## `<fill>` fragments for the fills registered here.
+  for fill in registry.fills.keys:
+    addFill(result, fill)
+
+proc appendedBorders*(registry: XlFormatRegistry): string =
+  ## `<border>` fragments for the borders registered here.
+  for border in registry.borders.keys:
+    addBorder(result, border)
+
+proc appendedXfs*(registry: XlFormatRegistry): string =
+  ## `<xf>` fragments for the `cellXfs` records registered here.
+  for style in registry.formats.keys:
+    addXf(registry, result, style)
+
+proc addedFontCount*(registry: XlFormatRegistry): int {.inline.} = registry.fonts.len
+proc addedFillCount*(registry: XlFormatRegistry): int {.inline.} = registry.fills.len
+proc addedBorderCount*(registry: XlFormatRegistry): int {.inline.} = registry.borders.len
+proc addedXfCount*(registry: XlFormatRegistry): int {.inline.} = registry.formats.len
+proc addedNumFmtCount*(registry: XlFormatRegistry): int {.inline.} = registry.numFmts.len

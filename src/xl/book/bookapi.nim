@@ -106,13 +106,14 @@ proc newWorkbook*(name = "Sheet1", kind = xckXlsx): Workbook =
   Workbook(doc: doc, owned: true)
 
 proc addSheet*(wb: Workbook, name: string): Sheet =
-  ## Add a worksheet.
+  ## Add a new empty worksheet called `name` and return it.
   ##
-  ## Only a workbook opened from a file with the working part set can gain
-  ## sheets today; creating extra parts in a package is a later increment.
-  raise newException(XlError,
-    "adding sheets to an existing package is not supported yet; " &
-    "open a file that already has the sheet")
+  ## The sheet part, workbook relationship, content type and `<sheet>` entry
+  ## are created immediately; the sheet is written on `save`.
+  if wb.doc == nil:
+    raise newException(XlError, "workbook is not open")
+  discard wb.doc.addSheetDocument(name)
+  Sheet(book: wb, index: wb.doc.sheets.len - 1)
 
 proc openWorkbook*(path: string, password = ""): Workbook =
   ## Open an existing workbook for editing (lazy sheet loading).
@@ -406,13 +407,14 @@ proc `+`*(a, b: Style): Style =
   over(result.raw.numFmt.code, b.raw.numFmt.code)
 
 proc `style=`*(cell: Cell, s: Style) =
-  ## Apply a style to a cell. Requires a created workbook (style serialization
-  ## for opened files is a later increment).
+  ## Apply a style to a cell.
+  ##
+  ## Works on created and opened workbooks: new records are appended to the
+  ## file's `styles.xml` and the cell gets the new `s=` index; existing records
+  ## are preserved.
   let wb = cell.sheet.book
   if wb.doc == nil or wb.doc.styleTable == nil:
-    raise newException(XlError,
-      "setting styles on an opened workbook is not supported yet; " &
-      "create the workbook with newWorkbook")
+    raise newException(XlError, "workbook is not open")
   let id = wb.doc.styleTable.register(s.raw)
   let sheet = cell.sheet.ensureSheet()
   var v = sheet.document.model.cell(cell.row - 1, cell.col - 1)

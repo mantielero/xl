@@ -54,7 +54,7 @@ block: # a styled empty cell keeps its s= reference
   doAssert "<c r=\"C3\" s=\"" in sheet
   removeFile(path)
 
-block: # styling an opened workbook is rejected with a clear error
+block: # styling an opened workbook appends records (no error)
   let path = getTempDir() / "xl-styles-opened.xlsx"
   var wb = newWorkbook()
   wb.active["A1"] = 1
@@ -62,13 +62,12 @@ block: # styling an opened workbook is rejected with a clear error
   wb.close()
 
   var wb2 = openWorkbook(path)
-  var raised = false
-  try:
-    wb2.active["A1"].style = style(bold = true)
-  except XlError:
-    raised = true
-  doAssert raised
+  wb2.active["A1"].style = style(bold = true)
+  wb2.save()
   wb2.close()
+
+  let styles = part(path, "xl/styles.xml")
+  doAssert "<font><b/></font>" in styles
   removeFile(path)
 
 echo "tbookstyles: ok"

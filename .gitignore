@@ -106,3 +106,4 @@ nimcache/
 /tests/unit/tbookcomments
 /tests/unit/tbookdocprops
 /tests/unit/tbookcontainers
+/tests/unit/tbookdeferred

@@ -86,6 +86,12 @@ after each gate.
       (`tests/unit/tencrypted.nim`); unknown parts (VBA, pivots, ...) are copied
       byte for byte by OPC. Tests: `tests/unit/tbookcontainers.nim`.
       **Phase 4 complete (blocks 1–7).**
+      **Deferred items done** — `addSheet` creates sheet parts/relationships/
+      sheetIds/content types (multi-sheet), and styling an *opened* file appends
+      new records into the original `styles.xml` (via `book/styleappend`) while
+      preserving existing bytes; `readPart` now returns unsaved edits. Fixed the
+      created-workbook style id (registry id is the `cellXfs` index). Tests:
+      `tests/unit/tbookdeferred.nim`.
 - [ ] Phase 5 — migrate tests, examples, CLI and docs
 - [ ] Phase 6 — delete `legacy`
 - [ ] Phase 7 — rebuild CI
@@ -126,3 +132,4 @@ after each gate.
 | 2026-12-03 | phase 4·5b-2 | ok | ok | – | comments (notes+VML) and one-cell-anchor images; tbookcomments |
 | 2026-12-03 | phase 4·6 | ok | ok | – | doc properties (core/app/custom) + sheet/workbook protection; tbookdocprops |
 | 2026-12-03 | phase 4·7 | ok | ok | – | container kinds (.xlsm/.xltx/.xltm) + preserve-only; tbookcontainers |
+| 2026-12-03 | phase 4·deferred | ok | ok | – | multi-sheet addSheet + opened-file style append; tbookdeferred |

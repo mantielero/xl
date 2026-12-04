@@ -338,7 +338,10 @@ proc part*(pkg: XlOpcPackage, name: string): XlOpcPart =
   pkg.parts[index]
 
 proc readPart*(pkg: XlOpcPackage, name: string): string =
-  ## Return the raw bytes of `name`. Unknown parts are returned unchanged.
+  ## Return the current bytes of `name`, including unsaved edits.
+  let lowered = asciiLower(name)
+  if lowered in pkg.dirty:
+    return pkg.dirty[lowered]
   pkg.zip.readEntry(name)
 
 proc readPart*(pkg: XlOpcPackage, part: XlOpcPart): string =
