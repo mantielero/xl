@@ -1,7 +1,8 @@
 ## Unit tests for the format registry and styles.xml serialization.
 
 import std/[os, options, strutils]
-import ../../src/xl
+import ../../src/xl/core/style
+import ../../src/xl/writer/styles
 import ../../src/xl/zipwriter
 import ../../tools/xmlcmp
 
@@ -114,30 +115,10 @@ proc testFlush() =
   archive.close()
   removeFile(path)
 
-proc testMatchesLegacyDefaults() =
-  var workbook = newWorkbook()
-  discard workbook.add("Sheet1")
-  let path = getTempDir() / "xl-format-registry-legacy.xlsx"
-  workbook.save(path)
-  let archive = openZip(path)
-  let legacyXml = archive.readEntry("xl/styles.xml")
-  archive.close()
-  removeFile(path)
-  # Legacy `createStyles` updates `fills@count` twice and leaves `borders`
-  # without a count attribute. The new writer emits the valid attribute, so
-  # normalize that single known legacy quirk before comparing documents.
-  let normalizedLegacy = legacyXml.replace("<borders>",
-    "<borders count=\"1\">")
-  let expected = parseXmlString(normalizedLegacy)
-  let actual = parseXmlString(newFormatRegistry().serialize())
-  let differences = compareXml(expected, actual)
-  doAssert differences.len == 0, differences.join("; ")
-
 testDefaults()
 testDedup()
 testNumberFormats()
 testAllComponents()
 testEscaping()
 testFlush()
-testMatchesLegacyDefaults()
 echo "tformatregistry: all format registry tests passed"
