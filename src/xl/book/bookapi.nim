@@ -22,11 +22,13 @@ import std/[os, strutils, times]
 import ../core/value
 import ../core/refs
 import ../core/errors
+import ../core/style
 import ./model
 import ./convert
 import ./sheetxml
 import ./workbook
 import ./create
+import ./styletable
 
 export value, refs
 
@@ -92,7 +94,10 @@ proc newWorkbook*(name = "Sheet1"): Workbook =
   let seed = getTempDir() / "xl-new-" & $getCurrentProcessId() & "-" &
     $epochTime().int & ".xlsx"
   writeMinimalPackage(seed, name)
-  Workbook(doc: openWorkbookDocument(seed), owned: true)
+  let doc = openWorkbookDocument(seed)
+  doc.created = true
+  doc.styleTable = newStyleTable(existingCount = 1)
+  Workbook(doc: doc, owned: true)
 
 proc addSheet*(wb: Workbook, name: string): Sheet =
   ## Add a worksheet.
@@ -341,3 +346,93 @@ proc col*(wb: Workbook, name: string): Column =
 proc freeze*(wb: Workbook, rows = 0, cols = 0) =
   ## Freeze panes on the active (first) worksheet.
   wb.active.freeze(rows, cols)
+
+# ----------------------------------------------------------------------------
+# Styles
+# ----------------------------------------------------------------------------
+
+type
+  Style* = object
+    ## An immutable cell style, combinable with `+`.
+    raw: XlStyle
+
+proc style*(bold = false, italic = false, size = 0.0,
+            fill = "", color = "", numFmt = ""): Style =
+  ## Build a style from keyword-ish options.
+  ##
+  ## `fill`/`color` accept `#RRGGBB`/`AARRGGBB` hex; `numFmt` is a number-format
+  ## code (for example `"0.00"` or `"yyyy-mm-dd"`).
+  var font = XlFont()
+  if bold: font.bold = some(true)
+  if italic: font.italic = some(true)
+  if size > 0: font.size = some(size)
+  if color.len > 0: font.color = some(XlColor(rgb: some(color)))
+  result.raw = XlStyle(font: font)
+  if fill.len > 0:
+    result.raw.fill = XlFill(patternFill: some(XlPattern(
+      patternType: some("solid"), fgColor: some(XlColor(rgb: some(fill))))))
+  if numFmt.len > 0:
+    result.raw.numFmt = XlNumFmt(code: some(numFmt))
+
+proc `+`*(a, b: Style): Style =
+  ## Combine two styles, `b` overriding `a` field by field.
+  result = a
+  template over(dst: untyped, src: untyped) =
+    if src.isSome: dst = src
+  over(result.raw.font.name, b.raw.font.name)
+  over(result.raw.font.size, b.raw.font.size)
+  over(result.raw.font.bold, b.raw.font.bold)
+  over(result.raw.font.italic, b.raw.font.italic)
+  over(result.raw.font.strike, b.raw.font.strike)
+  over(result.raw.font.underline, b.raw.font.underline)
+  over(result.raw.font.color, b.raw.font.color)
+  over(result.raw.fill.patternFill, b.raw.fill.patternFill)
+  over(result.raw.fill.gradientFill, b.raw.fill.gradientFill)
+  over(result.raw.border.left, b.raw.border.left)
+  over(result.raw.border.right, b.raw.border.right)
+  over(result.raw.border.top, b.raw.border.top)
+  over(result.raw.border.bottom, b.raw.border.bottom)
+  over(result.raw.alignment.horizontal, b.raw.alignment.horizontal)
+  over(result.raw.alignment.vertical, b.raw.alignment.vertical)
+  over(result.raw.alignment.wrapText, b.raw.alignment.wrapText)
+  over(result.raw.numFmt.code, b.raw.numFmt.code)
+
+proc `style=`*(cell: Cell, s: Style) =
+  ## Apply a style to a cell. Requires a created workbook (style serialization
+  ## for opened files is a later increment).
+  let wb = cell.sheet.book
+  if wb.doc == nil or wb.doc.styleTable == nil:
+    raise newException(XlError,
+      "setting styles on an opened workbook is not supported yet; " &
+      "create the workbook with newWorkbook")
+  let id = wb.doc.styleTable.register(s.raw)
+  let sheet = cell.sheet.ensureSheet()
+  var v = sheet.document.model.cell(cell.row - 1, cell.col - 1)
+  v.style = id
+  sheet.document.model.setCell(cell.row - 1, cell.col - 1, v)
+  sheet.dirty = true
+
+proc `style=`*(r: Range, s: Style) =
+  ## Apply a style to every cell of a range.
+  for cell in r:
+    cell.style = s
+
+proc rawFontBold*(s: Style): bool =
+  ## Whether the style's font is bold.
+  s.raw.font.bold.get(false)
+
+proc rawFontSize*(s: Style): float =
+  ## The style's font size, or 0 when unset.
+  s.raw.font.size.get(0.0)
+
+proc rawNumFmt*(s: Style): string =
+  ## The style's number-format code, or "" when unset.
+  s.raw.numFmt.code.get("")
+
+proc rawFill*(s: Style): string =
+  ## The style's solid fill RGB (without `#`), or "" when unset.
+  if s.raw.fill.patternFill.isSome:
+    let p = s.raw.fill.patternFill.get
+    if p.fgColor.isSome: p.fgColor.get.rgb.get("")
+    else: ""
+  else: ""

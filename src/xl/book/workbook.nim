@@ -15,6 +15,8 @@
 
 import std/strutils
 import ../opc
+import ../writer/styles as writerStyles
+import ./styletable
 import ./sheetxml
 
 export opc, sheetxml
@@ -43,6 +45,10 @@ type
       ## Source path.
     sheets*: seq[XlBookSheet]
       ## Worksheets in workbook order.
+    styleTable*: XlStyleTable
+      ## Style registry for created workbooks (`nil` when not editable/created).
+    created*: bool
+      ## True when this document came from `newWorkbook` (styles are serialized).
 
 proc sheetPartNames(pkg: XlOpcPackage): seq[tuple[name, rid: string]] =
   ## Worksheet `(name, r:id)` pairs in workbook order.
@@ -120,6 +126,9 @@ proc saveWorkbookDocument*(book: XlWorkbookDocument, path = "") =
   for sheet in book.sheets:
     if sheet.dirty:
       book.pkg.markDirty(sheet.partName, serialize(sheet.document))
+  # Created workbooks serialize their style table; opened files keep theirs.
+  if book.created and book.styleTable != nil:
+    book.pkg.markDirty("xl/styles.xml", writerStyles.serialize(book.styleTable.registry))
   let target = if path.len > 0: path else: book.path
   book.pkg.save(target)
   book.path = target

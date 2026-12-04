@@ -73,8 +73,20 @@ for r in streamRows(sp):
   doAssert r.cellValue(1).asString == "Name"
 removeFile(sp)
 
+# Styles (phase 4 block 1, create mode).
+let wbs = newWorkbook()
+let wss = wbs.active
+wss.append("Name", "Score")
+let head = style(bold = true, fill = "#DDDDDD")
+wss.range("A1:B1").style = head
+wss["B2"].style = head + style(numFmt = "0.00")
+let ps = absolutePath("styles.xlsx")
+wbs.save(ps)
+wbs.close()
+removeFile(ps)
+
 when defined(xlApiV2Full):
   discard
-    # Full surface (styles).
+    # Full surface.
 
 echo "tapi_sketch: ok"

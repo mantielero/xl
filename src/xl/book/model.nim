@@ -97,12 +97,14 @@ proc setCell*(sheet: XlSheetModel, row, col: int, value: XlCellValue) =
     raise newException(ValueError, "negative cell coordinate")
   var r = sheet.rowData.getOrDefault(row)
   let position = r.findPosition(col)
+  # A styled but empty cell must still be stored so its `s=` is serialized.
+  let keep = value.kind != xckEmpty or value.style > 0
   if position < r.cells.len and r.cells[position].col == col:
-    if value.kind == xckEmpty:
+    if not keep:
       r.cells.delete(position)
     else:
       r.cells[position].value = value
-  elif value.kind != xckEmpty:
+  elif keep:
     r.cells.insert(XlSheetCell(col: col, value: value), position)
   if r.cells.len == 0:
     sheet.rowData.del(row)
