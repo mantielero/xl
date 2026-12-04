@@ -178,7 +178,7 @@ task tsan, "AddressSanitizer and UndefinedBehaviorSanitizer run (Linux)":
 # Golden capture/verification with the legacy oracle (PLAN-V2, 4.2).
 # `nimble golden` verifies. To regenerate a scenario, run its binary with
 # `--update` (e.g. `./tests/golden/scenarios_basic --update`).
-task golden, "Run legacy golden scenarios against the stored snapshots":
+task golden, "Run golden scenarios against the stored snapshots":
   exec "nim c -r --mm:orc tests/golden/scenarios_basic.nim"
   exec "nim c -r --mm:orc tests/golden/scenarios_edit.nim"
 

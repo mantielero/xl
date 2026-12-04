@@ -16,7 +16,7 @@
 ## Byte-identity of an untouched workbook is guaranteed upstream by the OPC
 ## layer: a sheet part is only rewritten when the editor marks it dirty.
 
-import std/[algorithm, strutils, tables]
+import std/[algorithm, strutils, tables, times]
 import ./features
 import ../core/refs
 import ../formula/refs
@@ -146,6 +146,30 @@ proc parseIntOrMinus1(value: string): int =
   except ValueError:
     -1
 
+proc isoDateToSerial(text: string): float =
+  ## Convert an ISO-8601 date (`YYYY-MM-DD`, optional time) to an Excel serial.
+  ## Applies the 1900 leap-year convention (serials below 60 shift one day).
+  ## Returns -1 when `text` is not an ISO date.
+  let t = text.strip
+  if t.len < 10: return -1.0
+  try:
+    let y = parseInt(t[0 .. 3])
+    let mo = parseInt(t[5 .. 6])
+    let da = parseInt(t[8 .. 9])
+    var extra = 0.0
+    if t.len >= 19 and t[10] in {'T', ' '}:
+      let hh = parseInt(t[11 .. 12])
+      let mi = parseInt(t[14 .. 15])
+      let ss = parseInt(t[17 .. 18])
+      extra = (hh.float * 3600 + mi.float * 60 + ss.float) / 86400.0
+    let dt = dateTime(y, Month(mo), da, 0, 0, 0, 0, utc())
+    let unix = dt.toTime.toUnixFloat
+    var serial = unix / 86400.0 + 25569.0
+    if serial < 60: serial += 1.0
+    serial + extra
+  except CatchableError:
+    -1.0
+
 proc parseA1(value: string): tuple[row, col: int] =
   ## Minimal A1 parser for cell `r` attributes (`C5` -> row 4, col 2).
   var i = 0
@@ -272,6 +296,7 @@ proc parseBody(body: string, model: XlSheetModel) =
           of "str": xckInlineString
           of "b": xckBoolean
           of "e": xckError
+          of "d": xckDate
           else: xckNumber
         numberText = ""
         formulaText = ""
@@ -317,7 +342,15 @@ proc parseBody(body: string, model: XlSheetModel) =
           value.text = if inlineText.len > 0: inlineText else: numberText
         of xckError:
           value.text = numberText
-        of xckDate, xckEmpty:
+        of xckDate:
+          # `t="d"` stores an ISO-8601 date in <v>; convert to an Excel serial.
+          let serial = isoDateToSerial(numberText)
+          if serial >= 0:
+            value.number = serial
+          else:
+            value.kind = xckInlineString
+            value.text = numberText
+        of xckEmpty:
           discard
         value.formula = formulaText
         value.formulaArray = formulaArray

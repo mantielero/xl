@@ -117,9 +117,12 @@ block: # every fixture's first sheet parses and re-parses to the same model
         let doc2 = parseSheetXml(serialized)
         doAssert doc2.model.usedRowCount == doc.model.usedRowCount
         doAssert doc2.model.usedCellCount == doc.model.usedCellCount
+        # Number and date cells are both numeric; their serial must round-trip.
+        proc sameKind(a, b: XlCellKind): bool =
+          a == b or (a in {xckNumber, xckDate} and b in {xckNumber, xckDate})
         for row, col, value in doc.model.allCells:
           let other = doc2.model.cell(row, col)
-          doAssert other.kind == value.kind
+          doAssert sameKind(other.kind, value.kind)
           doAssert other.number == value.number
           doAssert other.stringIndex == value.stringIndex
           doAssert other.text == value.text

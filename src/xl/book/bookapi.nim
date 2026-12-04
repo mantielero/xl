@@ -168,15 +168,69 @@ proc name*(sheet: Sheet): string =
   ## Worksheet name.
   sheet.book.doc.sheets[sheet.index].name
 
+proc continuesWith(text, prefix: string, at: int): bool =
+  ## Whether `text` has `prefix` starting at byte `at`.
+  if at + prefix.len > text.len: return false
+  for k in 0 ..< prefix.len:
+    if text[at + k] != prefix[k]: return false
+  true
+
+proc unescapeXmlText(text: string): string =
+  ## Decode the XML entities the tokenizer would emit for element text.
+  result = newStringOfCap(text.len)
+  var i = 0
+  while i < text.len:
+    if text[i] == '&':
+      if text.continuesWith("&amp;", i): result.add '&'; i += 5
+      elif text.continuesWith("&lt;", i): result.add '<'; i += 4
+      elif text.continuesWith("&gt;", i): result.add '>'; i += 4
+      elif text.continuesWith("&quot;", i): result.add '"'; i += 6
+      elif text.continuesWith("&apos;", i): result.add char(39); i += 6
+      else: result.add text[i]; inc i
+    else:
+      result.add text[i]
+      inc i
+
+proc findSstTag(xml, local: string, startAt: int): int =
+  ## Offset of `<[prefix:]local` (opening tag) at/after `startAt`, or -1.
+  var i = startAt
+  while true:
+    let lt = xml.find('<', i)
+    if lt < 0: return -1
+    if lt + 1 >= xml.len:
+      return -1
+    var j = lt + 1
+    while j < xml.len and (xml[j] in {'a'..'z', 'A'..'Z', '_', ':'}):
+      inc j
+    let name = xml[lt + 1 ..< j]
+    let localName = if ':' in name: name[name.rfind(':') + 1 .. ^1] else: name
+    if localName == local and j < xml.len and xml[j] in {'>', ' ', '/'}:
+      return lt
+    i = lt + 1
+
+proc findSstClose(xml, local: string, startAt: int): int =
+  ## Offset of `</[prefix:]local>` at/after `startAt`, or -1.
+  var i = startAt
+  while true:
+    let p = xml.find("</", i)
+    if p < 0: return -1
+    let close = xml.find(">", p)
+    if close < 0: return -1
+    let name = xml[p + 2 ..< close]
+    let localName = if ':' in name: name[name.rfind(':') + 1 .. ^1] else: name
+    if localName == local: return p
+    i = p + 2
+
 proc sharedStrings(sheet: Sheet): seq[string] =
-  ## Shared strings of the workbook, if present.
+  ## Shared strings of the workbook, if present. Each `<si>` becomes one string;
+  ## rich-text runs (`<r><t>`) are concatenated in document order.
   let doc = sheet.book.doc
   if doc == nil or not doc.pkg.hasPart("xl/sharedStrings.xml"):
     return @[]
   let xml = doc.pkg.readPart("xl/sharedStrings.xml")
   var i = 0
   while true:
-    let open = xml.find("<t", i)
+    let open = findSstTag(xml, "si", i)
     if open < 0:
       break
     let gt = xml.find('>', open)
@@ -186,11 +240,29 @@ proc sharedStrings(sheet: Sheet): seq[string] =
       result.add ""
       i = gt + 1
       continue
-    let close = xml.find("</t>", gt)
+    let close = findSstClose(xml, "si", gt)
     if close < 0:
       break
-    result.add xml[gt + 1 ..< close]
-    i = close + 4
+    let body = xml[gt + 1 ..< close]
+    var text = ""
+    var j = 0
+    while true:
+      let t = findSstTag(body, "t", j)
+      if t < 0:
+        break
+      let tgt = body.find('>', t)
+      if tgt < 0:
+        break
+      if body[tgt - 1] == '/':
+        j = tgt + 1
+        continue
+      let tclose = findSstClose(body, "t", tgt)
+      if tclose < 0:
+        break
+      text.add unescapeXmlText(body[tgt + 1 ..< tclose])
+      j = tclose + 4
+    result.add text
+    i = close + 5
 
 # ----------------------------------------------------------------------------
 # Cell read / write
@@ -904,3 +976,22 @@ proc protectWorkbook*(wb: Workbook, spec: XlWorkbookProtectionSpec) =
   ## Protect the workbook using a full `<workbookProtection>` spec.
   wb.doc.workbookProtection = spec
   wb.doc.protectWorkbook = true
+
+# ----------------------------------------------------------------------------
+# Used range and merges (read access)
+# ----------------------------------------------------------------------------
+
+proc usedBounds*(sheet: Sheet): tuple[rows, cols: int] =
+  ## The last used 1-based row and column (0, 0 when the sheet is empty).
+  let model = sheet.modelOf()
+  var maxRow = 0
+  var maxCol = 0
+  for row in model.rows:
+    maxRow = max(maxRow, row + 1)
+    for item in model.rowData[row].cells:
+      maxCol = max(maxCol, item.col + 1)
+  (maxRow, maxCol)
+
+proc merges*(sheet: Sheet): seq[string] =
+  ## The merged A1 ranges of the sheet.
+  sheet.ensureSheet().document.merges

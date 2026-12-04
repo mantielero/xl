@@ -1,16 +1,16 @@
-## Support for legacy golden scenarios (PLAN-V2, section 4.2).
+## Support for golden scenarios (PLAN-V2, section 4.2).
 ##
-## A scenario builds a workbook with the legacy editor (the oracle) and produces
-## a normalized text snapshot: every non-empty cell of the used range with its
-## value/formula, plus the merged ranges. `writeGolden` stores it
-## under `tests/golden/<name>.txt`; `checkGolden` compares a freshly produced
-## snapshot with the stored one.
+## A scenario builds a workbook with the v2 editor and produces a normalized
+## text snapshot: every non-empty cell of the used range with its value/formula,
+## plus the merged ranges. `reportGolden` compares it with the stored
+## `tests/golden/<name>.txt`.
 ##
 ## Golden files change only through `nimble golden --update` (explicit) and are
 ## reviewed in the diff.
 
 import std/[algorithm, os, strutils]
-import ../../src/xl
+import ../../src/xl/book/bookapi
+import ../../src/xl/core/value
 
 proc goldenRoot(): string =
   currentSourcePath().parentDir
@@ -20,35 +20,36 @@ proc normalizeNumber(value: float): string =
     return $value.int
   $value
 
-proc cellText(cell: XlCell): string =
-  if cell.formula.len > 0:
-    "=" & cell.formula
-  elif cell.isNumber:
-    normalizeNumber(cell.number)
-  else:
-    cell.value
+proc cellText(v: Value): string =
+  case v.kind
+  of xvkNumber: normalizeNumber(v.number)
+  of xvkBoolean: (if v.boolean: "TRUE" else: "FALSE")
+  of xvkText, xvkError: v.text
+  of xvkDate: normalizeNumber(v.number)
+  of xvkEmpty: ""
 
-proc snapshot*(wb: XlWorkbook): string =
-  ## Normalized text snapshot of a workbook built with the legacy editor.
+proc snapshot*(wb: Workbook): string =
+  ## Normalized text snapshot of a workbook built with the v2 editor.
   var lines: seq[string]
-  for name in wb.sheetNames:
-    let ws = wb[name]
+  for i in 1 .. wb.sheetCount:
+    let ws = wb[i]
+    let (maxRow, maxCol) = ws.usedBounds
     lines.add "[" & ws.name & "]"
     var entries: seq[string]
-    if not ws.isEmpty:
-      for row in ws.first.row .. ws.last.row:
-        for col in ws.first.col .. ws.last.col:
-          let cell = ws[(row, col)]
-          if cell.value.len == 0 and cell.formula.len == 0:
-            continue
-          entries.add cell.name & "\t" & cellText(cell)
+    for row in 0 .. maxRow:
+      for col in 0 .. maxCol:
+        let cell = ws[row + 1, col + 1]
+        let v = cell.value
+        let formula = cell.formula
+        if v.isEmpty and formula.len == 0:
+          continue
+        let text = if formula.len > 0: "=" & formula else: cellText(v)
+        entries.add cell.refText & "\t" & text
     entries.sort()
     lines.add entries
-    var merges: seq[string]
-    for r in ws.merges:
-      merges.add rcrc(r).name
-    merges.sort()
-    for m in merges:
+    var mergeList = ws.merges
+    mergeList.sort()
+    for m in mergeList:
       lines.add "merge\t" & m
   lines.join("\n") & "\n"
 

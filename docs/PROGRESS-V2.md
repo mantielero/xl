@@ -136,6 +136,9 @@ after each gate.
 | 2026-12-04 | phase 5·prot | ok | ok | – | migrate tprotection (v2 write + streaming read); full-protection overloads |
 | 2026-12-04 | phase 5·merge | ok | ok | – | parse+move merges on opened sheets; tbookedit |
 | 2026-12-04 | phase 5·refdom | ok | ok | – | structural edits rewrite validation/CF/table/drawing/defined-name ranges; trefdom |
+| 2026-12-04 | phase 5·golden | ok | ok | – | v2 golden contract + regenerated snapshots; tgolden |
+| 2026-12-04 | phase 5·differential | ok | ok | – | v2 reader differential: 2980 cells, no gaps; tdifferential |
+| 2026-12-04 | fix | ok | ok | – | rich-text/namespaced shared strings, t="d" ISO dates |
 
 ## Phase 5 migration status (legacy → v2)
 
