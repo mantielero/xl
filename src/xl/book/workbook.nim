@@ -22,6 +22,7 @@ import ./sheetxml
 import ../features/imagedims
 import ../core/errors
 import ./create
+import ../formula/refs
 
 export opc, sheetxml
 
@@ -247,6 +248,124 @@ proc addSheetDocument*(book: XlWorkbookDocument, name: string): XlBookSheet =
                        document: parseSheetXml(emptySheetXml()), dirty: true)
   book.sheets.add result
 
+proc rewritePartRefs(pkg: XlOpcPackage, partName: string, edit: XlRefEdit) =
+  ## Rewrite `ref="..."` attributes in an arbitrary part (tables, drawings).
+  if not pkg.hasPart(partName): return
+  let text = pkg.readPart(partName)
+  var rewritten = newStringOfCap(text.len)
+  var i = 0
+  const needle = " ref=\""
+  while i < text.len:
+    let p = text.find(needle, i)
+    if p < 0:
+      rewritten.add text[i .. ^1]
+      break
+    rewritten.add text[i ..< p + needle.len]
+    let start = p + needle.len
+    let stop = text.find('"', start)
+    if stop < 0:
+      rewritten.add text[start .. ^1]
+      break
+    rewritten.add rewriteReference(text[start ..< stop], edit)
+    rewritten.add '"'
+    i = stop + 1
+  if rewritten != text:
+    pkg.markDirty(partName, rewritten)
+
+proc shiftDrawingAnchors(pkg: XlOpcPackage, partName: string, edit: XlRefEdit) =
+  ## Shift the 0-based `<xdr:col>`/`<xdr:row>` anchors in a drawing part.
+  if not pkg.hasPart(partName): return
+  proc shiftValue(value: string, at, count: int): string =
+    try:
+      var n = parseInt(value)
+      if n >= at:
+        if edit.operation == xroInsert: n += count
+        elif n >= at + count: n -= count
+        else: n = at
+      $n
+    except ValueError:
+      value
+  let text = pkg.readPart(partName)
+  var pass1 = text
+  if edit.axis == xraCol:
+    var outCol = ""
+    var j = 0
+    while true:
+      let p = pass1.find("<xdr:col>", j)
+      if p < 0: outCol.add pass1[j .. ^1]; break
+      outCol.add pass1[j ..< p + "<xdr:col>".len]
+      let close = pass1.find("</xdr:col>", p)
+      if close < 0: outCol.add pass1[p + "<xdr:col>".len .. ^1]; break
+      outCol.add shiftValue(pass1[p + "<xdr:col>".len ..< close], edit.at, edit.count)
+      outCol.add "</xdr:col>"
+      j = close + "</xdr:col>".len
+    pass1 = outCol
+  elif edit.axis == xraRow:
+    var outRow = ""
+    var j = 0
+    while true:
+      let p = pass1.find("<xdr:row>", j)
+      if p < 0: outRow.add pass1[j .. ^1]; break
+      outRow.add pass1[j ..< p + "<xdr:row>".len]
+      let close = pass1.find("</xdr:row>", p)
+      if close < 0: outRow.add pass1[p + "<xdr:row>".len .. ^1]; break
+      outRow.add shiftValue(pass1[p + "<xdr:row>".len ..< close], edit.at, edit.count)
+      outRow.add "</xdr:row>"
+      j = close + "</xdr:row>".len
+    pass1 = outRow
+  if pass1 != text:
+    pkg.markDirty(partName, pass1)
+
+proc shiftDefinedNames(book: XlWorkbookDocument, sheet: XlBookSheet) =
+  ## Rewrite `<definedName>` bodies that reference the edited sheet's ranges.
+  if sheet.document.suffixEdits.len == 0: return
+  const part = "xl/workbook.xml"
+  if not book.pkg.hasPart(part): return
+  var text = book.pkg.readPart(part)
+  let qualifier = "!" # only bodies with "SheetName!" are touched below
+  discard qualifier
+  for edit in sheet.document.suffixEdits:
+    var rewritten = newStringOfCap(text.len)
+    var i = 0
+    while true:
+      let open = text.find("<definedName", i)
+      if open < 0:
+        rewritten.add text[i .. ^1]
+        break
+      let gt = text.find('>', open)
+      if gt < 0:
+        rewritten.add text[i .. ^1]
+        break
+      let close = text.find("</definedName>", gt)
+      if close < 0:
+        rewritten.add text[i .. ^1]
+        break
+      let body = text[gt + 1 ..< close]
+      rewritten.add text[i .. gt + 1]
+      if body.contains(sheet.name & "!"):
+        rewritten.add rewriteReference(body, edit)
+      else:
+        rewritten.add body
+      rewritten.add "</definedName>"
+      i = close + "</definedName>".len
+    text = rewritten
+  book.pkg.markDirty(part, text)
+
+proc shiftRelatedParts(book: XlWorkbookDocument, sheet: XlBookSheet) =
+  ## Rewrite `ref` ranges in the tables and drawings a sheet references after a
+  ## structural edit (their parts live outside the worksheet).
+  if sheet.document.suffixEdits.len == 0: return
+  const relBase = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+  for rel in book.pkg.relationships(sheet.partName):
+    if rel.mode == tmExternal: continue
+    if rel.kind == relBase & "/table":
+      for edit in sheet.document.suffixEdits:
+        book.pkg.rewritePartRefs(rel.target, edit)
+    elif rel.kind == relBase & "/drawing":
+      for edit in sheet.document.suffixEdits:
+        book.pkg.rewritePartRefs(rel.target, edit)
+        book.pkg.shiftDrawingAnchors(rel.target, edit)
+
 proc saveWorkbookDocument*(book: XlWorkbookDocument, path = "") =
   ## Save the package, rewriting only edited sheets.
   ##
@@ -286,6 +405,8 @@ proc saveWorkbookDocument*(book: XlWorkbookDocument, path = "") =
             sheet.partName, tableRel, rel)
           discard book.pkg.addPart(table.partName, tableContentType,
                                    tableXml(table, n))
+      book.shiftRelatedParts(sheet)
+      book.shiftDefinedNames(sheet)
       book.pkg.markDirty(sheet.partName, serialize(sheet.document))
   # Created workbooks serialize their style table from scratch; opened files
   # append only the editor's new records into the original part.

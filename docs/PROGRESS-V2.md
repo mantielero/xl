@@ -135,6 +135,7 @@ after each gate.
 | 2026-12-03 | phase 4·deferred | ok | ok | – | multi-sheet addSheet + opened-file style append; tbookdeferred |
 | 2026-12-04 | phase 5·prot | ok | ok | – | migrate tprotection (v2 write + streaming read); full-protection overloads |
 | 2026-12-04 | phase 5·merge | ok | ok | – | parse+move merges on opened sheets; tbookedit |
+| 2026-12-04 | phase 5·refdom | ok | ok | – | structural edits rewrite validation/CF/table/drawing/defined-name ranges; trefdom |
 
 ## Phase 5 migration status (legacy → v2)
 
@@ -149,10 +150,6 @@ their imports.
 Still legacy-semantics; each needs a new v2 capability before it can move (they
 stay green now because `src/xl` still re-exports legacy until Phase 6):
 
-- `trefdom` — structural edits rewriting ranges parsed from an *opened* sheet's
-  DOM. Merges are now parsed and moved; validations/CF/tables and the cross-part
-  ranges (defined names, table parts, drawing anchors) still need full-fidelity
-  parse+rewrite.
 - `tgolden` / `tests/golden/*` — golden snapshots of the whole v1 API; needs a
   v2 golden scenario set (basic + edit) before it can replace the legacy oracle.
 - `tdifferential` — legacy-reader differential vs reference JSON; superseded by

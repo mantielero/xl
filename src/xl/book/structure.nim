@@ -165,6 +165,7 @@ proc applyStructure*(doc: var XlSheetDocument, kind: XlStructureKind,
     doc.model.insertColumn(edit.at, count)
   of xsiDeleteCol:
     doc.model.deleteColumn(edit.at, count)
+  doc.suffixEdits.add edit
   doc.shiftMerges(edit)
   doc.shiftRowOptions(edit)
   doc.shiftColumnWidths(edit)

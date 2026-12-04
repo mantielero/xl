@@ -19,6 +19,7 @@
 import std/[algorithm, strutils, tables]
 import ./features
 import ../core/refs
+import ../formula/refs
 import ../xmlio/tokenizer
 import ../writer/numbers
 import ./model
@@ -95,6 +96,9 @@ type
       ## The original suffix already contains `<mergeCells>`.
     mergesDirty*: bool
       ## The editor changed merges; the suffix `<mergeCells>` is rebuilt.
+    suffixEdits*: seq[XlRefEdit]
+      ## Structural edits (in order) to apply to A1 refs in the suffix
+      ## (validations, conditional formatting, tables, ...). Empty means none.
 
 # ----------------------------------------------------------------------------
 # Attribute helpers
@@ -658,17 +662,63 @@ proc mergesXml(doc: XlSheetDocument): string =
     result.add "\"/>"
   result.add "</mergeCells>"
 
+proc rewriteAttrRefs(text: string, attr: string, edit: XlRefEdit): string =
+  ## Rewrite the A1 references inside every `attr="..."` value in `text`. The
+  ## attribute name must be preceded by whitespace so `ref` does not match
+  ## inside `sqref`.
+  result = newStringOfCap(text.len)
+  var i = 0
+  let needle = " " & attr & "=\""
+  while i < text.len:
+    let p = text.find(needle, i)
+    if p < 0:
+      result.add text[i .. ^1]
+      break
+    result.add text[i ..< p + needle.len]
+    let start = p + needle.len
+    let stop = text.find('"', start)
+    if stop < 0:
+      result.add text[start .. ^1]
+      break
+    result.add rewriteReference(text[start ..< stop], edit)
+    result.add '"'
+    i = stop + 1
+
+proc rewriteFormulaBodies(text: string, edit: XlRefEdit): string =
+  ## Rewrite A1 references inside `<formula>...</formula>` element bodies.
+  result = newStringOfCap(text.len)
+  var i = 0
+  while i < text.len:
+    let p = text.find("<formula>", i)
+    if p < 0:
+      result.add text[i .. ^1]
+      break
+    let start = p + "<formula>".len
+    let close = text.find("</formula>", start)
+    if close < 0:
+      result.add text[i .. ^1]
+      break
+    result.add text[i ..< start]
+    result.add rewriteReference(text[start ..< close], edit)
+    result.add "</formula>"
+    i = close + "</formula>".len
+
 proc renderSuffix(doc: XlSheetDocument): string =
-  ## The preserved suffix, with `<mergeCells>` rebuilt when the editor moved
-  ## merges during a structural edit.
+  ## The preserved suffix, with `<mergeCells>` rebuilt and A1 references
+  ## rewritten when the editor performed a structural edit.
+  result = doc.suffix
+  for edit in doc.suffixEdits:
+    result = rewriteAttrRefs(result, "sqref", edit)
+    result = rewriteAttrRefs(result, "ref", edit)
+    result = rewriteFormulaBodies(result, edit)
   if not doc.mergesDirty or not doc.hasMergeCells:
-    return doc.suffix
-  let open = doc.suffix.find("<mergeCells")
-  if open < 0: return doc.suffix
-  let close = doc.suffix.find("</mergeCells>", open)
-  if close < 0: return doc.suffix
-  let after = doc.suffix[close + "</mergeCells>".len .. ^1]
-  doc.suffix[0 ..< open] & mergesXml(doc) & after
+    return
+  let open = result.find("<mergeCells")
+  if open < 0: return
+  let close = result.find("</mergeCells>", open)
+  if close < 0: return
+  let after = result[close + "</mergeCells>".len .. ^1]
+  result = result[0 ..< open] & mergesXml(doc) & after
 
 proc serialize*(doc: XlSheetDocument): string =
   ## Reassemble the worksheet: preserved prefix (with editor fragments inserted

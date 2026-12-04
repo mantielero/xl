@@ -1,9 +1,9 @@
 ## Integration tests for Phase 7.1c: structural edits rewrite the reference
 ## ranges stored in the worksheet and workbook DOM (data validations,
-## conditional formatting and defined names).
+## conditional formatting, tables, drawings and defined names).
 
 import std/[os, strutils]
-import ../../src/xl
+import ../../src/xl/book/bookapi
 import ../../src/xl/zipio
 
 proc repoRoot(): string =
@@ -24,10 +24,10 @@ proc readPart(path, part: string): string =
 block: # data validation sqref and list formula are rewritten
   let path = copyFixture("tests/fixtures/libxlsxwriter/data_validation01.xlsx",
                          "dv")
-  let wb = load(path)
-  let ws = wb["Sheet1"]
-  ws.insertCol(2, 1)            # insert a column before C -> validation moves
-  wb.save(path)
+  var wb = openWorkbook(path)
+  wb["Sheet1"].insertCols(3, 1)   # insert a column before C -> validation moves
+  wb.save()
+  wb.close()
 
   let xml = readPart(path, "xl/worksheets/sheet1.xml")
   doAssert "sqref=\"D2\"" in xml
@@ -37,10 +37,10 @@ block: # data validation sqref and list formula are rewritten
 block: # conditional-formatting sqref and formula ranges are rewritten
   let path = copyFixture("tests/fixtures/openpyxl/conditional_formatting.xlsx",
                          "cf")
-  let wb = load(path)
-  let ws = wb["Sheet1"]
-  ws.insertRow(0, 2)            # insert two rows at the top
-  wb.save(path)
+  var wb = openWorkbook(path)
+  wb["Sheet1"].insertRows(1, 2)   # insert two rows at the top
+  wb.save()
+  wb.close()
 
   let xml = readPart(path, "xl/worksheets/sheet1.xml")
   doAssert "sqref=\"B3:B12\"" in xml
@@ -51,10 +51,10 @@ block: # conditional-formatting sqref and formula ranges are rewritten
 
 block: # defined-name ranges pointing at the edited sheet are rewritten
   let path = copyFixture("tests/fixtures/openpyxl/hidden_sheets.xlsx", "dn")
-  let wb = load(path)
-  let ws = wb["Sheet"]
-  ws.insertCol(0, 1)            # insert a column before A
-  wb.save(path)
+  var wb = openWorkbook(path)
+  wb["Sheet"].insertCols(1, 1)    # insert a column before A
+  wb.save()
+  wb.close()
 
   let xml = readPart(path, "xl/workbook.xml")
   doAssert "Sheet!$B$1:$E$5" in xml
@@ -64,10 +64,10 @@ block: # defined-name ranges pointing at the edited sheet are rewritten
 
 block: # table part ref and autoFilter range are rewritten
   let path = copyFixture("tests/fixtures/rust_xlsxwriter/table01.xlsx", "tbl")
-  let wb = load(path)
-  let ws = wb["Sheet1"]
-  ws.insertRow(0, 2)            # table C3:F13 -> C5:F15
-  wb.save(path)
+  var wb = openWorkbook(path)
+  wb["Sheet1"].insertRows(1, 2)   # table C3:F13 -> C5:F15
+  wb.save()
+  wb.close()
 
   let xml = readPart(path, "xl/tables/table1.xml")
   doAssert "ref=\"C5:F15\"" in xml
@@ -77,21 +77,22 @@ block: # table part ref and autoFilter range are rewritten
 block: # table part is preserved untouched when nothing shifts
   let path = copyFixture("tests/fixtures/rust_xlsxwriter/table01.xlsx", "tbl2")
   let before = readPart(path, "xl/tables/table1.xml")
-  let wb = load(path)
-  let ws = wb["Sheet1"]
-  ws.insertCol(8, 1)            # shift a column far right of the table
-  wb.save(path)
+  var wb = openWorkbook(path)
+  wb["Sheet1"].insertCols(9, 1)   # shift a column far right of the table
+  wb.save()
+  wb.close()
   let after = readPart(path, "xl/tables/table1.xml")
   doAssert after == before
   removeFile(path)
 
 block: # drawing anchors shift with inserted rows and columns
   let path = copyFixture("tests/fixtures/libxlsxwriter/image04.xlsx", "drw")
-  let wb = load(path)
+  var wb = openWorkbook(path)
   let ws = wb["Sheet1"]
-  ws.insertRow(0, 2)            # from row 8 -> 10, to row 9 -> 11
-  ws.insertCol(0, 1)            # from/to col 4 -> 5
-  wb.save(path)
+  ws.insertRows(1, 2)             # from row 8 -> 10, to row 9 -> 11
+  ws.insertCols(1, 1)             # from/to col 4 -> 5
+  wb.save()
+  wb.close()
 
   let xml = readPart(path, "xl/drawings/drawing1.xml")
   doAssert "<xdr:row>10</xdr:row>" in xml
@@ -103,10 +104,10 @@ block: # drawing anchors shift with inserted rows and columns
 block: # drawing part is preserved untouched when nothing shifts
   let path = copyFixture("tests/fixtures/libxlsxwriter/image04.xlsx", "drw2")
   let before = readPart(path, "xl/drawings/drawing1.xml")
-  let wb = load(path)
-  let ws = wb["Sheet1"]
-  ws.insertCol(20, 1)           # far right of the anchor
-  wb.save(path)
+  var wb = openWorkbook(path)
+  wb["Sheet1"].insertCols(21, 1)  # far right of the anchor
+  wb.save()
+  wb.close()
   let after = readPart(path, "xl/drawings/drawing1.xml")
   doAssert after == before
   removeFile(path)
