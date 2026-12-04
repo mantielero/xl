@@ -2,6 +2,7 @@
 
 import std/[os, strutils]
 import ../../src/xl
+import ../../src/xl/book/bookapi
 import ../../src/xl/zipio
 
 proc readSheet(path: string): string =
@@ -116,12 +117,13 @@ block: # validation rejects malformed array metadata
     writer.close())
   removeIfExists(path)
 
-block: # legacy edit preserves array attributes
-  let path = getTempDir() / "xl-array-legacy.xlsx"
+block: # edit preserves array attributes
+  let path = getTempDir() / "xl-array-edit.xlsx"
   copyFile("tests/fixtures/rust_xlsxwriter/array_formula01.xlsx", path)
-  let wb = load(path)
-  wb["Sheet1"]["C3"].value = "99"
+  let wb = openWorkbook(path)
+  wb["Sheet1"]["C3"] = "99"
   wb.save(path)
+  wb.close()
   let xml = readSheet(path)
   doAssert "<f t=\"array\" ref=\"A1:A3\">SUM(B1:C1*B2:C2)</f>" in xml
   removeFile(path)
@@ -129,10 +131,11 @@ block: # legacy edit preserves array attributes
 block: # structural edit rewrites the array ref too
   let path = getTempDir() / "xl-array-shift.xlsx"
   copyFile("tests/fixtures/rust_xlsxwriter/array_formula01.xlsx", path)
-  let wb = load(path)
+  let wb = openWorkbook(path)
   let ws = wb["Sheet1"]
-  ws.insertCol(0, 1)            # A1:A3 -> B1:B3
+  ws.insertCols(1, 1)           # A1:A3 -> B1:B3
   wb.save(path)
+  wb.close()
   let xml = readSheet(path)
   doAssert "ref=\"B1:B3\"" in xml
   doAssert "ref=\"A1:A3\"" notin xml
