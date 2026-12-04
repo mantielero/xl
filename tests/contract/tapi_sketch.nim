@@ -119,6 +119,17 @@ wse.insertRows(1, 1)
 wse.deleteCols(4, 1)
 doAssert wse["A4"].formula == "SUM(A2:A3)"
 
+# Validation and conditional formatting (phase 4 block 5).
+let wbv = newWorkbook()
+let wsv = wbv.active
+wsv["A1"] = "x"
+wsv.addValidation listValidation("B1:B5", ["Yes", "No"])
+wsv.conditionalFormat("A1:A5", [dataBarRule("FF638EC6")])
+let pv = absolutePath("validation.xlsx")
+wbv.save(pv)
+wbv.close()
+removeFile(pv)
+
 when defined(xlApiV2Full):
   discard
     # Full surface.

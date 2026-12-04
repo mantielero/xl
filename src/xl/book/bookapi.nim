@@ -30,6 +30,8 @@ import ./sheetxml
 import ./workbook
 import ./create
 import ./structure
+import ./features
+export features
 import ./styletable
 
 export value, refs
@@ -590,3 +592,84 @@ proc deleteCols*(sheet: Sheet, at: int, count = 1) =
   let bs = sheet.ensureSheet()
   applyStructure(bs.document, xsiDeleteCol, at, count, bs.name)
   bs.dirty = true
+
+# ----------------------------------------------------------------------------
+# Data validation
+# ----------------------------------------------------------------------------
+
+proc addValidation*(sheet: Sheet, validation: XlValidation) =
+  ## Append a data-validation rule to the worksheet.
+  let bs = sheet.ensureSheet()
+  bs.document.validations.add validation
+  bs.dirty = true
+
+proc listValidation*(cells: string, source: openArray[string]): XlValidation =
+  ## A list validation on `cells` drawn from a literal list of values.
+  result.sqref = cells
+  result.kind = xvtList
+  result.showErrorMessage = true
+  result.formula1 = "\"" & source.join(",") & "\""
+
+proc listValidationRange*(cells, source: string): XlValidation =
+  ## A list validation on `cells` drawn from a range/defined name.
+  result.sqref = cells
+  result.kind = xvtList
+  result.showErrorMessage = true
+  result.formula1 = (if source.len > 0 and source[0] == '=': source[1 .. ^1] else: source)
+
+proc numberValidation*(cells: string, operator: XlValidationOperator;
+                       low: string; high = ""): XlValidation =
+  ## A whole/decimal validation on `cells` with the given operator.
+  result.sqref = cells
+  result.kind = xvtDecimal
+  result.operator = operator
+  result.showErrorMessage = true
+  result.formula1 = low
+  result.formula2 = high
+
+# ----------------------------------------------------------------------------
+# Conditional formatting
+# ----------------------------------------------------------------------------
+
+proc conditionalFormat*(sheet: Sheet, sqref: string,
+                        rules: openArray[XlCfRuleSpec]) =
+  ## Add a `<conditionalFormatting>` block applying `rules` to `sqref`.
+  let bs = sheet.ensureSheet()
+  bs.document.conditionalFormats.add (sqref: sqref, rules: @rules)
+  bs.dirty = true
+
+proc cellIsRule*(operator: XlCfOp, formula: string, dxfId: int,
+                 priority = 0): XlCfRuleSpec =
+  ## A `cellIs` comparison rule.
+  XlCfRuleSpec(kind: xcfkCellIs, operator: operator, formulas: @[formula],
+               dxfId: dxfId, priority: priority)
+
+proc expressionRule*(formula: string, dxfId: int, priority = 0): XlCfRuleSpec =
+  ## An `expression` rule.
+  XlCfRuleSpec(kind: xcfkExpression, formulas: @[formula], dxfId: dxfId,
+               priority: priority)
+
+proc colorScaleRule*(minV, midV, maxV: string,
+                     minColor, midColor, maxColor: string,
+                     priority = 0): XlCfRuleSpec =
+  ## A three-stop color scale (0/50/100 percent).
+  XlCfRuleSpec(kind: xcfkColorScale, dxfId: -1, priority: priority,
+    thresholds: @[XlCfThreshold(kind: xcfvMin),
+                  XlCfThreshold(kind: xcfvPercent, value: midV),
+                  XlCfThreshold(kind: xcfvMax)],
+    colors: @[minColor, midColor, maxColor])
+
+proc dataBarRule*(color: string, priority = 0): XlCfRuleSpec =
+  ## A default min/max data bar with a single colour.
+  XlCfRuleSpec(kind: xcfkDataBar, dxfId: -1, priority: priority,
+    thresholds: @[XlCfThreshold(kind: xcfvMin),
+                  XlCfThreshold(kind: xcfvMax)],
+    colors: @[color], showValue: true)
+
+proc iconSetRule*(name: string, priority = 0): XlCfRuleSpec =
+  ## An icon set (`"3TrafficLights1"`, `"4Arrows"`, ...).
+  XlCfRuleSpec(kind: xcfkIconSet, dxfId: -1, iconSet: name, priority: priority,
+    thresholds: @[XlCfThreshold(kind: xcfvPercent, value: "0"),
+                  XlCfThreshold(kind: xcfvPercent, value: "33"),
+                  XlCfThreshold(kind: xcfvPercent, value: "67")],
+    showValue: true)

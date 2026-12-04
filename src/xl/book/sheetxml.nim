@@ -17,6 +17,7 @@
 ## layer: a sheet part is only rewritten when the editor marks it dirty.
 
 import std/[algorithm, strutils, tables]
+import ./features
 import ../core/refs
 import ../xmlio/tokenizer
 import ../writer/numbers
@@ -65,6 +66,10 @@ type
       ## Column formats set by the editor (written as `<cols>`).
     rowOptions*: Table[int, XlRowOptions]
       ## Row presentation options by zero-based row (written as `<row ...>`).
+    validations*: seq[XlValidation]
+      ## Data-validation rules (written as `<dataValidations>`).
+    conditionalFormats*: seq[tuple[sqref: string, rules: seq[XlCfRuleSpec]]]
+      ## Conditional-formatting blocks (written as `<conditionalFormatting>`).
     hasSheetViews*: bool
       ## The original prefix already contains `<sheetViews>`.
     hasCols*: bool
@@ -548,4 +553,10 @@ proc serialize*(doc: XlSheetDocument): string =
   # After sheetData: mergeCells goes before other suffix elements.
   if not doc.hasMergeCells:
     result.add mergesXml(doc)
+  if doc.conditionalFormats.len > 0 and
+     not doc.suffix.contains("<conditionalFormatting"):
+    for cfBlock in doc.conditionalFormats:
+      result.add conditionalFormattingXml(cfBlock.sqref, cfBlock.rules)
+  if doc.validations.len > 0 and not doc.suffix.contains("<dataValidations"):
+    result.add dataValidationsXml(doc.validations)
   result.add doc.suffix

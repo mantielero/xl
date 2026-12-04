@@ -57,7 +57,14 @@ after each gate.
       `insertCols`/`deleteCols` shift cells, rewrite formulas via
       `xl/formula/refs` (`#REF!` for deleted targets) and move merges, frozen
       panes, column formats and row options. Tests: `tests/unit/tbookedit.nim`.
-      Next: blocks 5–7 (features, document, containers).
+      **block 5a (validation + conditional formatting) done** — `book/features.nim`
+      holds the types and schema-ordered serializers: `addValidation` with
+      `listValidation`/`listValidationRange`/`numberValidation`, and
+      `conditionalFormat` with `cellIsRule`/`expressionRule`/`colorScaleRule`/
+      `dataBarRule`/`iconSetRule` (formulas `_xlfn.`-qualified). Tests:
+      `tests/unit/tbookvalidation.nim`, `tests/unit/tbookcf.nim`.
+      Next: block 5b (tables, comments, images), block 6 (document/protection),
+      block 7 (containers).
 - [ ] Phase 5 — migrate tests, examples, CLI and docs
 - [ ] Phase 6 — delete `legacy`
 - [ ] Phase 7 — rebuild CI
@@ -93,3 +100,4 @@ after each gate.
 | 2026-12-03 | phase 4·2 | ok | ok | – | formulas (plain/array/dynamic, _xlfn, dates); tbookformulas |
 | 2026-12-03 | phase 4·3 | ok | ok | – | dimension, row/col height/hidden/outline; tbookstructure |
 | 2026-12-03 | phase 4·4 | ok | ok | – | insert/delete rows and cols with formula rewriting; tbookedit |
+| 2026-12-03 | phase 4·5a | ok | ok | – | data validation + conditional formatting; tbookvalidation, tbookcf |
