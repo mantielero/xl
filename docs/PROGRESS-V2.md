@@ -19,8 +19,11 @@ after each gate.
       untouched sheets stay byte-identical via OPC dirty tracking. Tests:
       `tests/unit/tbookmodel.nim`, `tests/unit/tbooksheetxml.nim` (including a
       whole-corpus parse→serialize→parse model round-trip).
-      **Next 2c** — identity (untouched part bytes) and locality (editing one
-      sheet only dirties that part) tests at the workbook level.
+      **2c done** — `book/workbook`: open (lazy sheet load via workbook
+      relationships) + save with dirty tracking. `tests/integration/tbookidentity.nim`
+      proves both milestones: open→save keeps every part byte-identical over the
+      whole corpus (25 fixtures), and editing one sheet rewrites only that part.
+      Phase 2 core is complete; the ergonomic API on top lands in phase 3.
 - [ ] Phase 3 — ergonomic facade
 - [ ] Phase 4 — functional parity (blocks 1–7)
 - [ ] Phase 5 — migrate tests, examples, CLI and docs
@@ -50,3 +53,4 @@ after each gate.
 | 2026-12-03 | phase 1 | ok | ok | – | core/{style,errors,refs} extracted; 1 dependency exception left (src/xl.nim) |
 | 2026-12-03 | phase 2a | ok | ok | – | book/{model,sst,styletable} + tbookmodel; no src/ import of book yet |
 | 2026-12-03 | phase 2b | ok | ok | – | book/sheetxml (split+parse+serialize) + tbooksheetxml; corpus model round-trip |
+| 2026-12-03 | phase 2c | ok | ok | – | book/workbook + tbookidentity: 25 fixtures byte-identical; locality verified. Phase 2 core complete |

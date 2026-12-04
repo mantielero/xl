@@ -91,3 +91,4 @@ nimcache/
 /tests/golden/scenarios_edit
 /tests/unit/tbookmodel
 /tests/unit/tbooksheetxml
+/tests/integration/tbookidentity

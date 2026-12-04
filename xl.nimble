@@ -73,6 +73,7 @@ task test, "Run unit and integration tests":
   exec "nim c -r --mm:orc tests/unit/tbooksheetxml.nim"
   exec "nim c -r --mm:orc tests/integration/tcli.nim"
   exec "nim c -r --mm:orc tests/integration/tformulacorpus.nim"
+  exec "nim c -r --mm:orc tests/integration/tbookidentity.nim"
   exec "nim c -r --mm:orc tests/integration/tdifferential.nim"
   exec "nim c -r --mm:orc tests/integration/tdifferential_stream.nim"
   exec "nim c -r --mm:orc tests/integration/troundtrip.nim"
