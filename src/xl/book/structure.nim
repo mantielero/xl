@@ -53,12 +53,15 @@ proc rewriteCellFormulas(model: XlSheetModel, edit: XlRefEdit, sheetName: string
 
 proc shiftMerges(doc: var XlSheetDocument, edit: XlRefEdit) =
   ## Move merged ranges with the edit; drop ones fully deleted.
+  if doc.merges.len == 0:
+    return
   var kept: seq[string]
   for m in doc.merges:
     let rewritten = rewriteReference(m, edit)
     if rewritten != "#REF!":
       kept.add rewritten
   doc.merges = kept
+  doc.mergesDirty = true
 
 proc shiftRowOptions(doc: var XlSheetDocument, edit: XlRefEdit) =
   ## Shift per-row presentation options for a row edit.

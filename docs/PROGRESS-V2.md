@@ -133,6 +133,8 @@ after each gate.
 | 2026-12-03 | phase 4·6 | ok | ok | – | doc properties (core/app/custom) + sheet/workbook protection; tbookdocprops |
 | 2026-12-03 | phase 4·7 | ok | ok | – | container kinds (.xlsm/.xltx/.xltm) + preserve-only; tbookcontainers |
 | 2026-12-03 | phase 4·deferred | ok | ok | – | multi-sheet addSheet + opened-file style append; tbookdeferred |
+| 2026-12-04 | phase 5·prot | ok | ok | – | migrate tprotection (v2 write + streaming read); full-protection overloads |
+| 2026-12-04 | phase 5·merge | ok | ok | – | parse+move merges on opened sheets; tbookedit |
 
 ## Phase 5 migration status (legacy → v2)
 
@@ -148,10 +150,9 @@ Still legacy-semantics; each needs a new v2 capability before it can move (they
 stay green now because `src/xl` still re-exports legacy until Phase 6):
 
 - `trefdom` — structural edits rewriting ranges parsed from an *opened* sheet's
-  DOM (validations/CF/tables are only parsed for sheets the editor created, not
-  lazily loaded ones). Needs the book reader to parse those into the document.
-- `tprotection` — full typed sheet/workbook protection structs read back after a
-  round-trip; v2 `protectSheet` writes a subset and has no read-back yet.
+  DOM. Merges are now parsed and moved; validations/CF/tables and the cross-part
+  ranges (defined names, table parts, drawing anchors) still need full-fidelity
+  parse+rewrite.
 - `tgolden` / `tests/golden/*` — golden snapshots of the whole v1 API; needs a
   v2 golden scenario set (basic + edit) before it can replace the legacy oracle.
 - `tdifferential` — legacy-reader differential vs reference JSON; superseded by

@@ -85,3 +85,19 @@ block: # edits survive a save/open round-trip
   removeFile(path)
 
 echo "tbookedit: ok"
+
+block: # merges parsed from an opened file move with a structural edit
+  let src = "tests/fixtures/openpyxl/sample.xlsx"
+  let path = getTempDir() / "xl-edit-opened-merge.xlsx"
+  copyFile(src, path)
+  var wb = openWorkbook(path)
+  wb.active.insertRows(1, 1)          # one row at the top
+  wb.save()
+  wb.close()
+  let z = openZip(path)
+  let xml = z.readEntry("xl/worksheets/sheet1.xml")
+  z.close()
+  doAssert "ref=\"D90:H90\"" in xml       # D89:H89 shifted down
+  doAssert "ref=\"D89:H89\"" notin xml
+  doAssert xml.count("<mergeCells") == 1  # no duplicate block
+  removeFile(path)

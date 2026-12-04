@@ -93,6 +93,8 @@ type
       ## The original prefix already contains `<cols>`.
     hasMergeCells*: bool
       ## The original suffix already contains `<mergeCells>`.
+    mergesDirty*: bool
+      ## The editor changed merges; the suffix `<mergeCells>` is rebuilt.
 
 # ----------------------------------------------------------------------------
 # Attribute helpers
@@ -411,6 +413,27 @@ proc parseRowOptions(doc: var XlSheetDocument, prefix, body: string) =
         doc.rowOptions[r - 1] = XlRowOptions(height: height, hidden: hidden,
           outlineLevel: outline, collapsed: collapsed)
 
+proc parseMerges(doc: var XlSheetDocument, suffix: string) =
+  ## Collect merged ranges from `<mergeCells>` in the suffix.
+  let open = suffix.find("<mergeCells")
+  if open < 0: return
+  let close = suffix.find("</mergeCells>", open)
+  if close < 0: return
+  var i = open
+  while true:
+    let p = suffix.find("<mergeCell ", i)
+    if p < 0 or p > close: break
+    let gt = suffix.find('>', p)
+    if gt < 0: break
+    let tag = suffix[p .. gt]
+    let at = tag.find("ref=\"")
+    if at >= 0:
+      let start = at + "ref=\"".len
+      let stop = tag.find('"', start)
+      if stop > start:
+        doc.merges.add tag[start ..< stop]
+    i = gt + 1
+
 proc parseSheetXml*(xml: string): XlSheetDocument =
   ## Parse a worksheet part into its frame and cell model.
   let (prefix, body, suffix, ok) = splitSheetData(xml)
@@ -426,6 +449,7 @@ proc parseSheetXml*(xml: string): XlSheetDocument =
   if result.hasCols:
     parseCols(result, prefix)
   parseRowOptions(result, prefix, body)
+  parseMerges(result, suffix)
 
 # ----------------------------------------------------------------------------
 # Serialization
@@ -634,6 +658,18 @@ proc mergesXml(doc: XlSheetDocument): string =
     result.add "\"/>"
   result.add "</mergeCells>"
 
+proc renderSuffix(doc: XlSheetDocument): string =
+  ## The preserved suffix, with `<mergeCells>` rebuilt when the editor moved
+  ## merges during a structural edit.
+  if not doc.mergesDirty or not doc.hasMergeCells:
+    return doc.suffix
+  let open = doc.suffix.find("<mergeCells")
+  if open < 0: return doc.suffix
+  let close = doc.suffix.find("</mergeCells>", open)
+  if close < 0: return doc.suffix
+  let after = doc.suffix[close + "</mergeCells>".len .. ^1]
+  doc.suffix[0 ..< open] & mergesXml(doc) & after
+
 proc serialize*(doc: XlSheetDocument): string =
   ## Reassemble the worksheet: preserved prefix (with editor fragments inserted
   ## in schema order) + rebuilt `<sheetData>` + editor post-fragments + suffix.
@@ -684,4 +720,4 @@ proc serialize*(doc: XlSheetDocument): string =
       "\" xmlns:r=\"" & DocumentRelationshipsUri & "\"/>"
   if doc.tables.len > 0 and not doc.suffix.contains("<tableParts"):
     result.add tablePartsXml(doc.tables)
-  result.add doc.suffix
+  result.add doc.renderSuffix
