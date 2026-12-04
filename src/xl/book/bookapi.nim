@@ -884,3 +884,12 @@ proc `hidden`*(c: Column): bool =
   for item in bs.document.columnWidths:
     if item.col == c.index: return item.hidden
   false
+
+proc put*(r: Range, values: openArray[Value]) =
+  ## Write `values` into the range row-major, one per cell.
+  var i = 0
+  for row in r.firstRow .. r.lastRow:
+    for col in r.firstCol .. r.lastCol:
+      if i < values.len:
+        Cell(sheet: r.sheet, row: row, col: col)[] = values[i]
+        inc i

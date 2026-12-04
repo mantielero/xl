@@ -7,28 +7,27 @@
 
 # Example source: https://www.gemboxsoftware.com/spreadsheet/examples/c-sharp-vb-net-excel-library/601
 
-import xl
+import xl/book/bookapi
 
-var workbook = newWorkbook()
-var sheet = workbook.add("Hello World")
+var workbook = newWorkbook("Hello World")
+let sheet = workbook.active
 
-# The standard way to get cell object.
-sheet.cell("A1").value = "English:"
-sheet.cell(0, 1).value = "Hello"
+# Cells are addressed by A1 reference or 1-based `(row, col)`.
+sheet["A1"] = "English:"
+sheet[1, 2] = "Hello"
 
-# `[]` is the syntactic sugar of cell().
-sheet["A2"].value = "Russian:"
-sheet[1, 1].value = "Здравствуйте"
+sheet["A2"] = "Russian:"
+sheet[2, 2] = "Здравствуйте"
 
-# Using range object instead of cell object.
-sheet.range("A3:A3").value = "Chinese:"
-sheet.range("B3", (2, 1)).value = "你好"
+sheet["A3"] = "Chinese:"
+sheet["B3"] = "你好"
 
-# Write array into range.
-sheet.range("A4:B4").value = ["Japanese:", "こんにちは"]
+sheet["A4"] = "Japanese:"
+sheet["B4"] = "こんにちは"
 
-# `{}` is the syntactic sugar of range().
-sheet{"A6:J6"}.value = "In order to see Russian, Chinese, and Japanese characters you need to have appropriate fonts on your PC."
-sheet{(5, 0), "J6"}.merge()
+sheet["A6"] = "In order to see Russian, Chinese, and Japanese characters " &
+  "you need to have appropriate fonts on your PC."
+sheet.range("A6:J6").merge()
 
 workbook.save("hello_world.xlsx")
+workbook.close()

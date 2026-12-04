@@ -15,8 +15,9 @@
 ##   doAssert xlCsvField("a,b") == "\"a,b\""
 ##   doAssert xlCsvField("plain") == "plain"
 
-import std/[algorithm, math, sequtils, strutils, tables]
-import ../src/xl
+import std/[algorithm, math, os, sequtils, strutils, tables]
+import ../src/xl/reader
+import ../src/xl/core/errors
 
 type
   XlCliResult* = object
