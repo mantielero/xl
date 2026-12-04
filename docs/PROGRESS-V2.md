@@ -39,7 +39,7 @@ after each gate.
       `tests/unit/tbookobjects.nim`; `tapi_sketch` extended.
       Phase 3 facade complete (multi-sheet creation and `style()`/`+` remain
       later increments).
-- [~] Phase 4 — functional parity: **block 1 (styles) partial** — `style()` +
+- [x] Phase 4 — functional parity (blocks 1–7): `style()` +
       `+` builders, `Cell`/`Range` `style=`, styles serialized to `styles.xml`
       for created workbooks; styled-but-empty cells keep their `s=`. Opened-file
       styling (preserving the original `styles.xml`) is deferred to a later
@@ -80,7 +80,12 @@ after each gate.
       `unprotectSheet` (legacy XOR hash via `xl/protection`) write
       `<sheetProtection>`, and `protectWorkbook` writes `<workbookProtection>`
       into `xl/workbook.xml`. Tests: `tests/unit/tbookdocprops.nim`.
-      Next: block 7 (containers: `.xlsm`, encryption, preserve-only).
+      **block 7 (containers + preserve-only) done** — `newWorkbook(kind=...)`
+      selects `.xlsx`/`.xlsm`/`.xltx`/`.xltm` (workbook main content type);
+      encrypted reading already flows through `openWorkbook(path, password)`
+      (`tests/unit/tencrypted.nim`); unknown parts (VBA, pivots, ...) are copied
+      byte for byte by OPC. Tests: `tests/unit/tbookcontainers.nim`.
+      **Phase 4 complete (blocks 1–7).**
 - [ ] Phase 5 — migrate tests, examples, CLI and docs
 - [ ] Phase 6 — delete `legacy`
 - [ ] Phase 7 — rebuild CI
@@ -120,3 +125,4 @@ after each gate.
 | 2026-12-03 | phase 4·5b-1 | ok | ok | – | OPC add-part + worksheet tables; tbooktables |
 | 2026-12-03 | phase 4·5b-2 | ok | ok | – | comments (notes+VML) and one-cell-anchor images; tbookcomments |
 | 2026-12-03 | phase 4·6 | ok | ok | – | doc properties (core/app/custom) + sheet/workbook protection; tbookdocprops |
+| 2026-12-03 | phase 4·7 | ok | ok | – | container kinds (.xlsm/.xltx/.xltm) + preserve-only; tbookcontainers |

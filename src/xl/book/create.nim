@@ -25,7 +25,7 @@ const
     "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" &
     "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" &
     "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" &
-    "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>" &
+    "<Override PartName=\"/xl/workbook.xml\" ContentType=\"__MAIN_TYPE__\"/>" &
     "<Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>" &
     "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>" &
     "<Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>" &
@@ -76,14 +76,32 @@ proc emptySheetXml*(): string =
   ## An empty worksheet part the editor can split at `<sheetData>`.
   XmlHeader & "<worksheet xmlns=\"" & MainNs & "\"><sheetData></sheetData></worksheet>"
 
-proc writeMinimalPackage*(path: string, sheetName = "Sheet1") =
+type
+  XlContainerKind* = enum
+    ## The OOXML spreadsheet package flavour.
+    xckXlsx  ## `.xlsx` — plain workbook
+    xckXlsm  ## `.xlsm` — macro-enabled workbook
+    xckXltx  ## `.xltx` — template
+    xckXltm  ## `.xltm` — macro-enabled template
+
+proc mainContentType*(kind: XlContainerKind): string =
+  ## The workbook main-part content type for a container kind.
+  case kind
+  of xckXlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"
+  of xckXlsm: "application/vnd.ms-excel.sheet.macroEnabled.main+xml"
+  of xckXltx: "application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml"
+  of xckXltm: "application/vnd.ms-excel.template.macroEnabled.main+xml"
+
+proc writeMinimalPackage*(path: string, sheetName = "Sheet1",
+                          kind = xckXlsx) =
   ## Write a minimal one-sheet workbook to `path`.
   var workbookXml = WorkbookXml
   if sheetName != "Sheet1":
     workbookXml = workbookXml.replace("name=\"Sheet1\"", "name=\"" & sheetName & "\"")
+  let contentTypes = ContentTypesXml.replace("__MAIN_TYPE__", mainContentType(kind))
   let writer = openZipWriter(path)
   try:
-    writer.addEntry("[Content_Types].xml", ContentTypesXml)
+    writer.addEntry("[Content_Types].xml", contentTypes)
     writer.addEntry("_rels/.rels", PackageRelsXml)
     writer.addEntry("xl/workbook.xml", workbookXml)
     writer.addEntry("xl/_rels/workbook.xml.rels", WorkbookRelsXml)

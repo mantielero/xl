@@ -153,6 +153,14 @@ wbd.save(pd)
 wbd.close()
 removeFile(pd)
 
+# Containers (phase 4 block 7).
+let wbc = newWorkbook(kind = xckXlsm)
+wbc.active["A1"] = 1
+let pc = absolutePath("macro.xlsm")
+wbc.save(pc)
+wbc.close()
+removeFile(pc)
+
 when defined(xlApiV2Full):
   discard
     # Full surface.

@@ -32,7 +32,7 @@ import ./create
 import ./structure
 import ../protection
 import ./features
-export features
+export features, create
 import ./styletable
 
 export value, refs
@@ -90,15 +90,16 @@ proc a1Ref(row, col: int): string =
 # Workbook
 # ----------------------------------------------------------------------------
 
-proc newWorkbook*(name = "Sheet1"): Workbook =
+proc newWorkbook*(name = "Sheet1", kind = xckXlsx): Workbook =
   ## Create a new workbook with one worksheet called `name`.
   ##
-  ## The workbook lives in a temporary file until it is saved; `save("out.xlsx")`
-  ## writes it to the requested path. Additional sheets are added by a later
-  ## increment (package part creation is not wired yet).
+  ## `kind` selects the package flavour (`.xlsx`, `.xlsm`, `.xltx`, `.xltm`),
+  ## which only changes the workbook main-part content type. The workbook lives
+  ## in a temporary file until it is saved; `save("out.xlsx")` writes it to the
+  ## requested path.
   let seed = getTempDir() / "xl-new-" & $getCurrentProcessId() & "-" &
     $epochTime().int & ".xlsx"
-  writeMinimalPackage(seed, name)
+  writeMinimalPackage(seed, name, kind)
   let doc = openWorkbookDocument(seed)
   doc.created = true
   doc.styleTable = newStyleTable(existingCount = 1)

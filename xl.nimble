@@ -83,6 +83,7 @@ task test, "Run unit and integration tests":
   exec "nim c -r --mm:orc tests/unit/tbooktables.nim"
   exec "nim c -r --mm:orc tests/unit/tbookcomments.nim"
   exec "nim c -r --mm:orc tests/unit/tbookdocprops.nim"
+  exec "nim c -r --mm:orc tests/unit/tbookcontainers.nim"
   exec "nim c -r --mm:orc tests/integration/tcli.nim"
   exec "nim c -r --mm:orc tests/integration/tformulacorpus.nim"
   exec "nim c -r --mm:orc tests/integration/tbookidentity.nim"
