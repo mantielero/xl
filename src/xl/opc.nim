@@ -70,8 +70,10 @@ type
     byName: Table[string, int]
     defaults: Table[string, string]
     overrides: Table[string, string]
+    overrideNames: Table[string, string]
     rels: Table[string, seq[XlRelationship]]
     dirty: Table[string, string]
+    dirtyNames: Table[string, string]
     path: string
     limits: XlZipLimits
     tempPath: string
@@ -176,7 +178,8 @@ proc sourceOfRelsPart(name: string): string =
     failOpc("invalid relationships part name: " & name)
   if directory.len == 0: partFile else: directory & "/" & partFile
 
-proc parseContentTypes(xml: string, defaults, overrides: var Table[string, string]) =
+proc parseContentTypes(xml: string, defaults, overrides,
+                       overrideNames: var Table[string, string]) =
   let root = parseXml(xml, {})
   if localName(root.tag) != "Types":
     failOpc("[Content_Types].xml root is not <Types>")
@@ -196,6 +199,7 @@ proc parseContentTypes(xml: string, defaults, overrides: var Table[string, strin
       let name = normalizePartName(attribute(node, "PartName"),
                                    "content type override")
       overrides[asciiLower(name)] = attribute(node, "ContentType")
+      overrideNames[asciiLower(name)] = name
     else:
       discard
 
@@ -247,8 +251,10 @@ proc loadPackage(pkg: XlOpcPackage, path: string, limits: XlZipLimits,
   pkg.byName.clear()
   pkg.defaults.clear()
   pkg.overrides.clear()
+  pkg.overrideNames.clear()
   pkg.rels.clear()
   pkg.dirty.clear()
+  pkg.dirtyNames.clear()
   let zipPath =
     if isCfbFile(path):
       let decrypted = decryptEncryptedPackage(path, password)
@@ -264,7 +270,7 @@ proc loadPackage(pkg: XlOpcPackage, path: string, limits: XlZipLimits,
     if not pkg.zip.hasEntry(contentTypesPart):
       failOpc("OPC package has no " & contentTypesPart)
     parseContentTypes(pkg.zip.readEntry(contentTypesPart),
-                       pkg.defaults, pkg.overrides)
+                       pkg.defaults, pkg.overrides, pkg.overrideNames)
 
     for entry in pkg.zip.entries:
       if entry.kind != zkFile:
@@ -350,10 +356,10 @@ proc relationships*(pkg: XlOpcPackage, sourcePart = ""): seq[XlRelationship] =
   pkg.rels.getOrDefault(asciiLower(sourcePart))
 
 proc markDirty*(pkg: XlOpcPackage, name, content: string) =
-  ## Replace the bytes of an existing part. The change is applied by `save`.
-  if not pkg.hasPart(name):
-    failOpc("cannot mark unknown part as dirty: " & name)
-  pkg.dirty[asciiLower(name)] = content
+  ## Replace the bytes of a part (existing or newly added). Applied by `save`.
+  let lowered = asciiLower(name)
+  pkg.dirty[lowered] = content
+  pkg.dirtyNames[lowered] = name
 
 proc isDirty*(pkg: XlOpcPackage, name: string): bool {.inline.} =
   ## Whether `name` has unsaved changes.
@@ -380,6 +386,13 @@ proc save*(pkg: XlOpcPackage, path: string) =
       else:
         writer.addRaw(entry.name, pkg.zip.rawEntryData(entry.name),
                       entry.crc32, entry.uncompressedSize)
+    # Write parts that were added since the package was opened.
+    var written = initTable[string, bool]()
+    for entry in pkg.zip.entries:
+      written[asciiLower(entry.name)] = true
+    for lowered, content in pkg.dirty:
+      if not written.hasKey(lowered):
+        writer.addEntry(pkg.dirtyNames[lowered], content)
     writer.close()
   except CatchableError:
     writer.abort()
@@ -394,3 +407,84 @@ proc save*(pkg: XlOpcPackage, path: string) =
       discard
     moveFile(target, path)
   pkg.loadPackage(path, pkg.limits, pkg.password)
+
+# ----------------------------------------------------------------------------
+# Adding parts and relationships
+# ----------------------------------------------------------------------------
+
+proc serializeContentTypes(pkg: XlOpcPackage): string =
+  ## Rebuild `[Content_Types].xml` from the package's defaults and overrides.
+  result = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" &
+    "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+  for ext, ct in pkg.defaults:
+    result.add "<Default Extension=\"" & ext & "\" ContentType=\"" & ct & "\"/>"
+  for lowered, ct in pkg.overrides:
+    let name = pkg.overrideNames.getOrDefault(lowered, lowered)
+    result.add "<Override PartName=\"/" & name & "\" ContentType=\"" & ct & "\"/>"
+  result.add "</Types>"
+
+proc relsPartName(sourcePart: string): string =
+  ## The `_rels` part name for `sourcePart` ("" is the package root).
+  if sourcePart.len == 0:
+    return packageRelsPart
+  let slash = sourcePart.rfind('/')
+  if slash < 0:
+    return "_rels/" & sourcePart & ".rels"
+  sourcePart[0 ..< slash] & "/_rels/" & sourcePart[slash + 1 .. ^1] & ".rels"
+
+proc serializeRelationships(rels: seq[XlRelationship]): string =
+  ## Rebuild a `.rels` part.
+  result = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" &
+    "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+  for rel in rels:
+    let mode = if rel.mode == tmExternal: " TargetMode=\"External\"" else: ""
+    result.add "<Relationship Id=\"" & rel.id & "\" Type=\"" & rel.kind &
+      "\" Target=\"" & rel.target & "\"" & mode & "/>"
+  result.add "</Relationships>"
+
+proc nextRelId(rels: openArray[XlRelationship]): string =
+  ## A fresh `rIdN` not used by `rels`.
+  var used: seq[string]
+  for rel in rels: used.add rel.id
+  var n = 1
+  while ("rId" & $n) in used:
+    inc n
+  "rId" & $n
+
+proc addPart*(pkg: XlOpcPackage, name, contentType, content: string): XlOpcPart =
+  ## Add or replace part `name` with `content`, updating `[Content_Types].xml`.
+  ##
+  ## The part is written on the next `save`. The content type becomes an
+  ## `<Override>` entry. Returns the registered part.
+  let normalized = normalizePartName(name, "part name")
+  let lowered = asciiLower(normalized)
+  pkg.overrides[lowered] = contentType
+  pkg.overrideNames[lowered] = normalized
+  pkg.markDirty(normalized, content)
+  if lowered in pkg.byName:
+    let idx = pkg.byName[lowered]
+    pkg.parts[idx].contentType = contentType
+    pkg.parts[idx].size = content.len
+    result = pkg.parts[idx]
+  else:
+    result = XlOpcPart(name: normalized, contentType: contentType,
+                       size: content.len)
+    pkg.byName[lowered] = pkg.parts.len
+    pkg.parts.add result
+  pkg.markDirty(contentTypesPart, pkg.serializeContentTypes())
+
+proc hasRelationshipsPart(pkg: XlOpcPackage, sourcePart: string): bool =
+  ## Whether a `.rels` part exists for `sourcePart`.
+  asciiLower(sourcePart) in pkg.rels
+
+proc addRelationship*(pkg: XlOpcPackage, sourcePart, kind, target: string,
+                      id = ""): string =
+  ## Add a relationship to `sourcePart` ("" is the package root) and return the
+  ## relationship id. `target` is stored as given (relative to the source part).
+  let key = asciiLower(sourcePart)
+  var rels = pkg.rels.getOrDefault(key)
+  let relId = if id.len > 0: id else: nextRelId(rels)
+  rels.add XlRelationship(id: relId, kind: kind, target: target)
+  pkg.rels[key] = rels
+  pkg.markDirty(relsPartName(sourcePart), serializeRelationships(rels))
+  relId

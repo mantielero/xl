@@ -102,3 +102,4 @@ nimcache/
 /tests/unit/tbookedit
 /tests/unit/tbookvalidation
 /tests/unit/tbookcf
+/tests/unit/tbooktables

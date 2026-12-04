@@ -23,7 +23,7 @@ import ../xmlio/tokenizer
 import ../writer/numbers
 import ./model
 
-export model
+export model, features
 
 type
   XlColumnWidth* = object
@@ -70,6 +70,8 @@ type
       ## Data-validation rules (written as `<dataValidations>`).
     conditionalFormats*: seq[tuple[sqref: string, rules: seq[XlCfRuleSpec]]]
       ## Conditional-formatting blocks (written as `<conditionalFormatting>`).
+    tables*: seq[XlTableSpec]
+      ## Worksheet tables (written as `<tableParts>`).
     hasSheetViews*: bool
       ## The original prefix already contains `<sheetViews>`.
     hasCols*: bool
@@ -559,4 +561,6 @@ proc serialize*(doc: XlSheetDocument): string =
       result.add conditionalFormattingXml(cfBlock.sqref, cfBlock.rules)
   if doc.validations.len > 0 and not doc.suffix.contains("<dataValidations"):
     result.add dataValidationsXml(doc.validations)
+  if doc.tables.len > 0 and not doc.suffix.contains("<tableParts"):
+    result.add tablePartsXml(doc.tables)
   result.add doc.suffix

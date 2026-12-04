@@ -301,3 +301,66 @@ proc conditionalFormattingXml*(sqref: string, rules: openArray[XlCfRuleSpec]): s
   for r in rules:
     result.add cfRuleXml(r)
   result.add "</conditionalFormatting>"
+
+# ----------------------------------------------------------------------------
+# Tables
+# ----------------------------------------------------------------------------
+
+type
+  XlTableColumnSpec* = object
+    ## One `<tableColumn>`.
+    name*: string
+    totalsRowFunction*: string
+    totalsRowLabel*: string
+
+  XlTableStyleSpec* = object
+    ## A `<tableStyleInfo>`.
+    name*: string
+    showFirstColumn*, showLastColumn*, showRowStripes*, showColumnStripes*: bool
+
+  XlTableSpec* = object
+    ## A worksheet table, materialized as a `tableN.xml` part on save.
+    name*: string
+      ## The table name (also used as the display name).
+    reference*: string
+      ## The A1 range the table covers, header row included.
+    columns*: seq[XlTableColumnSpec]
+    styleInfo*: XlTableStyleSpec
+    partName*: string
+      ## Assigned when the part is written; empty until then.
+    relationshipId*: string
+      ## Assigned when the relationship is added.
+
+proc tableXml*(spec: XlTableSpec, id: int): string =
+  ## The `tableN.xml` content for `spec` with numeric `id`.
+  result = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" &
+    "<table xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"" &
+    " id=\"" & $id & "\" name=\"" & spec.name & "\" displayName=\"" &
+    spec.name & "\" ref=\"" & spec.reference & "\" totalsRowShown=\"0\">" &
+    "<autoFilter ref=\"" & spec.reference & "\"/>" &
+    "<tableColumns count=\"" & $spec.columns.len & "\">"
+  for i, col in spec.columns:
+    result.add "<tableColumn id=\"" & $(i + 1) & "\" name=\"" & col.name & "\""
+    if col.totalsRowFunction.len > 0:
+      result.add " totalsRowFunction=\"" & col.totalsRowFunction & "\""
+    if col.totalsRowLabel.len > 0:
+      result.add " totalsRowLabel=\"" & col.totalsRowLabel & "\""
+    result.add "/>"
+  result.add "</tableColumns>"
+  if spec.styleInfo.name.len > 0:
+    let s = spec.styleInfo
+    result.add "<tableStyleInfo name=\"" & s.name & "\" showFirstColumn=\"" &
+      (if s.showFirstColumn: "1" else: "0") & "\" showLastColumn=\"" &
+      (if s.showLastColumn: "1" else: "0") & "\" showRowStripes=\"" &
+      (if s.showRowStripes: "1" else: "0") & "\" showColumnStripes=\"" &
+      (if s.showColumnStripes: "1" else: "0") & "\"/>"
+  result.add "</table>"
+
+proc tablePartsXml*(specs: openArray[XlTableSpec]): string =
+  ## `<tableParts>` fragment referencing the tables' relationship ids.
+  if specs.len == 0: return ""
+  result = "<tableParts count=\"" & $specs.len &
+    "\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">"
+  for spec in specs:
+    result.add "<tablePart r:id=\"" & spec.relationshipId & "\"/>"
+  result.add "</tableParts>"

@@ -49,6 +49,8 @@ type
       ## Style registry for created workbooks (`nil` when not editable/created).
     created*: bool
       ## True when this document came from `newWorkbook` (styles are serialized).
+    tableCount*: int
+      ## Number of `tableN.xml` parts assigned so far in this document.
 
 proc sheetPartNames(pkg: XlOpcPackage): seq[tuple[name, rid: string]] =
   ## Worksheet `(name, r:id)` pairs in workbook order.
@@ -123,8 +125,23 @@ proc saveWorkbookDocument*(book: XlWorkbookDocument, path = "") =
   ## When `path` is empty the workbook is saved back to `book.path` (atomically,
   ## through a temporary file). Sheets marked edited are serialized and marked
   ## dirty in the OPC layer; everything else is copied byte for byte.
+  const tableRel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/table"
+  const tableContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"
   for sheet in book.sheets:
     if sheet.dirty:
+      # Materialize any tables: write tableN.xml parts and add the sheet
+      # relationship so `<tableParts r:id>` resolves.
+      for table in sheet.document.tables.mitems:
+        if table.partName.len == 0:
+          let n = book.tableCount + 1
+          book.tableCount = n
+          table.partName = "xl/tables/table" & $n & ".xml"
+          let slash = sheet.partName.rfind('/')
+          let rel = "../tables/table" & $n & ".xml"
+          table.relationshipId = book.pkg.addRelationship(
+            sheet.partName, tableRel, rel)
+          discard book.pkg.addPart(table.partName, tableContentType,
+                                   tableXml(table, n))
       book.pkg.markDirty(sheet.partName, serialize(sheet.document))
   # Created workbooks serialize their style table; opened files keep theirs.
   if book.created and book.styleTable != nil:

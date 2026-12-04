@@ -673,3 +673,24 @@ proc iconSetRule*(name: string, priority = 0): XlCfRuleSpec =
                   XlCfThreshold(kind: xcfvPercent, value: "33"),
                   XlCfThreshold(kind: xcfvPercent, value: "67")],
     showValue: true)
+
+# ----------------------------------------------------------------------------
+# Tables
+# ----------------------------------------------------------------------------
+
+proc addTable*(sheet: Sheet, reference, name: string,
+               columns: openArray[string], styleName = "TableStyleMedium9",
+               showRowStripes = true) =
+  ## Add a worksheet table covering `reference` (header row included).
+  ##
+  ## `columns` names the header cells in order. The table part and its
+  ## relationship are created on save. An empty `styleName` omits
+  ## `<tableStyleInfo>`.
+  let bs = sheet.ensureSheet()
+  var spec = XlTableSpec(name: name, reference: reference)
+  for col in columns:
+    spec.columns.add XlTableColumnSpec(name: col)
+  spec.styleInfo = XlTableStyleSpec(name: styleName,
+    showRowStripes: showRowStripes)
+  bs.document.tables.add spec
+  bs.dirty = true
