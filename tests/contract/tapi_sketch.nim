@@ -98,6 +98,17 @@ wbf.save(pf)
 wbf.close()
 removeFile(pf)
 
+# Sheet structure (phase 4 block 3).
+let wbt = newWorkbook()
+let wst = wbt.active
+wst.append("a", "b")
+wst.row(1).height = 20.0
+wst.col("A").width = 24
+let pt = absolutePath("structure.xlsx")
+wbt.save(pt)
+wbt.close()
+removeFile(pt)
+
 when defined(xlApiV2Full):
   discard
     # Full surface.

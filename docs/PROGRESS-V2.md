@@ -49,7 +49,11 @@ after each gate.
       `formula"..."` literal; formulas are `_xlfn.`-qualified automatically and
       dates get a built-in date number format. Tests:
       `tests/unit/tbookformulas.nim`.
-      Next: blocks 3–7 (structure, editing, features, document, containers).
+      **block 3 (sheet structure) done** — `<dimension>`, row height/hidden/
+      outline (`row(n).height=`, `.hidden=`, `.outlineLevel=`) and column
+      hidden/outline (width already). Option-only rows are emitted. Tests:
+      `tests/unit/tbookstructure.nim`.
+      Next: blocks 4–7 (editing, features, document, containers).
 - [ ] Phase 5 — migrate tests, examples, CLI and docs
 - [ ] Phase 6 — delete `legacy`
 - [ ] Phase 7 — rebuild CI
@@ -83,3 +87,4 @@ after each gate.
 | 2026-12-03 | phase 3c | ok | ok | – | writeObjects/readObjects + streaming facade; tbookobjects |
 | 2026-12-03 | phase 4·1 | ok | ok | – | styles builder + styles.xml for created workbooks; tbookstyles |
 | 2026-12-03 | phase 4·2 | ok | ok | – | formulas (plain/array/dynamic, _xlfn, dates); tbookformulas |
+| 2026-12-03 | phase 4·3 | ok | ok | – | dimension, row/col height/hidden/outline; tbookstructure |

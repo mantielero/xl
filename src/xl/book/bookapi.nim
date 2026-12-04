@@ -18,7 +18,7 @@
 ## Reading returns `Value`; writing accepts `Value` or any primitive that
 ## converts to it (`string`, numbers, `bool`, `DateTime`).
 
-import std/[os, strutils, times]
+import std/[os, strutils, tables, times]
 import ../core/value
 import ../core/refs
 import ../core/errors
@@ -506,3 +506,58 @@ proc dynamicFormula*(cell: Cell, f, range: string) =
 template formula*(f: string): string =
   ## Formula literal helper: `formula"SUM(A1:A3)"` is the same as the string.
   f
+
+# ----------------------------------------------------------------------------
+# Row and column presentation
+# ----------------------------------------------------------------------------
+
+type
+  RowHandle* = object
+    ## A row handle for setting height/visibility/outline (1-based row).
+    sheet*: Sheet
+    index*: int
+      ## Zero-based row index.
+
+proc row*(sheet: Sheet, r: int): RowHandle =
+  ## Row by 1-based index.
+  RowHandle(sheet: sheet, index: r - 1)
+
+proc `height=`*(r: RowHandle, h: float) =
+  ## Set the row height in points.
+  let bs = r.sheet.ensureSheet()
+  bs.document.rowOptions.mgetOrPut(r.index, XlRowOptions()).height = h
+  bs.dirty = true
+
+proc `hidden=`*(r: RowHandle, hidden: bool) =
+  ## Hide or show the row.
+  let bs = r.sheet.ensureSheet()
+  bs.document.rowOptions.mgetOrPut(r.index, XlRowOptions()).hidden = hidden
+  bs.dirty = true
+
+proc `outlineLevel=`*(r: RowHandle, level: int) =
+  ## Set the row outline level.
+  let bs = r.sheet.ensureSheet()
+  bs.document.rowOptions.mgetOrPut(r.index, XlRowOptions()).outlineLevel = level
+  bs.dirty = true
+
+proc `hidden=`*(c: Column, hidden: bool) =
+  ## Hide or show the column.
+  let bs = c.sheet.ensureSheet()
+  for item in bs.document.columnWidths.mitems:
+    if item.col == c.index:
+      item.hidden = hidden
+      bs.dirty = true
+      return
+  bs.document.columnWidths.add XlColumnWidth(col: c.index, hidden: hidden)
+  bs.dirty = true
+
+proc `outlineLevel=`*(c: Column, level: int) =
+  ## Set the column outline level.
+  let bs = c.sheet.ensureSheet()
+  for item in bs.document.columnWidths.mitems:
+    if item.col == c.index:
+      item.outlineLevel = level
+      bs.dirty = true
+      return
+  bs.document.columnWidths.add XlColumnWidth(col: c.index, outlineLevel: level)
+  bs.dirty = true

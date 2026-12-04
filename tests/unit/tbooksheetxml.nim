@@ -32,7 +32,7 @@ block: # serializer preserves prefix and suffix and rebuilds cells
   let doc = parseSheetXml(xml)
   doAssert doc.model.cell(0, 0).number == 1.0
   let serialized = serialize(doc)
-  doAssert serialized.startsWith("<worksheet><sheetData>")
+  doAssert serialized.startsWith("<worksheet>")
   doAssert serialized.endsWith("<pageMargins/></worksheet>")
   doAssert "<c r=\"A1\"><v>1</v></c>" in serialized
 

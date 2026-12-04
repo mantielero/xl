@@ -16,7 +16,7 @@
 ## Byte-identity of an untouched workbook is guaranteed upstream by the OPC
 ## layer: a sheet part is only rewritten when the editor marks it dirty.
 
-import std/strutils
+import std/[algorithm, strutils, tables]
 import ../core/refs
 import ../xmlio/tokenizer
 import ../writer/numbers
@@ -26,11 +26,26 @@ export model
 
 type
   XlColumnWidth* = object
-    ## A column width set by the editor.
+    ## A column format set by the editor.
     col*: int
       ## Zero-based column index.
     width*: float
-      ## Width in character units.
+      ## Width in character units; 0 when only visibility/outline is set.
+    hidden*: bool
+      ## Whether the column is hidden.
+    outlineLevel*: int
+      ## Outline level (0..7), or 0 for none.
+
+  XlRowOptions* = object
+    ## Presentation options for a row set by the editor.
+    height*: float
+      ## Height in points; 0 leaves the default.
+    hidden*: bool
+      ## Whether the row is hidden.
+    outlineLevel*: int
+      ## Outline level (0..7), or 0 for none.
+    collapsed*: bool
+      ## Whether the outline group is collapsed.
 
   XlSheetDocument* = object
     ## A worksheet part split into its preserved frame and parsed cell data.
@@ -47,7 +62,9 @@ type
     freezeRows*, freezeCols*: int
       ## Frozen rows/columns (written as a `<pane>` in `<sheetView>`).
     columnWidths*: seq[XlColumnWidth]
-      ## Column widths set by the editor (written as `<cols>`).
+      ## Column formats set by the editor (written as `<cols>`).
+    rowOptions*: Table[int, XlRowOptions]
+      ## Row presentation options by zero-based row (written as `<row ...>`).
     hasSheetViews*: bool
       ## The original prefix already contains `<sheetViews>`.
     hasCols*: bool
@@ -316,85 +333,142 @@ proc escapeAttr(result: var string, value: string) =
     of '"': result.add "&quot;"
     else: result.add c
 
-proc serializeBody*(model: XlSheetModel): string =
-  ## Serialize `model` as a `<sheetData>` body, rebuilt from scratch.
-  var rowIndex = -1
+iterator rowCells(model: XlSheetModel, row: int): (int, XlCellValue) =
+  ## Yield `(col, cell)` for one row, or nothing when it has no cells.
+  if row in model.rowData:
+    for item in model.rowData[row].cells:
+      yield (item.col, item.value)
+
+proc rowAttrs(opts: Table[int, XlRowOptions], row: int): string =
+  ## Serialize `<row>` presentation attributes for `row`.
+  if row in opts:
+    let o = opts[row]
+    if o.height > 0:
+      result.add " ht=\"" & $o.height & "\" customHeight=\"1\""
+    if o.hidden:
+      result.add " hidden=\"1\""
+    if o.outlineLevel > 0:
+      result.add " outlineLevel=\"" & $o.outlineLevel & "\""
+    if o.collapsed:
+      result.add " collapsed=\"1\""
+
+proc serializeBody*(model: XlSheetModel,
+                    rowOptions: Table[int, XlRowOptions] =
+                      initTable[int, XlRowOptions]()): string =
+  ## Serialize `model` as a `<sheetData>` body, rebuilt from scratch, with any
+  ## per-row presentation attributes in `rowOptions`.
+  # Merge rows that have cells with rows that only carry presentation options,
+  # in ascending order.
+  var rowSet = initTable[int, bool]()
+  for row in model.rowData.keys:
+    rowSet[row] = true
+  for row in rowOptions.keys:
+    rowSet[row] = true
+  var rows: seq[int]
+  for row in rowSet.keys:
+    rows.add row
+  rows.sort()
   var open = false
-  for row, col, cell in model.allCells:
-    if row != rowIndex:
-      if open:
-        result.add "</row>"
-      result.add "<row r=\""
-      result.add $(row + 1)
-      result.add "\">"
-      rowIndex = row
-      open = true
-    result.add "<c r=\""
-    result.add cellRef((row, col))
+  for row in rows:
+    if open:
+      result.add "</row>"
+    result.add "<row r=\""
+    result.add $(row + 1)
     result.add '"'
-    if cell.style > 0:
-      result.add " s=\""
-      result.add $cell.style
-      result.add '"'
-    case cell.kind
-    of xckSharedString:
-      result.add " t=\"s\""
-    of xckInlineString:
-      result.add " t=\"inlineStr\""
-    of xckBoolean:
-      result.add " t=\"b\""
-    of xckError:
-      result.add " t=\"e\""
-    else:
-      discard
-    if cell.dynamicArray:
-      result.add " cm=\"1\""
+    result.add rowAttrs(rowOptions, row)
     result.add ">"
-    if cell.formula.len > 0:
-      result.add "<f"
-      if cell.formulaArray:
-        result.add " t=\"array\""
-        if cell.formulaRef.len > 0:
-          result.add " ref=\""
-          result.escapeAttr(cell.formulaRef)
-          result.add '"'
-      result.add ">"
-      result.escapeText(cell.formula)
-      result.add "</f>"
-    case cell.kind
-    of xckSharedString:
-      result.add "<v>"
-      result.add $cell.stringIndex
-      result.add "</v>"
-    of xckInlineString:
-      result.add "<is><t"
-      if cell.text.len > 0 and cell.text[0] in {' ', '\t', '\n'}:
-        result.add " xml:space=\"preserve\""
-      result.add ">"
-      result.escapeText(cell.text)
-      result.add "</t></is>"
-    of xckBoolean:
-      result.add "<v>"
-      result.add(if cell.boolean: "1" else: "0")
-      result.add "</v>"
-    of xckError:
-      result.add "<v>"
-      result.escapeText(cell.text)
-      result.add "</v>"
-    of xckNumber, xckDate:
-      result.add "<v>"
-      # Excel writes integral values without a decimal point ("1", not "1.0").
-      if cell.number == cell.number.int.float and
-         abs(cell.number) < 1e15:
-        result.add formatInteger(cell.number.int64)
+    open = true
+    for col, cell in model.rowCells(row):
+      result.add "<c r=\""
+      result.add cellRef((row, col))
+      result.add '"'
+      if cell.style > 0:
+        result.add " s=\""
+        result.add $cell.style
+        result.add '"'
+      case cell.kind
+      of xckSharedString:
+        result.add " t=\"s\""
+      of xckInlineString:
+        result.add " t=\"inlineStr\""
+      of xckBoolean:
+        result.add " t=\"b\""
+      of xckError:
+        result.add " t=\"e\""
       else:
-        result.appendNumber(cell.number)
-      result.add "</v>"
-    of xckEmpty:
-      discard
-    result.add "</c>"
+        discard
+      if cell.dynamicArray:
+        result.add " cm=\"1\""
+      result.add ">"
+      if cell.formula.len > 0:
+        result.add "<f"
+        if cell.formulaArray:
+          result.add " t=\"array\""
+          if cell.formulaRef.len > 0:
+            result.add " ref=\""
+            result.escapeAttr(cell.formulaRef)
+            result.add '"'
+        result.add ">"
+        result.escapeText(cell.formula)
+        result.add "</f>"
+      case cell.kind
+      of xckSharedString:
+        result.add "<v>"
+        result.add $cell.stringIndex
+        result.add "</v>"
+      of xckInlineString:
+        result.add "<is><t"
+        if cell.text.len > 0 and cell.text[0] in {' ', '\t', '\n'}:
+          result.add " xml:space=\"preserve\""
+        result.add ">"
+        result.escapeText(cell.text)
+        result.add "</t></is>"
+      of xckBoolean:
+        result.add "<v>"
+        result.add(if cell.boolean: "1" else: "0")
+        result.add "</v>"
+      of xckError:
+        result.add "<v>"
+        result.escapeText(cell.text)
+        result.add "</v>"
+      of xckNumber, xckDate:
+        result.add "<v>"
+        # Excel writes integral values without a decimal point ("1", not "1.0").
+        if cell.number == cell.number.int.float and abs(cell.number) < 1e15:
+          result.add formatInteger(cell.number.int64)
+        else:
+          result.appendNumber(cell.number)
+        result.add "</v>"
+      of xckEmpty:
+        discard
+      result.add "</c>"
   if open:
     result.add "</row>"
+
+proc dimensionXml(doc: XlSheetDocument): string =
+  ## `<dimension>` for the used range, or "" when empty and none set.
+  var
+    maxRow = -1
+    maxCol = -1
+    minRow = int.high
+    minCol = int.high
+  for row in doc.model.rowData.keys:
+    minRow = min(minRow, row)
+    maxRow = max(maxRow, row)
+    for item in doc.model.rowData[row].cells:
+      minCol = min(minCol, item.col)
+      maxCol = max(maxCol, item.col)
+  for row in doc.rowOptions.keys:
+    minRow = min(minRow, row)
+    maxRow = max(maxRow, row)
+  if maxRow < 0 and maxCol < 0:
+    return ""
+  if minRow == int.high: minRow = 0
+  if minCol == int.high: minCol = 0
+  let first = cellRef((minRow, minCol))
+  let last = cellRef((maxRow, maxCol))
+  result = "<dimension ref=\"" & first & (if first != last: ":" & last else: "") &
+    "\"/>"
 
 proc paneXml(doc: XlSheetDocument): string =
   ## `<sheetViews>` fragment for frozen panes, or "" when nothing is frozen.
@@ -422,8 +496,14 @@ proc colsXml(doc: XlSheetDocument): string =
   result = "<cols>"
   for item in doc.columnWidths:
     let n = $(item.col + 1)
-    result.add "<col min=\"" & n & "\" max=\"" & n & "\" width=\"" &
-      $item.width & "\" customWidth=\"1\"/>"
+    result.add "<col min=\"" & n & "\" max=\"" & n & "\""
+    if item.width > 0:
+      result.add " width=\"" & $item.width & "\" customWidth=\"1\""
+    if item.hidden:
+      result.add " hidden=\"1\""
+    if item.outlineLevel > 0:
+      result.add " outlineLevel=\"" & $item.outlineLevel & "\""
+    result.add "/>"
   result.add "</cols>"
 
 proc mergesXml(doc: XlSheetDocument): string =
@@ -455,13 +535,15 @@ proc serialize*(doc: XlSheetDocument): string =
   let head = if sdOpen < 0: doc.prefix else: doc.prefix[0 ..< sdOpen]
   let tail = if sdOpen < 0: "" else: doc.prefix[sdOpen .. ^1]
   result = head
+  if not doc.prefix.contains("<dimension"):
+    result.add dimensionXml(doc)
   # sheetViews comes before cols and sheetData; only inject when not present.
   if not doc.hasSheetViews:
     result.add paneXml(doc)
   if not doc.hasCols:
     result.add colsXml(doc)
   result.add tail
-  result.add serializeBody(doc.model)
+  result.add serializeBody(doc.model, doc.rowOptions)
   result.add "</sheetData>"
   # After sheetData: mergeCells goes before other suffix elements.
   if not doc.hasMergeCells:

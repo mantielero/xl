@@ -98,3 +98,4 @@ nimcache/
 /tests/unit/tbookobjects
 /tests/unit/tbookstyles
 /tests/unit/tbookformulas
+/tests/unit/tbookstructure
