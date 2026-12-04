@@ -893,3 +893,14 @@ proc put*(r: Range, values: openArray[Value]) =
       if i < values.len:
         Cell(sheet: r.sheet, row: row, col: col)[] = values[i]
         inc i
+
+proc protectSheet*(sheet: Sheet, spec: XlSheetProtectionSpec) =
+  ## Protect the sheet using a full `<sheetProtection>` spec.
+  let bs = sheet.ensureSheet()
+  bs.document.protection = spec
+  bs.dirty = true
+
+proc protectWorkbook*(wb: Workbook, spec: XlWorkbookProtectionSpec) =
+  ## Protect the workbook using a full `<workbookProtection>` spec.
+  wb.doc.workbookProtection = spec
+  wb.doc.protectWorkbook = true
