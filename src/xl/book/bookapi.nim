@@ -29,6 +29,7 @@ import ./convert
 import ./sheetxml
 import ./workbook
 import ./create
+import ./structure
 import ./styletable
 
 export value, refs
@@ -560,4 +561,32 @@ proc `outlineLevel=`*(c: Column, level: int) =
       bs.dirty = true
       return
   bs.document.columnWidths.add XlColumnWidth(col: c.index, outlineLevel: level)
+  bs.dirty = true
+
+# ----------------------------------------------------------------------------
+# Structural edits
+# ----------------------------------------------------------------------------
+
+proc insertRows*(sheet: Sheet, at: int, count = 1) =
+  ## Insert `count` empty rows before 1-based row `at`, rewriting formulas.
+  let bs = sheet.ensureSheet()
+  applyStructure(bs.document, xsiInsertRow, at, count, bs.name)
+  bs.dirty = true
+
+proc deleteRows*(sheet: Sheet, at: int, count = 1) =
+  ## Delete `count` rows starting at 1-based row `at`, rewriting formulas.
+  let bs = sheet.ensureSheet()
+  applyStructure(bs.document, xsiDeleteRow, at, count, bs.name)
+  bs.dirty = true
+
+proc insertCols*(sheet: Sheet, at: int, count = 1) =
+  ## Insert `count` empty columns before 1-based column `at`.
+  let bs = sheet.ensureSheet()
+  applyStructure(bs.document, xsiInsertCol, at, count, bs.name)
+  bs.dirty = true
+
+proc deleteCols*(sheet: Sheet, at: int, count = 1) =
+  ## Delete `count` columns starting at 1-based column `at`.
+  let bs = sheet.ensureSheet()
+  applyStructure(bs.document, xsiDeleteCol, at, count, bs.name)
   bs.dirty = true

@@ -150,8 +150,10 @@ proc columnStyle*(sheet: XlSheetModel, col: int): int =
   ## Default style of a column, or 0.
   sheet.columnStyles.getOrDefault(col, 0)
 
-proc deleteRow*(sheet: XlSheetModel, at: int) =
-  ## Remove row `at` and shift lower rows up by one.
+proc deleteRow*(sheet: XlSheetModel, at: int, count = 1) =
+  ## Remove `count` rows starting at `at` and shift lower rows up.
+  if count < 1:
+    raise newException(ValueError, "deleteRow count must be positive")
   var shifted = initTable[int, XlRow]()
   var indices: seq[int]
   for row in sheet.rowData.keys:
@@ -160,20 +162,38 @@ proc deleteRow*(sheet: XlSheetModel, at: int) =
   for row in indices:
     if row < at:
       shifted[row] = sheet.rowData[row]
-    elif row > at:
-      shifted[row - 1] = sheet.rowData[row]
+    elif row >= at + count:
+      shifted[row - count] = sheet.rowData[row]
   sheet.rowData = shifted
 
-proc deleteColumn*(sheet: XlSheetModel, at: int) =
-  ## Remove column `at` from every row and shift higher columns left.
+proc insertRow*(sheet: XlSheetModel, at: int, count = 1) =
+  ## Insert `count` empty rows before `at`, shifting rows down.
+  if count < 1:
+    raise newException(ValueError, "insertRow count must be positive")
+  var shifted = initTable[int, XlRow]()
+  var indices: seq[int]
+  for row in sheet.rowData.keys:
+    indices.add row
+  indices.sort()
+  for row in indices:
+    if row < at:
+      shifted[row] = sheet.rowData[row]
+    else:
+      shifted[row + count] = sheet.rowData[row]
+  sheet.rowData = shifted
+
+proc deleteColumn*(sheet: XlSheetModel, at: int, count = 1) =
+  ## Remove `count` columns starting at `at` and shift higher columns left.
+  if count < 1:
+    raise newException(ValueError, "deleteColumn count must be positive")
   var updated = initTable[int, XlRow]()
   for row, r in sheet.rowData:
     var cells: seq[XlSheetCell]
     for item in r.cells:
       if item.col < at:
         cells.add item
-      elif item.col > at:
-        cells.add XlSheetCell(col: item.col - 1, value: item.value)
+      elif item.col >= at + count:
+        cells.add XlSheetCell(col: item.col - count, value: item.value)
     if cells.len > 0:
       updated[row] = XlRow(cells: cells)
   sheet.rowData = updated
@@ -182,6 +202,30 @@ proc deleteColumn*(sheet: XlSheetModel, at: int) =
   for col, style in sheet.columnStyles:
     if col < at:
       styles[col] = style
-    elif col > at:
-      styles[col - 1] = style
+    elif col >= at + count:
+      styles[col - count] = style
+  sheet.columnStyles = styles
+
+proc insertColumn*(sheet: XlSheetModel, at: int, count = 1) =
+  ## Insert `count` empty columns before `at`, shifting columns right.
+  if count < 1:
+    raise newException(ValueError, "insertColumn count must be positive")
+  var updated = initTable[int, XlRow]()
+  for row, r in sheet.rowData:
+    var cells: seq[XlSheetCell]
+    for item in r.cells:
+      if item.col < at:
+        cells.add item
+      else:
+        cells.add XlSheetCell(col: item.col + count, value: item.value)
+    if cells.len > 0:
+      updated[row] = XlRow(cells: cells)
+  sheet.rowData = updated
+
+  var styles = initTable[int, int]()
+  for col, style in sheet.columnStyles:
+    if col < at:
+      styles[col] = style
+    else:
+      styles[col + count] = style
   sheet.columnStyles = styles

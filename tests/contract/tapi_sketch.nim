@@ -109,6 +109,16 @@ wbt.save(pt)
 wbt.close()
 removeFile(pt)
 
+# Structural edits (phase 4 block 4).
+let wbe = newWorkbook()
+let wse = wbe.active
+wse["A1"] = 1
+wse["A2"] = 2
+wse["A3"].formula = "SUM(A1:A2)"
+wse.insertRows(1, 1)
+wse.deleteCols(4, 1)
+doAssert wse["A4"].formula == "SUM(A2:A3)"
+
 when defined(xlApiV2Full):
   discard
     # Full surface.

@@ -53,7 +53,11 @@ after each gate.
       outline (`row(n).height=`, `.hidden=`, `.outlineLevel=`) and column
       hidden/outline (width already). Option-only rows are emitted. Tests:
       `tests/unit/tbookstructure.nim`.
-      Next: blocks 4–7 (editing, features, document, containers).
+      **block 4 (structural edits) done** — `insertRows`/`deleteRows`/
+      `insertCols`/`deleteCols` shift cells, rewrite formulas via
+      `xl/formula/refs` (`#REF!` for deleted targets) and move merges, frozen
+      panes, column formats and row options. Tests: `tests/unit/tbookedit.nim`.
+      Next: blocks 5–7 (features, document, containers).
 - [ ] Phase 5 — migrate tests, examples, CLI and docs
 - [ ] Phase 6 — delete `legacy`
 - [ ] Phase 7 — rebuild CI
@@ -88,3 +92,4 @@ after each gate.
 | 2026-12-03 | phase 4·1 | ok | ok | – | styles builder + styles.xml for created workbooks; tbookstyles |
 | 2026-12-03 | phase 4·2 | ok | ok | – | formulas (plain/array/dynamic, _xlfn, dates); tbookformulas |
 | 2026-12-03 | phase 4·3 | ok | ok | – | dimension, row/col height/hidden/outline; tbookstructure |
+| 2026-12-03 | phase 4·4 | ok | ok | – | insert/delete rows and cols with formula rewriting; tbookedit |
