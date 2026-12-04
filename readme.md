@@ -11,18 +11,21 @@ Xl is a pure Nim library to create, read and modify Open XML spreadsheet
 
 ## Features
 
-- Create, read and modify `.xlsx` files; `.xltx` templates are supported, and
-  legacy editing keeps unknown parts byte-for-byte (lossless round-trip).
+- An ergonomic, **1-based** editor API (`xl/book/bookapi`) to create, read and
+  edit `.xlsx`/`.xlsm`/`.xltx`/`.xltm` files; untouched parts are kept
+  byte-for-byte (lossless round-trip).
 - Cells: strings, numbers, dates (`1900` and `1904` systems), booleans, errors,
   formulas (normal, shared, array and **dynamic arrays**) and hyperlinks; ranges
   and collections.
 - Rich strings, full styles (number format, font, fill, border, alignment,
-  protection), named styles, theme and indexed colors.
-- Sheet structure: move/copy/merge/unmerge ranges, insert/delete rows and
-  columns, row/column height/width/style/hidden/outline.
-- Worksheet features: freeze/split panes, autofilter, data validation,
-  conditional formatting, tables, images, charts (bar/column/line/pie/scatter),
-  legacy comments, sparklines and print settings.
+  protection), named styles, theme and indexed colors; styles append to an
+  opened file's `styles.xml` without disturbing existing records.
+- Sheet structure: freeze/split panes, merge/unmerge, insert/delete rows and
+  columns (with formula and range rewriting), row/column height/width/hidden/
+  outline.
+- Worksheet features: autofilter, data validation, conditional formatting,
+  tables, images, charts (bar/column/line/pie/scatter), legacy comments,
+  sparklines and print settings.
 - Document properties (core, extended, custom) and sheet/workbook protection.
 - **Streaming** reader (`xl/reader`) and **constant-memory** streaming writer
   (`xl/writer`) for large files.
@@ -44,53 +47,53 @@ library only reads, writes and manipulates files.
 
 ## Examples
 
+The public API is the v2 façade in `xl/book/bookapi` (import it directly, or
+`import xl` to get everything). Indices are **1-based**, matching Excel.
+
 Create a workbook:
 
 ```nim
-import xl
+import xl/book/bookapi
 
-var workbook = newWorkbook()
-var sheet = workbook.add("Hello World")
+var workbook = newWorkbook("Hello World")
+let sheet = workbook.active
 
-sheet.cell("A1").value = "English:"
-sheet.cell(0, 1).value = "Hello"
+sheet["A1"] = "English:"
+sheet[1, 2] = "Hello"
 
 workbook.save("hello_world.xlsx")
+workbook.close()
 ```
 
-Load, modify and save:
+Open, modify and save:
 
 ```nim
-import std/options
-import xl
+import xl/book/bookapi
 
-var workbook = xl.load("filename.xlsx")
-var sheet = workbook.active
+var workbook = openWorkbook("filename.xlsx")
+let sheet = workbook.active
 
-# Read a value.
-echo sheet.cell("A1").value
+# Read a value (Value -> asString/asFloat/asInt/asDateTime/...).
+echo sheet["A1"].value.asString
 
-# Modify value and style. Style fields are `Option`s.
-sheet.cell("A1").value = "Hello"
-sheet.cell("A1").font = XlFont(size: some(14.0), bold: some(true))
+# Write a value.
+sheet["B2"] = 42
 
-# Read the style; the output is a valid Nim object construction expression.
-echo sheet.cell("A1").style
-echo sheet.cell("A1").font
+# Apply an immutable style (combine with `+`).
+sheet["A1"].style = style(bold = true, fill = "#DDDDDD")
+sheet["A1"].style = style(bold = true) + style(numFmt = "0.00")
 
-assert $sheet.cell("A1").font == """XlFont(size: 14.0, bold: true)"""
-
-# Reset to the default style.
-sheet.cell("A2").style = default(XlStyle)
-
-workbook.save("another.xlsx")
+workbook.save("another.xlsx")   # or save() to write in place, atomically
+workbook.close()
 ```
 
-Open password-encrypted files by passing the password to `load`:
+Open password-encrypted files:
 
 ```nim
-let workbook = xl.load("secret.xlsx", password = "hunter2")
+let workbook = openWorkbook("secret.xlsx", password = "hunter2")
 ```
+
+Migrating existing v1 code? See [`docs/MIGRATING.md`](docs/MIGRATING.md).
 
 ### Streaming reader and writer
 
@@ -140,16 +143,19 @@ More examples are in [`examples/`](examples/).
 
 ## Performance
 
-For the fastest path when reading or creating a whole workbook, use
-`load(path, experimental = true)` or iterate cells with `workbook.cells`. The
-streaming reader/writer (`xl/reader`, `xl/writer`) keeps memory bounded for
-files with millions of rows. Benchmarks live in `bench/`.
+For the fastest path when reading or creating a whole workbook, use the v2
+editor (`openWorkbook` / `newWorkbook`) for a single sheet. The streaming
+reader/writer (`xl/reader`, `xl/writer`) keeps memory bounded for files with
+millions of rows. Benchmarks live in `bench/`.
 
 ## Documentation
 
 - [`docs/xl.html`](docs/xl.html) — generated API reference (GitHub Pages serves
   `docs/`; `docs/index.html` redirects here). Regenerate with `nimble docs`.
 - [`docs/theindex.html`](docs/theindex.html) — alphabetical symbol index.
+- [`docs/bookapi.html`](docs/bookapi.html) — API reference for the v2 editor façade.
+- [`docs/API-V2.md`](docs/API-V2.md) — the v2 API surface.
+- [`docs/MIGRATING.md`](docs/MIGRATING.md) — migrating v1 code to the v2 API.
 - [`docs/COMPAT.md`](docs/COMPAT.md) — feature matrix (read / write / preserve on
   save) with executable examples.
 - [`docs/DECISIONS.md`](docs/DECISIONS.md) — design decisions and alternatives.

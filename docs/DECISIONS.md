@@ -1922,3 +1922,36 @@ the code.
   smallest change that keeps the API and compiles reliably. Phase 3b also fixes
   two serializer bugs surfaced by the corpus: prefixed `<x:sheetData>` parts and
   self-closing `<sheetData/>`.
+
+## 2026-12-04 — v2 editor façade and the 2.0.0 migration
+
+- **Decision:** ship the ergonomic editor as a new module tree
+  (`xl/book/{model,sst,styletable,sheetxml,workbook,create,structure,features,styleappend,bookapi}.nim`)
+  with **1-based** indices, an immutable `Value`/`Style`, and byte-for-byte
+  preservation of untouched OPC parts. The v1 DOM editor (`xl/legacy`,
+  `private/xn`) is retained through Phase 5 and deleted in Phase 6 (2.0.0); the
+  last v1 release is tagged `v1-legacy-final`.
+- **Discarded alternative:** retrofit the v2 ergonomics onto the existing DOM
+  (`XlCell`/`XlSheet`) types, or ship a compatibility shim mapping v1 names onto
+  v2. Both keep the DOM's whole-part rewrite and the 0-based legacy indices,
+  which conflict with the lossless-locality and 1-based goals; a shim also
+  freezes accidental v1 details we want to change.
+- **Reason:** a clean façade over the OPC/streaming core lets the editor preserve
+  unknown parts, append to an opened `styles.xml` instead of regenerating it, and
+  expose Excel-like indices without disturbing the streaming reader/writer, which
+  keep their v1 surface unchanged. `docs/MIGRATING.md` maps v1 calls to v2 so the
+  removal is documented rather than silent.
+
+## 2026-12-04 — legacy-semantics tests kept until Phase 6
+
+- **Decision:** `trefdom`, `tprotection`, `tgolden` (+ `tests/golden/*`) and
+  `tdifferential` keep exercising the legacy API until `xl/legacy` is removed.
+  They pin behaviour (full-DOM range rewriting on edit, typed protection
+  round-trip, whole-API golden snapshots, legacy-reader differentials) that the
+  v2 façade does not yet reproduce; replacing them needs new v2 capabilities
+  (opened-sheet DOM parsing, protection read-back, a v2 golden oracle).
+- **Discarded alternative:** delete them now. The ratchet and Phase-5 rule are
+  "migrate, not delete"; dropping the only coverage of those behaviours would
+  lose regression protection.
+- **Reason:** they remain valid tests of code that still ships in 2.0.0 until
+  Phase 6; `docs/PROGRESS-V2.md` records why each is deferred.

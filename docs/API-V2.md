@@ -1,75 +1,111 @@
-# API v2 (draft, target for 2.0.0)
+# API v2 (target for 2.0.0)
 
-This document freezes the public surface of the v2 API. It is authored in phase 0
-and only changes with an entry in `docs/DECISIONS.md`.
+This document records the public surface of the v2 API. It reflects what the
+`xl/book`, `xl/core` and `xl/stream` modules actually implement; signatures here
+track the source.
 
 Conventions:
 
 - Indices are **1-based** (`(row, col)`), matching Excel and A1 references
-  (`ws[3, 2]` is `B3`).
-- `import xl` re-exports `core` + `book` + `stream`.
+  (`ws[3, 2]` is `B3`, `wb[1]` is the first sheet).
+- `import xl` re-exports `core` + `book` + `stream`. Submodules can also be
+  imported directly (`import xl/book/bookapi`, `import xl/reader`, ...).
 - No compatibility shim with v1: see `docs/MIGRATING.md`.
 - Style values are immutable and combine with `+`.
 - Errors: `XlError` → `XlFormatError`, `XlLimitError`, `XlPasswordError`,
-  `XlIoError`.
+  `XlIoError` (`xl/core/errors`).
 
-## Core types (`xl/core`)
+## Core (`xl/core`)
 
 ```nim
-type
-  Ref* = object          ## A1/R1C1 reference and ranges
-    # ...
-  Value* = object        ## discriminant: empty/number/text/bool/date/error
-  Style*, Font*, Fill*, Border*, Align*, NumFmt*, Color*   ## immutable style values
-  XlError* = object of CatchableError
-  XlFormatError*, XlLimitError*, XlPasswordError*, XlIoError* = object of XlError
+Value*   = object          ## kind: empty/number/text/bool/date/error
+Style*, Font*, Fill*, Border*, Align*, NumFmt*, Color*   ## immutable style values
+XlError* = object of CatchableError
+XlFormatError*, XlLimitError*, XlPasswordError*, XlIoError* = object of XlError
 ```
 
-## Book API (`xl/book`) — create, read and edit
+`Value` accessors: `asString`, `asFloat`, `asInt`, `asBool`, `asDateTime`
+(`Option[DateTime]`), `isNumber`, `isText`, `isEmpty`, `isDate`, `isBoolean`,
+`isError`. String, numeric and boolean literals convert implicitly, so
+`ws["A1"] = 42` works.
+
+## Book (`xl/book/bookapi`) — create, read and edit
 
 ```nim
-proc newWorkbook*(): Workbook
+proc newWorkbook*(name = "Sheet1", kind = xckXlsx): Workbook
 proc openWorkbook*(path: string, password = ""): Workbook
 proc addSheet*(wb: Workbook, name: string): Sheet
-proc `[]`*(wb: Workbook, name: string | int): Sheet
-proc active*(wb: Workbook): Sheet
-proc sheets*(wb: Workbook): seq[Sheet]
-proc save*(wb: Workbook, path = "")          # "" -> save in place (atomic)
+proc `[]`*(wb: Workbook, index: int): Sheet        # 1-based
+proc `[]`*(wb: Workbook, name: string): Sheet
+proc active*(wb: Workbook): Sheet                  # first sheet
+proc sheetCount*(wb: Workbook): int
+proc save*(wb: Workbook, path = "")                # "" -> save in place (atomic)
 proc close*(wb: Workbook)
 
-proc `[]=`*(ws: Sheet, ref: string, v: Value)
-proc `[]=`*[T](ws: Sheet, rc: (int, int), v: T)   # 1-based
-proc `[]`*(ws: Sheet, ref: string): Cell
+proc `[]`*(ws: Sheet, a1: string): Cell
+proc `[]`*(ws: Sheet, row, col: int): Cell         # 1-based
+proc `[]`*(ws: Sheet, rc: (int, int)): Cell
+proc `[]=`*(ws: Sheet, a1: string, v: Value)
+proc value*(cell: Cell): Value
+proc `[]=`*(cell: Cell, v: Value)
 proc append*(ws: Sheet, values: varargs[Value])
-proc range*(ws: Sheet, a1: string): Range
-proc style*(bold = false, fill = ""; border = BorderStyle.none;
-            align = AlignStyle.left; numFmt = ""): Style
-proc `+`*(a, b: Style): Style
 
+proc range*(ws: Sheet, a1: string): Range
+proc `[]=`*(r: Range, v: Value)                    # same value in every cell
+proc put*(r: Range, values: openArray[Value])      # row-major
 proc merge*(r: Range)
+iterator cells*(r: Range): Cell
+
+proc formula=`*(cell: Cell, f: string)             # "=" optional, _xlfn-qualified
+proc formula*(cell: Cell): string
+proc arrayFormula*(cell: Cell, f, range: string)
+proc dynamicFormula*(cell: Cell, f, range: string)
+
+proc style*(bold=false, italic=false, size=0.0,
+            fill="", color="", numFmt=""): Style
+proc `+`*(a, b: Style): Style
+proc `style=`*(cell: Cell, s: Style)
+proc `style=`*(r: Range, s: Style)                 # Style(raw: XlStyle(...)) for full fidelity
+
+proc row*(ws: Sheet, r: int): RowHandle            # 1-based; .height/.hidden/.outlineLevel/.collapsed
+proc col*(ws: Sheet, name: string): Column         # or col(ws, index)
+proc `width=`*(c: Column, v: float)                # .hidden/.outlineLevel/.collapsed
 proc freeze*(ws: Sheet, rows = 0, cols = 0)
-proc col*(ws: Sheet, name: string): Column
-proc `width=`*(c: Column, v: float)
-proc insertRows*(ws: Sheet, at, count = 1)
-proc deleteCols*(ws: Sheet, cols: string)
-proc copyTo*(r: Range, target: string)
-proc moveTo*(r: Range, target: string)
+
+proc insertRows*(ws: Sheet, at, count = 1)         # 1-based; rewrites formulas
+proc deleteRows*(ws: Sheet, at, count = 1)
+proc insertCols*(ws: Sheet, at, count = 1)
+proc deleteCols*(ws: Sheet, at, count = 1)
+
+proc addValidation*(ws: Sheet, v: XlValidation)
+proc listValidation*(cells: string, source: openArray[string]): XlValidation
+proc numberValidation*(cells: string, op: XlValidationOperator; low: string; high = ""): XlValidation
+proc conditionalFormat*(ws: Sheet, sqref: string, rules: openArray[XlCfRuleSpec])
+proc addTable*(ws: Sheet, ref, name: string, columns: openArray[string], ...)
+proc addComment*(cell: Cell, text: string, author = "Author")
+proc addImage*(ws: Sheet, cell: Cell | at: string, data: string, ...)
+
+proc setTitle*(wb: Workbook, title: string)
+proc setCreator*(wb: Workbook, creator: string)
+proc setProperties*(wb: Workbook, p: XlDocProperties)
+proc addCustomProperty*(wb: Workbook, name, value: string, kind = xdpText)
+proc protectSheet*(ws: Sheet, password = "", allowFormatting=false, allowSorting=false, allowAutoFilter=false)
+proc protectWorkbook*(wb: Workbook, password = "", lockStructure=true, lockWindows=false)
 
 proc writeObjects*[T](ws: Sheet, at: string, items: seq[T], header = true)
 proc readObjects*[T](ws: Sheet, at: string, header = true): seq[T]
 ```
 
-## Streaming API (`xl/stream`) — constant memory
+## Streaming (`xl/stream`, `xl/reader`, `xl/writer`)
+
+The streaming reader (`xl/reader`) and constant-memory writer (`xl/writer`) keep
+their v1 signatures; the thin `xl/stream` facade adds:
 
 ```nim
 proc streamWriter*(path: string): StreamWriter
 proc addSheet*(w: StreamWriter, name: string): StreamSheet
 proc append*(s: StreamSheet, values: varargs[Value])
 proc close*(w: StreamWriter)
-
 iterator streamRows*(path: string, sheet = ""): StreamRow
-proc `[]`*(row: StreamRow, col: int): Cell          # 1-based
+proc cellValue*(row: StreamRow, col: int): Value
 ```
-
-The streaming types expose no editing operations: attempts to edit a streamed
-workbook do not compile, rather than failing at runtime.

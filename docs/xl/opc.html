@@ -83,8 +83,20 @@
   <details open>
     <summary><a class="reference reference-toplevel" href="#12" id="62">Procs</a></summary>
     <ul class="simple simple-toc-section">
-      <ul class="simple nested-toc-section">close
+      <ul class="simple nested-toc-section">addPart
+  <li><a class="reference" href="#addPart%2CXlOpcPackage%2Cstring%2Cstring%2Cstring" title="addPart(pkg: XlOpcPackage; name, contentType, content: string): XlOpcPart">addPart(pkg: XlOpcPackage; name, contentType, content: string): XlOpcPart</a></li>
+
+</ul>
+<ul class="simple nested-toc-section">addRelationship
+  <li><a class="reference" href="#addRelationship%2CXlOpcPackage%2Cstring%2Cstring%2Cstring%2Cstring" title="addRelationship(pkg: XlOpcPackage; sourcePart, kind, target: string; id = &quot;&quot;): string">addRelationship(pkg: XlOpcPackage; sourcePart, kind, target: string; id = &quot;&quot;): string</a></li>
+
+</ul>
+<ul class="simple nested-toc-section">close
   <li><a class="reference" href="#close%2CXlOpcPackage" title="close(pkg: XlOpcPackage)">close(pkg: XlOpcPackage)</a></li>
+
+</ul>
+<ul class="simple nested-toc-section">contentTypeOf
+  <li><a class="reference" href="#contentTypeOf%2CXlOpcPackage%2Cstring" title="contentTypeOf(pkg: XlOpcPackage; name: string): string">contentTypeOf(pkg: XlOpcPackage; name: string): string</a></li>
 
 </ul>
 <ul class="simple nested-toc-section">count
@@ -130,6 +142,10 @@
 </ul>
 <ul class="simple nested-toc-section">save
   <li><a class="reference" href="#save%2CXlOpcPackage%2Cstring" title="save(pkg: XlOpcPackage; path: string)">save(pkg: XlOpcPackage; path: string)</a></li>
+
+</ul>
+<ul class="simple nested-toc-section">setContentType
+  <li><a class="reference" href="#setContentType%2CXlOpcPackage%2Cstring%2Cstring" title="setContentType(pkg: XlOpcPackage; name, contentType: string)">setContentType(pkg: XlOpcPackage; name, contentType: string)</a></li>
 
 </ul>
 
@@ -243,13 +259,51 @@
 <div class="section" id="12">
   <h1><a class="toc-backref" href="#12">Procs</a></h1>
   <dl class="item">
-    <div id="close-procs-all">
+    <div id="addPart-procs-all">
+  <div id="addPart,XlOpcPackage,string,string,string">
+  <dt><pre><span class="Keyword">proc</span> <a href="#addPart%2CXlOpcPackage%2Cstring%2Cstring%2Cstring"><span class="Identifier">addPart</span></a><span class="Other">(</span><span class="Identifier">pkg</span><span class="Other">:</span> <a href="#XlOpcPackage"><span class="Identifier">XlOpcPackage</span></a><span class="Other">;</span> <span class="Identifier">name</span><span class="Other">,</span> <span class="Identifier">contentType</span><span class="Other">,</span> <span class="Identifier">content</span><span class="Other">:</span> <span class="Identifier">string</span><span class="Other">)</span><span class="Other">:</span> <a href="#XlOpcPart"><span class="Identifier">XlOpcPart</span></a> {.
+    <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlOpcFormatError</span><span class="Other">,</span> <span class="Identifier">KeyError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
+  <dd>
+    
+    <p>Add or replace part <tt class="docutils literal"><span class="pre"><span class="Identifier">name</span></span></tt> with <tt class="docutils literal"><span class="pre"><span class="Identifier">content</span></span></tt>, updating <tt class="docutils literal"><span class="pre"><span class="Punctuation">[</span><span class="Identifier">Content_Types</span><span class="Punctuation">]</span><span class="Operator">.</span><span class="Identifier">xml</span></span></tt>.</p>
+<p>The part is written on the next <tt class="docutils literal"><span class="pre"><span class="Identifier">save</span></span></tt>. The content type becomes an <tt class="docutils literal"><span class="pre"><span class="Operator">&lt;</span><span class="Identifier">Override</span><span class="Operator">&gt;</span></span></tt> entry. Returns the registered part.</p>
+
+    
+  </dd>
+</div>
+
+</div>
+<div id="addRelationship-procs-all">
+  <div id="addRelationship,XlOpcPackage,string,string,string,string">
+  <dt><pre><span class="Keyword">proc</span> <a href="#addRelationship%2CXlOpcPackage%2Cstring%2Cstring%2Cstring%2Cstring"><span class="Identifier">addRelationship</span></a><span class="Other">(</span><span class="Identifier">pkg</span><span class="Other">:</span> <a href="#XlOpcPackage"><span class="Identifier">XlOpcPackage</span></a><span class="Other">;</span> <span class="Identifier">sourcePart</span><span class="Other">,</span> <span class="Identifier">kind</span><span class="Other">,</span> <span class="Identifier">target</span><span class="Other">:</span> <span class="Identifier">string</span><span class="Other">;</span>
+                     <span class="Identifier">id</span> <span class="Other">=</span> <span class="StringLit">&quot;&quot;</span><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">string</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
+  <dd>
+    
+    Add a relationship to <tt class="docutils literal"><span class="pre"><span class="Identifier">sourcePart</span></span></tt> (&quot;&quot; is the package root) and return the relationship id. <tt class="docutils literal"><span class="pre"><span class="Identifier">target</span></span></tt> is stored as given (relative to the source part).
+    
+  </dd>
+</div>
+
+</div>
+<div id="close-procs-all">
   <div id="close,XlOpcPackage">
   <dt><pre><span class="Keyword">proc</span> <a href="#close%2CXlOpcPackage"><span class="Identifier">close</span></a><span class="Other">(</span><span class="Identifier">pkg</span><span class="Other">:</span> <a href="#XlOpcPackage"><span class="Identifier">XlOpcPackage</span></a><span class="Other">)</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">OSError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">WriteDirEffect</span><span class="Other">]</span><span class="Other">,</span>
                                 <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
     Release the underlying memory mapping. Calls after this one are undefined.
+    
+  </dd>
+</div>
+
+</div>
+<div id="contentTypeOf-procs-all">
+  <div id="contentTypeOf,XlOpcPackage,string">
+  <dt><pre><span class="Keyword">proc</span> <a href="#contentTypeOf%2CXlOpcPackage%2Cstring"><span class="Identifier">contentTypeOf</span></a><span class="Other">(</span><span class="Identifier">pkg</span><span class="Other">:</span> <a href="#XlOpcPackage"><span class="Identifier">XlOpcPackage</span></a><span class="Other">;</span> <span class="Identifier">name</span><span class="Other">:</span> <span class="Identifier">string</span><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">string</span> {.
+    <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">KeyError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
+  <dd>
+    
+    Declared content type of <tt class="docutils literal"><span class="pre"><span class="Identifier">name</span></span></tt> (or <tt class="docutils literal"><span class="pre"><span class="Identifier">application</span><span class="Operator">/</span><span class="Identifier">octet</span><span class="Operator">-</span><span class="Identifier">stream</span></span></tt>).
     
   </dd>
 </div>
@@ -292,11 +346,11 @@
 </div>
 <div id="markDirty-procs-all">
   <div id="markDirty,XlOpcPackage,string,string">
-  <dt><pre><span class="Keyword">proc</span> <a href="#markDirty%2CXlOpcPackage%2Cstring%2Cstring"><span class="Identifier">markDirty</span></a><span class="Other">(</span><span class="Identifier">pkg</span><span class="Other">:</span> <a href="#XlOpcPackage"><span class="Identifier">XlOpcPackage</span></a><span class="Other">;</span> <span class="Identifier">name</span><span class="Other">,</span> <span class="Identifier">content</span><span class="Other">:</span> <span class="Identifier">string</span><span class="Other">)</span> {.
-    <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlOpcFormatError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#markDirty%2CXlOpcPackage%2Cstring%2Cstring"><span class="Identifier">markDirty</span></a><span class="Other">(</span><span class="Identifier">pkg</span><span class="Other">:</span> <a href="#XlOpcPackage"><span class="Identifier">XlOpcPackage</span></a><span class="Other">;</span> <span class="Identifier">name</span><span class="Other">,</span> <span class="Identifier">content</span><span class="Other">:</span> <span class="Identifier">string</span><span class="Other">)</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
+    <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
-    Replace the bytes of an existing part. The change is applied by <tt class="docutils literal"><span class="pre"><span class="Identifier">save</span></span></tt>.
+    Replace the bytes of a part (existing or newly added). Applied by <tt class="docutils literal"><span class="pre"><span class="Identifier">save</span></span></tt>.
     
   </dd>
 </div>
@@ -345,10 +399,11 @@
 <div id="readPart-procs-all">
   <div id="readPart,XlOpcPackage,string">
   <dt><pre><span class="Keyword">proc</span> <a href="#readPart%2CXlOpcPackage%2Cstring"><span class="Identifier">readPart</span></a><span class="Other">(</span><span class="Identifier">pkg</span><span class="Other">:</span> <a href="#XlOpcPackage"><span class="Identifier">XlOpcPackage</span></a><span class="Other">;</span> <span class="Identifier">name</span><span class="Other">:</span> <span class="Identifier">string</span><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">string</span> {.
-    <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlZipFormatError</span><span class="Other">,</span> <span class="Identifier">Exception</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">RootEffect</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
+    <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">KeyError</span><span class="Other">,</span> <span class="Identifier">XlZipFormatError</span><span class="Other">,</span> <span class="Identifier">Exception</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">RootEffect</span><span class="Other">]</span><span class="Other">,</span>
+    <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
-    Return the raw bytes of <tt class="docutils literal"><span class="pre"><span class="Identifier">name</span></span></tt>. Unknown parts are returned unchanged.
+    Return the current bytes of <tt class="docutils literal"><span class="pre"><span class="Identifier">name</span></span></tt>, including unsaved edits.
     
   </dd>
 </div>
@@ -404,6 +459,18 @@
 </div>
 
 </div>
+<div id="setContentType-procs-all">
+  <div id="setContentType,XlOpcPackage,string,string">
+  <dt><pre><span class="Keyword">proc</span> <a href="#setContentType%2CXlOpcPackage%2Cstring%2Cstring"><span class="Identifier">setContentType</span></a><span class="Other">(</span><span class="Identifier">pkg</span><span class="Other">:</span> <a href="#XlOpcPackage"><span class="Identifier">XlOpcPackage</span></a><span class="Other">;</span> <span class="Identifier">name</span><span class="Other">,</span> <span class="Identifier">contentType</span><span class="Other">:</span> <span class="Identifier">string</span><span class="Other">)</span> {.
+    <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlOpcFormatError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
+  <dd>
+    
+    Set the <tt class="docutils literal"><span class="pre"><span class="Operator">&lt;</span><span class="Identifier">Override</span><span class="Operator">&gt;</span></span></tt> content type of <tt class="docutils literal"><span class="pre"><span class="Identifier">name</span></span></tt> and rewrite <tt class="docutils literal"><span class="pre"><span class="Punctuation">[</span><span class="Identifier">Content_Types</span><span class="Punctuation">]</span><span class="Operator">.</span><span class="Identifier">xml</span></span></tt>.
+    
+  </dd>
+</div>
+
+</div>
 
   </dl>
 </div>
@@ -437,7 +504,7 @@
       <div class="twelve-columns footer">
         <span class="nim-sprite"></span>
         <br>
-        <small style="color: var(--hint);">Made with Nim. Generated: 2026-12-03 22:16:01 UTC</small>
+        <small style="color: var(--hint);">Made with Nim. Generated: 2026-12-04 20:37:53 UTC</small>
       </div>
     </div>
   </div>
