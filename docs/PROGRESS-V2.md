@@ -24,7 +24,14 @@ after each gate.
       proves both milestones: open→save keeps every part byte-identical over the
       whole corpus (25 fixtures), and editing one sheet rewrites only that part.
       Phase 2 core is complete; the ergonomic API on top lands in phase 3.
-- [ ] Phase 3 — ergonomic facade
+- [~] Phase 3 — ergonomic facade: **3a done** — `core/value` (`Value` +
+      conversions) and `book/bookapi` (`Workbook/Sheet/Cell/Range`, 1-based
+      indexing, A1 refs, `newWorkbook`, `openWorkbook`, read/write cells and
+      ranges, `save`, `close`). `newWorkbook` writes a minimal package via
+      `book/create`. Tests: `tests/unit/tbookapi.nim`, `tests/contract/tapi_sketch.nim`.
+      Next: 3b — `append`, `style()`/`+`, `merge`, `freeze`, `col().width`,
+      multi-sheet creation (needs OPC add-part); then 3c — `writeObjects`/
+      `readObjects` and the streaming facade.
 - [ ] Phase 4 — functional parity (blocks 1–7)
 - [ ] Phase 5 — migrate tests, examples, CLI and docs
 - [ ] Phase 6 — delete `legacy`
@@ -54,3 +61,4 @@ after each gate.
 | 2026-12-03 | phase 2a | ok | ok | – | book/{model,sst,styletable} + tbookmodel; no src/ import of book yet |
 | 2026-12-03 | phase 2b | ok | ok | – | book/sheetxml (split+parse+serialize) + tbooksheetxml; corpus model round-trip |
 | 2026-12-03 | phase 2c | ok | ok | – | book/workbook + tbookidentity: 25 fixtures byte-identical; locality verified. Phase 2 core complete |
+| 2026-12-03 | phase 3a | ok | ok | – | core/value + book/bookapi (create/open/read/write/range/save); tbookapi + tapi_sketch pass |

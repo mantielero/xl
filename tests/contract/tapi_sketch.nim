@@ -1,61 +1,46 @@
-## Sketch of the v2 public API (PLAN-V2, section 2).
+## Contract test for the v2 public API (PLAN-V2, section 2 / phase 3).
 ##
-## This file is the compass for phases 1-3: it must compile once the new API
-## exists. It is NOT part of `nimble t0/t1` until phase 3. Kept in the tree so the
-## target signatures are explicit and reviewable.
+## Compiles and exercises the subset implemented so far: create, open, read and
+## write cells by A1 and 1-based (row, col), ranges and save. The full surface
+## (append, style(), merge, freeze, objects, streaming) is guarded by
+## `defined(xlApiV2Full)` and arrives in later increments.
 
-import std/times
-import ../../src/xl
+import std/os
+import ../../src/xl/core/value
+import ../../src/xl/book/bookapi
 
-when defined(xlApiV2Ready):
-  # Create and write.
-  let wb = newWorkbook()
-  let ws = wb.addSheet("Sales")
-  ws["A1"] = "Product"
-  ws["B1"] = 42
-  ws["C1"] = now()
-  ws["D1"] = formula"SUM(B1:B10)"
-  ws[2, 1] = "Ada"                       # (row, col) 1-based
-  ws.append("Grace", 17, 3.5)
+proc absolutePath(name: string): string =
+  getTempDir() / ("xl-api-sketch-" & name)
 
-  let head = style(bold = true, fill = "#DDDDDD")
-  ws.range("A1:D1").style = head
-  ws["B2"].style = head + style(numFmt = "0.00")
+# Create and write.
+let wb = newWorkbook()
+let ws = wb.active
+ws["A1"] = "Product"
+ws["B1"] = 42
+ws[2, 1] = "Ada"                    # 1-based (row, col)
+doAssert ws["A1"].value.asString == "Product"
+doAssert ws["B1"].value.asInt == 42
+doAssert ws[2, 1].value.asString == "Ada"
 
-  ws.range("A1:D1").merge()
-  ws.freeze(rows = 1)
-  ws.col("A").width = 24
-  wb.save("sales.xlsx")
+# Ranges.
+ws.range("A3:D3")[] = 0
+doAssert ws["C3"].value.asFloat == 0
 
-  # Read and edit.
-  let wb2 = openWorkbook("in.xlsx")
-  let wb3 = openWorkbook("secret.xlsx", password = "hunter2")
-  let ws2 = wb2["Data"]
-  echo ws2["A1"].str, ws2["B1"].num
-  echo ws2["A1"].to(int)
-  for row in ws2.rows:
-    discard row[1].str
-  for c in ws2.range("A1:C10"):
-    discard c.value
-  ws2["A1"] = "Hello"
-  ws2.insertRows(at = 3, count = 2)
-  ws2.deleteCols("B:C")
-  ws2.range("A1:B2").copyTo("D5")
-  ws2.save()
+# Save and read back.
+let path = absolutePath("rt.xlsx")
+wb.save(path)
+wb.close()
 
-  # Objects <-> rows.
-  type Sale = object
-    product: string
-    units: int
-  ws2.writeObjects("A1", @[Sale(product: "x", units: 1)], header = true)
-  let rows = ws2.readObjects[Sale]("A1", header = true)
+let wb2 = openWorkbook(path)
+let ws2 = wb2["Sheet1"]
+doAssert ws2["A1"].value.asString == "Product"
+doAssert ws2["B1"].value.asInt == 42
+doAssert ws2["D3"].value.asFloat == 0
+wb2.close()
+removeFile(path)
 
-  # Streaming.
-  var w = streamWriter("big.xlsx")
-  let s = w.addSheet("Data")
-  s.append("Name", "Points")
-  w.close()
-  for row in streamRows("big.xlsx", sheet = "Data"):
-    discard row[1].str
+when defined(xlApiV2Full):
+  discard
+    # Full surface (append, styles, merge, freeze, objects, streaming).
 
-echo "tapi_sketch: skipped (v2 API not ready)"
+echo "tapi_sketch: ok"

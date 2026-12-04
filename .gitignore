@@ -92,3 +92,5 @@ nimcache/
 /tests/unit/tbookmodel
 /tests/unit/tbooksheetxml
 /tests/integration/tbookidentity
+/tests/unit/tbookapi
+/tests/contract/tapi_sketch

@@ -71,6 +71,7 @@ task test, "Run unit and integration tests":
   exec "nim c -r --mm:orc tests/unit/tformulaparser.nim"
   exec "nim c -r --mm:orc tests/unit/tbookmodel.nim"
   exec "nim c -r --mm:orc tests/unit/tbooksheetxml.nim"
+  exec "nim c -r --mm:orc tests/unit/tbookapi.nim"
   exec "nim c -r --mm:orc tests/integration/tcli.nim"
   exec "nim c -r --mm:orc tests/integration/tformulacorpus.nim"
   exec "nim c -r --mm:orc tests/integration/tbookidentity.nim"
@@ -83,6 +84,7 @@ task test, "Run unit and integration tests":
   exec "nim c -r --mm:orc --threads:on tests/integration/tparallel.nim"
   exec "nim c -r --mm:orc --threads:off tests/integration/tparallel.nim"
   exec "nim c -r --mm:orc tests/contract/tgolden.nim"
+  exec "nim c -r --mm:orc tests/contract/tapi_sketch.nim"
   exec "nim c -r --mm:orc tests/contract/tsrc.nim"
   exec "nim c -r --mm:orc tests/dates/tdates.nim"
 
