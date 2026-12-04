@@ -12,7 +12,7 @@
 ## options accordingly. References to deleted cells become `#REF!` (through
 ## `xl/formula/refs`).
 
-import std/[algorithm, tables]
+import std/[algorithm, strutils, tables]
 
 import ../formula/refs
 import ./model
@@ -109,6 +109,42 @@ proc shiftFreeze(doc: var XlSheetDocument, edit: XlRefEdit) =
     elif edit.axis == xraCol and doc.freezeCols >= edit.at:
       doc.freezeCols += edit.count
 
+proc rewriteSqrefList(sqref: string, edit: XlRefEdit): string =
+  ## Rewrite a comma-separated A1 list, dropping entries that became invalid.
+  var parts: seq[string]
+  for part in sqref.split(','):
+    let p = part.strip
+    if p.len == 0: continue
+    let rewritten = rewriteReference(p, edit)
+    if rewritten != "#REF!":
+      parts.add rewritten
+  parts.join(",")
+
+proc shiftValidations(doc: var XlSheetDocument, edit: XlRefEdit) =
+  ## Rewrite data-validation `sqref`/formulas for a structural edit.
+  for v in doc.validations.mitems:
+    v.sqref = rewriteSqrefList(v.sqref, edit)
+    if v.formula1.len > 0 and v.formula1[0] != '"':
+      v.formula1 = rewriteReference(v.formula1, edit)
+    if v.formula2.len > 0:
+      v.formula2 = rewriteReference(v.formula2, edit)
+
+proc shiftConditionalFormats(doc: var XlSheetDocument, edit: XlRefEdit) =
+  ## Rewrite conditional-formatting `sqref` and formulas.
+  for cf in doc.conditionalFormats.mitems:
+    cf.sqref = rewriteSqrefList(cf.sqref, edit)
+    for r in cf.rules.mitems:
+      for f in r.formulas.mitems:
+        f = rewriteReference(f, edit)
+
+proc shiftTables(doc: var XlSheetDocument, edit: XlRefEdit) =
+  ## Rewrite table `reference` ranges.
+  for t in doc.tables.mitems:
+    if t.reference.len > 0:
+      let rewritten = rewriteReference(t.reference, edit)
+      if rewritten != "#REF!":
+        t.reference = rewritten
+
 proc applyStructure*(doc: var XlSheetDocument, kind: XlStructureKind,
                      at, count: int, sheetName = "") =
   ## Apply an insert/delete of `count` rows or columns at 1-based `at`.
@@ -130,3 +166,6 @@ proc applyStructure*(doc: var XlSheetDocument, kind: XlStructureKind,
   doc.shiftRowOptions(edit)
   doc.shiftColumnWidths(edit)
   doc.shiftFreeze(edit)
+  doc.shiftValidations(edit)
+  doc.shiftConditionalFormats(edit)
+  doc.shiftTables(edit)

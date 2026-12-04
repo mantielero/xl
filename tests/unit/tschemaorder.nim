@@ -2,6 +2,7 @@
 
 import std/[os, strutils, xmltree]
 import ../../src/xl
+import ../../src/xl/book/bookapi
 import ../../src/xl/zipwriter
 import ../../tools/xmlcmp
 
@@ -72,7 +73,9 @@ proc assertSample(path: string, withRows: bool) =
     doAssert sheet.find("<row r=\"1\">") >= 0
   # The resulting part is a well-formed XML document and the workbook loads.
   discard parseXmlString(sheet)
-  discard load(path)
+  let wb = openWorkbook(path)
+  doAssert wb.sheetCount >= 1
+  wb.close()
 
 proc testOrdering() =
   let withRows = getTempDir() / "xl-schema-order-rows.xlsx"

@@ -2,6 +2,7 @@
 
 import std/[os, options, sequtils, strutils]
 import ../../src/xl
+import ../../src/xl/book/bookapi
 import ../../src/xl/zipwriter
 import ../../tools/xmlcmp
 
@@ -95,8 +96,10 @@ proc testParts(mode: XlWriteStringMode) =
     "application/vnd.openxmlformats-officedocument.extended-properties+xml")
   archive.close()
 
-  # The legacy loader and the streaming reader must both accept the file.
-  discard load(path)
+  # The v2 editor and the streaming reader must both accept the file.
+  let wb = openWorkbook(path)
+  doAssert wb.sheetCount == 1
+  wb.close()
   var reader = openReader(path)
   var rows: seq[string]
   for row in reader.sheet(0).rows:

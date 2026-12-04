@@ -2,6 +2,7 @@ import std/[base64, endians, os, strutils, tables]
 import nimcrypto/[rijndael, bcmode, hash, hmac, sha2]
 import ../../src/xl
 import ../../src/xl/reader/stream
+import ../../src/xl/book/bookapi
 import ../../src/xl/zipwriter
 
 const
@@ -354,11 +355,12 @@ block:
   doAssert rows.len == 1
   doAssert rows[0] == @["A1=42", "B1=hello"]
 
-  # Legacy load
-  let wb = load(encPath, password = "password")
-  doAssert wb.count == 1
-  doAssert wb["Sheet1"].cell("A1").value == "42"
-  doAssert wb["Sheet1"].cell("B1").value == "hello"
+  # v2 editor opens an encrypted file with the password.
+  let wb = openWorkbook(encPath, password = "password")
+  doAssert wb.sheetCount == 1
+  doAssert wb["Sheet1"]["A1"].value.asString == "42"
+  doAssert wb["Sheet1"]["B1"].value.asString == "hello"
+  wb.close()
 
   # Wrong password
   var wrongPw = false

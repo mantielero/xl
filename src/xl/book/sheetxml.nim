@@ -263,6 +263,7 @@ proc parseBody(body: string, model: XlSheetModel) =
           case cellType
           of "s": xckSharedString
           of "inlineStr": xckInlineString
+          of "str": xckInlineString
           of "b": xckBoolean
           of "e": xckError
           else: xckNumber
@@ -307,7 +308,7 @@ proc parseBody(body: string, model: XlSheetModel) =
         of xckBoolean:
           value.boolean = numberText == "1"
         of xckInlineString:
-          value.text = inlineText
+          value.text = if inlineText.len > 0: inlineText else: numberText
         of xckError:
           value.text = numberText
         of xckDate, xckEmpty:
