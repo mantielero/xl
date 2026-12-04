@@ -9,11 +9,18 @@ after each gate.
 - [~] Phase 1 — shared `core` types: extracted to `src/xl/core/{style,errors,refs}.nim`;
       dependents import `core`, not `legacy`. Oracle move deferred to phases 3+5
       (see DECISIONS).
-- [~] Phase 2 — editor engine (`book/`): **2a done** — sparse cell model
-      (`book/model`), shared-string interning (`book/sst`) and the deduplicating
-      style table (`book/styletable`), with `tests/unit/tbookmodel.nim`. Next:
-      2b sheet XML load/serialize with raw spans + dirty tracking; 2c byte
-      identity and locality tests over the corpus.
+- [~] Phase 2 — editor engine (`book/`):
+      **2a done** — sparse model (`book/model`), shared strings (`book/sst`),
+      style table (`book/styletable`).
+      **2b done** — `book/sheetxml`: split a worksheet at `<sheetData>` (prefix
+      and suffix preserved verbatim), parse cells into the model, and re-serialize
+      (integral numbers as `1`, ints; array/dynamic `cm=` attributes). Documented
+      limitation: a rewritten sheet loses cosmetic attributes like `<row spans>`;
+      untouched sheets stay byte-identical via OPC dirty tracking. Tests:
+      `tests/unit/tbookmodel.nim`, `tests/unit/tbooksheetxml.nim` (including a
+      whole-corpus parse→serialize→parse model round-trip).
+      **Next 2c** — identity (untouched part bytes) and locality (editing one
+      sheet only dirties that part) tests at the workbook level.
 - [ ] Phase 3 — ergonomic facade
 - [ ] Phase 4 — functional parity (blocks 1–7)
 - [ ] Phase 5 — migrate tests, examples, CLI and docs
@@ -42,3 +49,4 @@ after each gate.
 | 2026-12-03 | phase 0 | ok | ok | – | goldens basic/edit generated; legacy move deferred to phase 1 |
 | 2026-12-03 | phase 1 | ok | ok | – | core/{style,errors,refs} extracted; 1 dependency exception left (src/xl.nim) |
 | 2026-12-03 | phase 2a | ok | ok | – | book/{model,sst,styletable} + tbookmodel; no src/ import of book yet |
+| 2026-12-03 | phase 2b | ok | ok | – | book/sheetxml (split+parse+serialize) + tbooksheetxml; corpus model round-trip |
