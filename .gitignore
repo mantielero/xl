@@ -95,3 +95,4 @@ nimcache/
 /tests/unit/tbookapi
 /tests/contract/tapi_sketch
 /tests/unit/tbookapi3b
+/tests/unit/tbookobjects

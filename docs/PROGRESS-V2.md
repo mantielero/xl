@@ -33,7 +33,12 @@ after each gate.
       schema-ordered injection of `<sheetViews>`, `<cols>` and `<mergeCells>`
       into the preserved frame. Tests: `tests/unit/tbookapi3b.nim`.
       Deferred: multi-sheet creation (needs OPC add-part) and `style()`/`+`.
-      **Next 3c** — `writeObjects`/`readObjects` and the streaming facade.
+      **3c done** — `book/objects` (`writeObjects`/`readObjects` over object or
+      tuple fields, `Option[T]` support) and `stream/api` (`streamWriter`,
+      `StreamSheet.append`, `streamRows`, `StreamRow.cellValue`). Tests:
+      `tests/unit/tbookobjects.nim`; `tapi_sketch` extended.
+      Phase 3 facade complete (multi-sheet creation and `style()`/`+` remain
+      later increments).
 - [ ] Phase 4 — functional parity (blocks 1–7)
 - [ ] Phase 5 — migrate tests, examples, CLI and docs
 - [ ] Phase 6 — delete `legacy`
@@ -65,3 +70,4 @@ after each gate.
 | 2026-12-03 | phase 2c | ok | ok | – | book/workbook + tbookidentity: 25 fixtures byte-identical; locality verified. Phase 2 core complete |
 | 2026-12-03 | phase 3a | ok | ok | – | core/value + book/bookapi (create/open/read/write/range/save); tbookapi + tapi_sketch pass |
 | 2026-12-03 | phase 3b | ok | ok | – | append/merge/freeze/col width with schema-ordered injection; Value flattened; tbookapi3b |
+| 2026-12-03 | phase 3c | ok | ok | – | writeObjects/readObjects + streaming facade; tbookobjects |

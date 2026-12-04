@@ -5,9 +5,11 @@
 ## (append, style(), merge, freeze, objects, streaming) is guarded by
 ## `defined(xlApiV2Full)` and arrives in later increments.
 
-import std/os
+import std/[options, os]
 import ../../src/xl/core/value
 import ../../src/xl/book/bookapi
+import ../../src/xl/book/objects
+import ../../src/xl/stream/api
 
 proc absolutePath(name: string): string =
   getTempDir() / ("xl-api-sketch-" & name)
@@ -52,8 +54,27 @@ wb3.save(p3)
 wb3.close()
 removeFile(p3)
 
+# Objects <-> rows (phase 3c).
+type Row = object
+  name: string
+  score: int
+let wb4 = newWorkbook()
+let ws4 = wb4.active
+ws4.writeObjects("A1", @[Row(name: "Ada", score: 42)], header = true)
+let back = readObjects(ws4, "A1", Row, true)
+doAssert back.len == 1 and back[0].name == "Ada" and back[0].score == 42
+
+# Streaming (phase 3c).
+let sp = absolutePath("stream.xlsx")
+var w = streamWriter(sp)
+w.addSheet("Data").append("Name", "Points")
+w.close()
+for r in streamRows(sp):
+  doAssert r.cellValue(1).asString == "Name"
+removeFile(sp)
+
 when defined(xlApiV2Full):
   discard
-    # Full surface (styles, objects, streaming).
+    # Full surface (styles).
 
 echo "tapi_sketch: ok"
