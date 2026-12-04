@@ -27,18 +27,17 @@ type
 
   Value* = object
     ## One cell value.
-    case kind*: XlValueKind
-    of xvkNumber, xvkDate:
-      number*: float
-        ## Numeric value, or the Excel serial for a date.
-    of xvkText:
-      text*: string
-    of xvkBoolean:
-      boolean*: bool
-    of xvkError:
-      errorText*: string
-    of xvkEmpty:
-      discard
+    ##
+    ## A plain object (not a variant) so it composes with converters and
+    ## `varargs` without hitting a Nim codegen bug that a `case` object with
+    ## converters triggers. `kind` selects which field is meaningful.
+    kind*: XlValueKind
+    number*: float
+      ## Numeric value, or the Excel serial for a date.
+    text*: string
+      ## Text value, or the error literal for `xvkError`.
+    boolean*: bool
+      ## Boolean value.
 
 const
   XlEpoch1900* = 25569.0
@@ -62,7 +61,7 @@ proc boolValue*(value: bool): Value {.inline.} =
 
 proc errorValue*(text: string): Value {.inline.} =
   ## An Excel error value (`#DIV/0!`, ...).
-  Value(kind: xvkError, errorText: text)
+  Value(kind: xvkError, text: text)
 
 proc dateValue*(value: DateTime): Value =
   ## A date/time value stored as its Excel serial (1900 system, UTC).
@@ -110,7 +109,7 @@ proc asString*(v: Value): string =
   ## Text representation of the value (empty for non-text values).
   case v.kind
   of xvkText: v.text
-  of xvkError: v.errorText
+  of xvkError: v.text
   of xvkBoolean: (if v.boolean: "TRUE" else: "FALSE")
   of xvkNumber:
     if v.number == v.number.trunc and abs(v.number) < 1e15:
@@ -137,6 +136,11 @@ proc asDateTime*(v: Value): Option[DateTime] =
 
 converter toValue*(v: string): Value {.inline.} = textValue(v)
 converter toValue*(v: bool): Value {.inline.} = boolValue(v)
-converter toValue*(v: SomeInteger): Value {.inline.} = numberValue(v.float)
-converter toValue*(v: SomeFloat): Value {.inline.} = numberValue(v.float)
+# Concrete numeric overloads instead of `SomeInteger`/`SomeFloat`: a typeclass
+# converter combined with `varargs` triggers a Nim codegen bug when the same
+# varargs proc is called more than once.
+converter toValue*(v: int): Value {.inline.} = numberValue(v.float)
+converter toValue*(v: int64): Value {.inline.} = numberValue(v.float)
+converter toValue*(v: float): Value {.inline.} = numberValue(v)
+converter toValue*(v: float32): Value {.inline.} = numberValue(v.float)
 converter toValue*(v: DateTime): Value {.inline.} = dateValue(v)

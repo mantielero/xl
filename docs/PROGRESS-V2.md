@@ -29,9 +29,11 @@ after each gate.
       indexing, A1 refs, `newWorkbook`, `openWorkbook`, read/write cells and
       ranges, `save`, `close`). `newWorkbook` writes a minimal package via
       `book/create`. Tests: `tests/unit/tbookapi.nim`, `tests/contract/tapi_sketch.nim`.
-      Next: 3b — `append`, `style()`/`+`, `merge`, `freeze`, `col().width`,
-      multi-sheet creation (needs OPC add-part); then 3c — `writeObjects`/
-      `readObjects` and the streaming facade.
+      **3b done** — `append`, `merge`, `freeze`, `col().width`, with
+      schema-ordered injection of `<sheetViews>`, `<cols>` and `<mergeCells>`
+      into the preserved frame. Tests: `tests/unit/tbookapi3b.nim`.
+      Deferred: multi-sheet creation (needs OPC add-part) and `style()`/`+`.
+      **Next 3c** — `writeObjects`/`readObjects` and the streaming facade.
 - [ ] Phase 4 — functional parity (blocks 1–7)
 - [ ] Phase 5 — migrate tests, examples, CLI and docs
 - [ ] Phase 6 — delete `legacy`
@@ -62,3 +64,4 @@ after each gate.
 | 2026-12-03 | phase 2b | ok | ok | – | book/sheetxml (split+parse+serialize) + tbooksheetxml; corpus model round-trip |
 | 2026-12-03 | phase 2c | ok | ok | – | book/workbook + tbookidentity: 25 fixtures byte-identical; locality verified. Phase 2 core complete |
 | 2026-12-03 | phase 3a | ok | ok | – | core/value + book/bookapi (create/open/read/write/range/save); tbookapi + tapi_sketch pass |
+| 2026-12-03 | phase 3b | ok | ok | – | append/merge/freeze/col width with schema-ordered injection; Value flattened; tbookapi3b |

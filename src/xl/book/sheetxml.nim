@@ -25,6 +25,13 @@ import ./model
 export model
 
 type
+  XlColumnWidth* = object
+    ## A column width set by the editor.
+    col*: int
+      ## Zero-based column index.
+    width*: float
+      ## Width in character units.
+
   XlSheetDocument* = object
     ## A worksheet part split into its preserved frame and parsed cell data.
     prefix*: string
@@ -35,6 +42,18 @@ type
       ## Parsed cell data.
     hasSheetData*: bool
       ## Whether the part contained a `<sheetData>` element.
+    merges*: seq[string]
+      ## A1 ranges merged by the editor (written as `<mergeCells>`).
+    freezeRows*, freezeCols*: int
+      ## Frozen rows/columns (written as a `<pane>` in `<sheetView>`).
+    columnWidths*: seq[XlColumnWidth]
+      ## Column widths set by the editor (written as `<cols>`).
+    hasSheetViews*: bool
+      ## The original prefix already contains `<sheetViews>`.
+    hasCols*: bool
+      ## The original prefix already contains `<cols>`.
+    hasMergeCells*: bool
+      ## The original suffix already contains `<mergeCells>`.
 
 # ----------------------------------------------------------------------------
 # Attribute helpers
@@ -270,6 +289,9 @@ proc parseSheetXml*(xml: string): XlSheetDocument =
   result.suffix = suffix
   result.hasSheetData = ok
   result.model = newSheetModel()
+  result.hasSheetViews = prefix.contains("<sheetViews")
+  result.hasCols = prefix.contains("<cols")
+  result.hasMergeCells = suffix.contains("<mergeCells")
   if ok and body.len > 0:
     parseBody(body, result.model)
 
@@ -374,12 +396,74 @@ proc serializeBody*(model: XlSheetModel): string =
   if open:
     result.add "</row>"
 
+proc paneXml(doc: XlSheetDocument): string =
+  ## `<sheetViews>` fragment for frozen panes, or "" when nothing is frozen.
+  if doc.freezeRows <= 0 and doc.freezeCols <= 0:
+    return ""
+  var attrs = ""
+  if doc.freezeCols > 0:
+    attrs.add " xSplit=\"" & $doc.freezeCols & "\""
+  if doc.freezeRows > 0:
+    attrs.add " ySplit=\"" & $doc.freezeRows & "\""
+  let topLeft = cellRef((doc.freezeRows, doc.freezeCols))
+  attrs.add " topLeftCell=\"" & topLeft & "\""
+  let activePane =
+    if doc.freezeRows > 0 and doc.freezeCols > 0: "bottomRight"
+    elif doc.freezeRows > 0: "bottomLeft"
+    else: "topRight"
+  attrs.add " activePane=\"" & activePane & "\" state=\"frozen\""
+  "<sheetViews><sheetView workbookViewId=\"0\"><pane" & attrs &
+    "/></sheetView></sheetViews>"
+
+proc colsXml(doc: XlSheetDocument): string =
+  ## `<cols>` fragment for editor-set column widths, or "".
+  if doc.columnWidths.len == 0:
+    return ""
+  result = "<cols>"
+  for item in doc.columnWidths:
+    let n = $(item.col + 1)
+    result.add "<col min=\"" & n & "\" max=\"" & n & "\" width=\"" &
+      $item.width & "\" customWidth=\"1\"/>"
+  result.add "</cols>"
+
+proc mergesXml(doc: XlSheetDocument): string =
+  ## `<mergeCells>` fragment for editor-set merges, or "".
+  if doc.merges.len == 0:
+    return ""
+  result = "<mergeCells count=\"" & $doc.merges.len & "\">"
+  for rng in doc.merges:
+    result.add "<mergeCell ref=\""
+    result.escapeAttr(rng)
+    result.add "\"/>"
+  result.add "</mergeCells>"
+
 proc serialize*(doc: XlSheetDocument): string =
-  ## Reassemble the worksheet: preserved prefix + rebuilt `<sheetData>` + suffix.
+  ## Reassemble the worksheet: preserved prefix (with editor fragments inserted
+  ## in schema order) + rebuilt `<sheetData>` + editor post-fragments + suffix.
   if not doc.hasSheetData:
     return doc.prefix & doc.suffix
-  result = doc.prefix
+  # `prefix` ends with the `<sheetData ...>` (or `<...:sheetData/>`) opening tag.
+  # Locate the last "<" before the "sheetData" token so prefixed names work.
+  var sdOpen = -1
+  let token = doc.prefix.rfind("sheetData")
+  if token >= 0:
+    var start = token
+    while start > 0 and doc.prefix[start - 1] != '<':
+      dec start
+    if start > 0:
+      sdOpen = start - 1
+  let head = if sdOpen < 0: doc.prefix else: doc.prefix[0 ..< sdOpen]
+  let tail = if sdOpen < 0: "" else: doc.prefix[sdOpen .. ^1]
+  result = head
+  # sheetViews comes before cols and sheetData; only inject when not present.
+  if not doc.hasSheetViews:
+    result.add paneXml(doc)
+  if not doc.hasCols:
+    result.add colsXml(doc)
+  result.add tail
   result.add serializeBody(doc.model)
   result.add "</sheetData>"
-  # `suffix` already starts after `</sheetData>`, so append it verbatim.
+  # After sheetData: mergeCells goes before other suffix elements.
+  if not doc.hasMergeCells:
+    result.add mergesXml(doc)
   result.add doc.suffix

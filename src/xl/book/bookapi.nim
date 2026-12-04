@@ -271,3 +271,73 @@ proc refText*(cell: Cell): string =
 proc refText*(r: Range): string =
   ## A1 reference of a range.
   a1Ref(r.firstRow, r.firstCol) & ":" & a1Ref(r.lastRow, r.lastCol)
+
+# ----------------------------------------------------------------------------
+# append / merge / freeze / column width
+# ----------------------------------------------------------------------------
+
+proc append*(sheet: Sheet, values: varargs[Value]) =
+  ## Append a row after the last used row.
+  ##
+  ## With no prior cells the first `append` writes row 1.
+  let model = sheet.modelOf()
+  var nextRow = 0
+  for row in model.rows:
+    nextRow = row + 1
+  for i, value in values:
+    Cell(sheet: sheet, row: nextRow + 1, col: i + 1)[] = value
+
+proc merge*(r: Range) =
+  ## Merge the cells of a range into one.
+  let bs = r.sheet.ensureSheet()
+  let a1 = a1Ref(r.firstRow, r.firstCol) & ":" & a1Ref(r.lastRow, r.lastCol)
+  if a1 notin bs.document.merges:
+    bs.document.merges.add a1
+  bs.dirty = true
+
+proc freeze*(sheet: Sheet, rows = 0, cols = 0) =
+  ## Freeze `rows` top rows and `cols` left columns.
+  let bs = sheet.ensureSheet()
+  bs.document.freezeRows = rows
+  bs.document.freezeCols = cols
+  bs.dirty = true
+
+type
+  Column* = object
+    ## A column handle for setting width.
+    sheet*: Sheet
+    index*: int
+      ## Zero-based column index.
+
+proc col*(sheet: Sheet, name: string): Column =
+  ## Column by A1 letters (`"A"`, `"C"`).
+  var idx = 0
+  for c in name:
+    let upper = c.toUpperAscii
+    if upper < 'A' or upper > 'Z':
+      raise newException(XlError, "invalid column name: " & name)
+    idx = idx * 26 + (ord(upper) - ord('A') + 1)
+  Column(sheet: sheet, index: idx - 1)
+
+proc `width=`*(c: Column, width: float) =
+  ## Set the width of a column (character units).
+  let bs = c.sheet.ensureSheet()
+  for item in bs.document.columnWidths.mitems:
+    if item.col == c.index:
+      item.width = width
+      bs.dirty = true
+      return
+  bs.document.columnWidths.add XlColumnWidth(col: c.index, width: width)
+  bs.dirty = true
+
+proc range*(wb: Workbook, a1: string): Range =
+  ## Range on the active (first) worksheet.
+  wb.active.range(a1)
+
+proc col*(wb: Workbook, name: string): Column =
+  ## Column on the active (first) worksheet.
+  wb.active.col(name)
+
+proc freeze*(wb: Workbook, rows = 0, cols = 0) =
+  ## Freeze panes on the active (first) worksheet.
+  wb.active.freeze(rows, cols)

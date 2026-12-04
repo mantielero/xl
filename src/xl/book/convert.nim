@@ -27,7 +27,7 @@ proc toModelValue*(value: Value): XlCellValue =
   of xvkBoolean:
     XlCellValue(kind: xckBoolean, boolean: value.boolean, stringIndex: -1)
   of xvkError:
-    XlCellValue(kind: xckError, text: value.errorText, stringIndex: -1)
+    XlCellValue(kind: xckError, text: value.text, stringIndex: -1)
 
 proc toPublicValue*(cell: XlCellValue, sharedStrings: seq[string] = @[]): Value =
   ## Convert a model cell value into a public `Value`. Shared-string cells are

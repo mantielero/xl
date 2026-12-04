@@ -39,8 +39,21 @@ doAssert ws2["D3"].value.asFloat == 0
 wb2.close()
 removeFile(path)
 
+# append / merge / freeze / column width (phase 3b).
+let wb3 = newWorkbook()
+let ws3 = wb3.active
+ws3.append("Name", "Score")
+ws3.append("Ada", 42)
+ws3.range("A4:C4").merge()
+ws3.freeze(rows = 1)
+ws3.col("A").width = 24
+let p3 = absolutePath("3b.xlsx")
+wb3.save(p3)
+wb3.close()
+removeFile(p3)
+
 when defined(xlApiV2Full):
   discard
-    # Full surface (append, styles, merge, freeze, objects, streaming).
+    # Full surface (styles, objects, streaming).
 
 echo "tapi_sketch: ok"

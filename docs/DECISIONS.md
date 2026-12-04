@@ -1905,3 +1905,20 @@ the code.
   v2 facade exists (phase 3) and examples/tests migrate (phase 5). The oracle
   move belongs with those phases; the substantive phase-1 goal (shared core with
   no engine depending on legacy except the eventual facade) is met.
+
+## 2026-12-03 — PLAN-V2 phase 3b: Value is a flat object; concrete converters
+
+- **Decision:** `core/value.nim` defines `Value` as a plain object (fields
+  `kind`, `number`, `text`, `boolean`) instead of a `case` variant, and its
+  converters are concrete overloads (`int`, `int64`, `float`, `float32`,
+  `string`, `bool`, `DateTime`) instead of the `SomeInteger`/`SomeFloat`
+  typeclasses.
+- **Discarded alternative:** a variant object with typeclass converters. That
+  combination triggers a Nim codegen internal error (`getTypeDescAux(tyOr)`)
+  when a `varargs[Value]` proc (such as `append`) is called more than once with
+  converter arguments. Reproduced in a minimal case.
+- **Reason:** the facade's ergonomics (`ws.append("Name", 42)`) rely on
+  converters feeding `varargs`; the flat object plus concrete converters is the
+  smallest change that keeps the API and compiles reliably. Phase 3b also fixes
+  two serializer bugs surfaced by the corpus: prefixed `<x:sheetData>` parts and
+  self-closing `<sheetData/>`.
