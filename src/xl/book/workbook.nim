@@ -284,6 +284,16 @@ proc saveWorkbookDocument*(book: XlWorkbookDocument, path = "") =
         book.pkg.markDirty("xl/styles.xml",
           spliceStylesXml(book.pkg.readPart("xl/styles.xml"),
                           book.styleTable.registry))
+  # A file with a VBA project must use the macro-enabled workbook main type.
+  if book.pkg.hasPart("xl/vbaProject.bin"):
+    let ct = book.pkg.contentTypeOf("xl/workbook.xml")
+    if ct.contains("spreadsheetml.sheet.main+xml") or
+       ct.contains("spreadsheetml.template.main+xml"):
+      let upgraded = if ct.contains("template"):
+        "application/vnd.ms-excel.template.macroEnabled.main+xml"
+      else:
+        "application/vnd.ms-excel.sheet.macroEnabled.main+xml"
+      book.pkg.setContentType("xl/workbook.xml", upgraded)
   if book.protectWorkbook:
     let wbXml = book.pkg.readPart("xl/workbook.xml")
     if not wbXml.contains("<workbookProtection"):

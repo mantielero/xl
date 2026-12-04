@@ -197,7 +197,10 @@ proc splitSheetData*(xml: string):
   if openEnd < 0:
     return (xml, "", "", false)
   if xml[openEnd - 1] == '/':
-    return (xml[0 .. openEnd], "", xml[openEnd + 1 .. ^1], true)
+    # Self-closing `<sheetData/>`: normalize to an open/close pair so the
+    # serializer can inject the rebuilt body between them.
+    let openTag = xml[open ..< openEnd - 1] & ">"
+    return (xml[0 ..< open] & openTag, "", xml[openEnd + 1 .. ^1], true)
   let close = findCloseTag(xml, openEnd + 1)
   if close < 0:
     return (xml, "", "", false)

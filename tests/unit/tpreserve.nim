@@ -1,11 +1,12 @@
 ## Unit tests for Phase 5.8 preserve-only features.
 ##
-## A legacy cell edit must keep opaque OPC parts byte for byte: external links,
-## macro projects, pivot caches, slicers, controls and embedded objects. Parts
-## that the licensed corpus does not provide are synthesised at test time.
+## A cell edit must keep opaque OPC parts byte for byte: external links, macro
+## projects, pivot caches, slicers, controls and embedded objects. Parts that the
+## licensed corpus does not provide are synthesised at test time.
 
 import std/[os, strutils]
-import ../../src/xl
+import ../../src/xl/book/bookapi
+import ../../src/xl/reader
 import ../../src/xl/opc
 import ../../src/xl/xmlio/spandom
 import ../../src/xl/zipio
@@ -72,9 +73,10 @@ proc partContentType(path, part: string): string =
   pkg.part(part).contentType
 
 proc editAndSave(source, path: string) =
-  var workbook = xl.load(source)
-  workbook.sheet(0).cell("A1").value = "Changed"
+  var workbook = openWorkbook(source)
+  workbook.active["A1"] = "Changed"
   workbook.save(path)
+  workbook.close()
 
 proc testExternalLinks(root: string) =
   let source = root / ExternalLinkFixture
@@ -135,12 +137,14 @@ proc testMacros(root: string) =
   doAssert partContentType(path, "xl/vbaProject.bin") ==
     partContentType(source, "xl/vbaProject.bin")
   doAssert workbookContentType(path).contains("macroEnabled.main+xml")
+  # A workbook that still carries a VBA project must use the macro-enabled main
+  # type regardless of the output extension, so the package stays valid.
   let plain = tempPath("saved-plain")
-  var workbook = xl.load(source)
-  workbook.sheet(0).cell("A1").value = "Plain"
+  var workbook = openWorkbook(source)
+  workbook.active["A1"] = "Plain"
   workbook.save(plain)
-  doAssert workbookContentType(plain).contains("sheet.main+xml")
-  doAssert not workbookContentType(plain).contains("macroEnabled")
+  workbook.close()
+  doAssert workbookContentType(plain).contains("macroEnabled.main+xml")
   doAssert partText(plain, "xl/vbaProject.bin") == MacroBytes
 
   let reader = openReader(path)

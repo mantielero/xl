@@ -23,7 +23,9 @@ block: # self-closing sheetData
   doAssert ok
   doAssert body.len == 0
   doAssert suffix == "</worksheet>"
-  doAssert prefix == "<worksheet><sheetData/>"
+  # A self-closing `<sheetData/>` is normalized to an open/close pair so a
+  # rebuilt body can be injected between them.
+  doAssert prefix == "<worksheet><sheetData>"
 
 block: # serializer preserves prefix and suffix and rebuilds cells
   let xml = "<worksheet><sheetData><row r=\"1\">" &

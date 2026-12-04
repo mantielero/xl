@@ -491,3 +491,15 @@ proc addRelationship*(pkg: XlOpcPackage, sourcePart, kind, target: string,
   pkg.rels[key] = rels
   pkg.markDirty(relsPartName(sourcePart), serializeRelationships(rels))
   relId
+
+proc setContentType*(pkg: XlOpcPackage, name, contentType: string) =
+  ## Set the `<Override>` content type of `name` and rewrite `[Content_Types].xml`.
+  let normalized = normalizePartName(name, "part name")
+  let lowered = asciiLower(normalized)
+  pkg.overrides[lowered] = contentType
+  pkg.overrideNames[lowered] = normalized
+  pkg.markDirty(contentTypesPart, pkg.serializeContentTypes())
+
+proc contentTypeOf*(pkg: XlOpcPackage, name: string): string =
+  ## Declared content type of `name` (or `application/octet-stream`).
+  pkg.contentTypeFor(name)
