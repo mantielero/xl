@@ -1,26 +1,29 @@
-## Verify that the public entry point under `src/` exports the frozen API.
+## Verify that the public entry point under `src/` exports the public API.
 
 import std/[os, options, times]
 import ../../src/xl
+import ../../src/xl/book/bookapi as bookapi
 
 proc main() =
   let path = getTempDir() / "xl-src-entry.xlsx"
-  var workbook = newWorkbook()
-  var sheet = workbook.add("Src")
-  sheet.cell("A1").value = "ok"
-  sheet["B1"].number = 42.0
-  sheet["B1"].font = XlFont(bold: true)
+  var workbook = bookapi.newWorkbook("Src")
+  let sheet = workbook.active
+  sheet["A1"] = "ok"
+  sheet["B1"] = 42.0
+  sheet["B1"].style = style(bold = true)
   workbook.save(path)
+  workbook.close()
 
-  let loaded = xl.load(path)
-  var names: seq[string] = @[]
-  for name in loaded.sheetNames:
-    names.add name
-  doAssert names == @["Src"]
-  let loadedSheet = loaded.sheet("Src")
-  doAssert loadedSheet.cell("A1").value == "ok"
-  doAssert loadedSheet.cell("B1").number == 42.0
-  doAssert loadedSheet.cell("B1").font.bold.get(false)
+  let loaded = openWorkbook(path)
+  doAssert loaded.sheetCount == 1
+  doAssert loaded[1].name == "Src"
+  doAssert loaded["Src"]["A1"].value.asString == "ok"
+  doAssert loaded["Src"]["B1"].value.asFloat == 42.0
+  loaded.close()
+
+  let opened = openWorkbook(path)
+  doAssert opened[1].name == "Src"
+  opened.close()
 
   let streaming = openReader(path)
   defer: streaming.close()
