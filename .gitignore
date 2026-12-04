@@ -89,3 +89,4 @@ nimcache/
 # Golden scenario binaries
 /tests/golden/scenarios_basic
 /tests/golden/scenarios_edit
+/tests/unit/tbookmodel

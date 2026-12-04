@@ -1,0 +1,185 @@
+#====================================================================
+#
+#         Xl - Open XML Spreadsheet (Excel) Library for Nim
+#               Copyright (c) Chen Kai-Hung, Ward
+#
+#====================================================================
+
+## Sparse cell storage for one worksheet.
+##
+## A worksheet is a table of rows; each row holds its non-empty cells as
+## `(column, cell)` pairs sorted by column. Cells are plain value objects (no
+## per-cell `ref`), so a large sheet costs roughly one small record per used cell
+## and nothing per empty cell. The model keeps the raw ingredients the editor
+## needs to re-serialize a worksheet: cell kind, the value (number or
+## shared-string index), the style index and optional formula metadata.
+
+import std/[algorithm, tables]
+
+type
+  XlCellKind* = enum
+    ## What a cell holds.
+    xckEmpty
+    xckNumber
+    xckSharedString
+      ## Text stored in `sharedStrings.xml`; `stringIndex` is set.
+    xckInlineString
+      ## Text stored inline; `text` is set.
+    xckBoolean
+    xckError
+    xckDate
+      ## A number displayed as a date; `number` is set.
+
+  XlCellValue* = object
+    ## One used cell.
+    kind*: XlCellKind
+    number*: float
+      ## Numeric value for `xckNumber` / `xckDate`.
+    stringIndex*: int
+      ## Index into `sharedStrings.xml` for `xckSharedString`; -1 otherwise.
+    text*: string
+      ## Text for `xckInlineString` / `xckError`; empty otherwise.
+    boolean*: bool
+      ## Value for `xckBoolean`.
+    style*: int
+      ## `cellXfs` index, or 0 for the default.
+    formula*: string
+      ## Formula source without a leading `=`; empty when none.
+    formulaArray*: bool
+      ## The formula is a legacy CSE array formula.
+    formulaRef*: string
+      ## `ref` range of an array or shared formula; empty otherwise.
+    dynamicArray*: bool
+      ## The formula is a dynamic array (`cm="1"`).
+
+  XlSheetCell* = object
+    ## A cell together with its column.
+    col*: int
+    value*: XlCellValue
+
+  XlRow* = object
+    ## Non-empty cells of one row, sorted by column.
+    cells*: seq[XlSheetCell]
+
+  XlSheetModel* = ref object
+    ## Sparse cell storage for a worksheet.
+    rowData*: Table[int, XlRow]
+      ## Row index to its used cells.
+    columnStyles*: Table[int, int]
+      ## Column index to its default `cellXfs` style (only non-zero entries).
+
+proc newSheetModel*(): XlSheetModel =
+  ## Create an empty worksheet model.
+  XlSheetModel()
+
+proc isEmpty*(sheet: XlSheetModel): bool {.inline.} =
+  ## Whether the sheet has no used cells.
+  sheet.rowData.len == 0
+
+proc usedRowCount*(sheet: XlSheetModel): int {.inline.} =
+  ## Number of rows with at least one used cell.
+  sheet.rowData.len
+
+proc usedCellCount*(sheet: XlSheetModel): int =
+  ## Total number of used cells.
+  for row in sheet.rowData.values:
+    result += row.cells.len
+
+proc findPosition(row: XlRow, col: int): int =
+  ## Index of the first cell whose column is >= `col`.
+  result = 0
+  while result < row.cells.len and row.cells[result].col < col:
+    inc result
+
+proc setCell*(sheet: XlSheetModel, row, col: int, value: XlCellValue) =
+  ## Store `value` at `(row, col)`, replacing any existing cell there.
+  if row < 0 or col < 0:
+    raise newException(ValueError, "negative cell coordinate")
+  var r = sheet.rowData.getOrDefault(row)
+  let position = r.findPosition(col)
+  if position < r.cells.len and r.cells[position].col == col:
+    if value.kind == xckEmpty:
+      r.cells.delete(position)
+    else:
+      r.cells[position].value = value
+  elif value.kind != xckEmpty:
+    r.cells.insert(XlSheetCell(col: col, value: value), position)
+  if r.cells.len == 0:
+    sheet.rowData.del(row)
+  else:
+    sheet.rowData[row] = r
+
+proc cell*(sheet: XlSheetModel, row, col: int): XlCellValue =
+  ## Return the cell at `(row, col)`, or an empty value when unused.
+  let r = sheet.rowData.getOrDefault(row)
+  let position = r.findPosition(col)
+  if position < r.cells.len and r.cells[position].col == col:
+    r.cells[position].value
+  else:
+    XlCellValue(kind: xckEmpty, stringIndex: -1)
+
+iterator rows*(sheet: XlSheetModel): int =
+  ## Yield used row indices in ascending order.
+  var indices: seq[int]
+  for row in sheet.rowData.keys:
+    indices.add row
+  indices.sort()
+  for row in indices:
+    yield row
+
+iterator allCells*(sheet: XlSheetModel): (int, int, XlCellValue) =
+  ## Yield `(row, col, cell)` for every used cell in row-major order.
+  var order: seq[int]
+  for row in sheet.rowData.keys:
+    order.add row
+  order.sort()
+  for row in order:
+    for item in sheet.rowData[row].cells:
+      yield (row, item.col, item.value)
+
+proc setColumnStyle*(sheet: XlSheetModel, col: int, style: int) =
+  ## Set the default style for a whole column.
+  if style <= 0:
+    sheet.columnStyles.del(col)
+  else:
+    sheet.columnStyles[col] = style
+
+proc columnStyle*(sheet: XlSheetModel, col: int): int =
+  ## Default style of a column, or 0.
+  sheet.columnStyles.getOrDefault(col, 0)
+
+proc deleteRow*(sheet: XlSheetModel, at: int) =
+  ## Remove row `at` and shift lower rows up by one.
+  var shifted = initTable[int, XlRow]()
+  var indices: seq[int]
+  for row in sheet.rowData.keys:
+    indices.add row
+  indices.sort()
+  for row in indices:
+    if row < at:
+      shifted[row] = sheet.rowData[row]
+    elif row > at:
+      shifted[row - 1] = sheet.rowData[row]
+  sheet.rowData = shifted
+
+proc deleteColumn*(sheet: XlSheetModel, at: int) =
+  ## Remove column `at` from every row and shift higher columns left.
+  var updated = initTable[int, XlRow]()
+  for row, r in sheet.rowData:
+    var cells: seq[XlSheetCell]
+    for item in r.cells:
+      if item.col < at:
+        cells.add item
+      elif item.col > at:
+        cells.add XlSheetCell(col: item.col - 1, value: item.value)
+    if cells.len > 0:
+      updated[row] = XlRow(cells: cells)
+  sheet.rowData = updated
+
+  var styles = initTable[int, int]()
+  for col, style in sheet.columnStyles:
+    if col < at:
+      styles[col] = style
+    elif col > at:
+      styles[col - 1] = style
+  sheet.columnStyles = styles

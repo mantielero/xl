@@ -12,7 +12,7 @@
 ## objects with `Option` fields; the v2 facade builds them from keyword-style
 ## constructors and combines them with `+`.
 
-import std/[options, strutils]
+import std/options
 
 export options
 
