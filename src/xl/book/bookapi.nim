@@ -200,9 +200,14 @@ proc cellModel(sheet: Sheet, row, col: int): XlCellValue {.inline.} =
   sheet.modelOf().cell(row - 1, col - 1)
 
 proc value*(cell: Cell): Value =
-  ## The cell's value.
-  toPublicValue(cell.sheet.cellModel(cell.row, cell.col),
-                cell.sheet.sharedStrings)
+  ## The cell's value. Numeric cells whose style is a date format are returned
+  ## as `xvkDate` so callers can read them as dates.
+  let model = cell.sheet.cellModel(cell.row, cell.col)
+  result = toPublicValue(model, cell.sheet.sharedStrings)
+  if result.kind == xvkNumber and model.style > 0:
+    let doc = cell.sheet.book.doc
+    if doc != nil and styleIsDate(doc, model.style):
+      result.kind = xvkDate
 
 proc `[]`*(sheet: Sheet, a1: string): Cell =
   ## Cell by A1 reference.

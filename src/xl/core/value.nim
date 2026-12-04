@@ -129,9 +129,15 @@ proc asBool*(v: Value): bool =
 
 proc asDateTime*(v: Value): Option[DateTime] =
   ## Convert a date serial (1900 system, UTC) to `DateTime`.
+  ##
+  ## Excel treats 1900 as a leap year (serial 60 is the fictitious 1900-02-29),
+  ## so serials below 60 are shifted one day to match Excel's calendar.
   if v.kind notin {xvkDate, xvkNumber}:
     return none(DateTime)
-  let unix = (v.number - XlEpoch1900) * 86400.0
+  var serial = v.number
+  if serial < 60:
+    serial += 1.0
+  let unix = (serial - XlEpoch1900) * 86400.0
   some(fromUnix(unix.int64).utc)
 
 converter toValue*(v: string): Value {.inline.} = textValue(v)

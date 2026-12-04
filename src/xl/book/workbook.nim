@@ -13,7 +13,7 @@
 ## part byte for byte. This module is the narrow 2c wiring (open/load/edit-reload/
 ## save with dirty tracking); the ergonomic API is built on top of it in phase 3.
 
-import std/strutils
+import std/[strutils, tables]
 import ../opc
 import ../writer/styles as writerStyles
 import ./styletable
@@ -67,6 +67,8 @@ type
       ## Workbook protection; written into `xl/workbook.xml` when set.
     protectWorkbook*: bool
       ## Whether `workbookProtection` should be written.
+    styleDateCache*: seq[bool]
+      ## Lazily computed: whether each `cellXfs` index is a date format.
 
 proc findTag(xml, local: string, startAt: int): int =
   ## Offset of the next `<[prefix:]local` opening tag at or after `startAt`, or -1.
@@ -353,3 +355,78 @@ proc saveWorkbookDocument*(book: XlWorkbookDocument, path = "") =
   book.path = target
   for sheet in book.sheets:
     sheet.dirty = false
+
+proc dateFormatCode(code: string): bool =
+  ## Heuristic: does a number-format code represent a date/time?
+  var i = 0
+  var quoted = false
+  while i < code.len:
+    let c = code[i]
+    if c == '"': quoted = not quoted; inc i; continue
+    if quoted: inc i; continue
+    if c == '\\': inc i, 2; continue
+    if c == '[':
+      let close = code.find(']', i)
+      if close < 0: break
+      if close > i + 1 and code[i + 1] in {'h', 'H', 'm', 'M', 's', 'S'}:
+        return true
+      i = close + 1
+      continue
+    if c in {'d', 'D', 'y', 'Y', 'h', 'H', 's', 'S', 'm', 'M'}:
+      return true
+    inc i
+  false
+
+proc styleIsDate*(book: XlWorkbookDocument, styleIndex: int): bool =
+  ## Whether `styleIndex` (a `cellXfs` index) uses a date number format.
+  if book.pkg == nil or not book.pkg.hasPart("xl/styles.xml"):
+    return false
+  if book.styleDateCache.len == 0:
+    let xml = book.pkg.readPart("xl/styles.xml")
+    # Custom number formats by id.
+    var custom: Table[int, string]
+    var i = 0
+    while true:
+      let p = xml.find("<numFmt ", i)
+      if p < 0: break
+      let gt = xml.find('>', p)
+      if gt < 0: break
+      let tag = xml[p .. gt]
+      let idAt = tag.find("numFmtId=\"")
+      let codeAt = tag.find("formatCode=\"")
+      if idAt >= 0 and codeAt >= 0:
+        let idStart = idAt + "numFmtId=\"".len
+        let idStop = tag.find('"', idStart)
+        let cStart = codeAt + "formatCode=\"".len
+        let cStop = tag.find('"', cStart)
+        if idStop > idStart and cStop > cStart:
+          try: custom[parseInt(tag[idStart ..< idStop])] = tag[cStart ..< cStop]
+          except ValueError: discard
+      i = gt + 1
+    # cellXfs numFmtIds in order.
+    let cx = xml.find("<cellXfs")
+    if cx >= 0:
+      let cxEnd = xml.find("</cellXfs>", cx)
+      let xfSpan = if cxEnd > cx: xml[cx ..< cxEnd] else: ""
+      var j = 0
+      while true:
+        let p = xfSpan.find("<xf ", j)
+        if p < 0: break
+        let gt = xfSpan.find('>', p)
+        if gt < 0: break
+        let tag = xfSpan[p .. gt]
+        var id = 0
+        let at = tag.find("numFmtId=\"")
+        if at >= 0:
+          let start = at + "numFmtId=\"".len
+          let stop = tag.find('"', start)
+          if stop > start:
+            try: id = parseInt(tag[start ..< stop]) except ValueError: discard
+        book.styleDateCache.add(
+          (id >= 14 and id <= 22) or (id >= 45 and id <= 47) or
+          (custom.hasKey(id) and dateFormatCode(custom[id])))
+        j = gt + 1
+  if styleIndex >= 0 and styleIndex < book.styleDateCache.len:
+    book.styleDateCache[styleIndex]
+  else:
+    false

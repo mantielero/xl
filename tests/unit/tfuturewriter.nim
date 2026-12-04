@@ -1,7 +1,8 @@
 ## Integration tests for Phase 7.2: future-function prefixes written to files.
 
 import std/[os, strutils]
-import ../../src/xl
+import ../../src/xl/writer
+import ../../src/xl/book/bookapi
 import ../../src/xl/zipio
 
 proc readSheet(path: string): string =
@@ -45,12 +46,13 @@ block: # dynamic-array functions use the _xlws prefix
     "_xlfn._xlws.FILTER(A1:A3,B1:B3>0)" in xml
   removeFile(path)
 
-block: # legacy writer prefixes future functions and survives round-trip
-  let path = getTempDir() / "xl-future-legacy.xlsx"
+block: # v2 writer prefixes future functions and survives round-trip
+  let path = getTempDir() / "xl-future-v2.xlsx"
   var wb = newWorkbook()
-  let ws = wb.add("Sheet1")
+  let ws = wb.active
   ws["A1"].formula = "XLOOKUP(B1,C1:C9,D1:D9)"
   wb.save(path)
+  wb.close()
 
   let xml = readSheet(path)
   doAssert "_xlfn.XLOOKUP" in xml

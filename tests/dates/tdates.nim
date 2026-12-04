@@ -1,18 +1,24 @@
-import ../../src/xl
-import std/times
+import std/[options, times]
+import ../../src/xl/book/bookapi
 
-let workbook = load("tests/dates/dates.xlsx")
-let firstSheet = workbook.sheet(0)
+let wb = openWorkbook("tests/dates/dates.xlsx")
+let ws = wb.active
 
-# Dates without time information (A1:A3)
+# Date cells are recognised by their number format.
+doAssert ws["A1"].value.asDateTime.get ==
+  dateTime(2022, Month.mFeb, 12, 0, 0, 0, 0, utc())
+doAssert ws["A2"].value.asDateTime.get ==
+  dateTime(1945, Month.mDec, 25, 0, 0, 0, 0, utc())
+doAssert ws["A3"].value.asDateTime.get ==
+  dateTime(1995, Month.mApr, 1, 0, 0, 0, 0, utc())
+doAssert ws["A4"].value.asDateTime.get ==
+  dateTime(1900, Month.mJan, 11, 0, 0, 0, 0, utc())
+doAssert ws["A5"].value.asDateTime.get ==
+  dateTime(1900, Month.mMar, 3, 0, 0, 0, 0, utc())
 
-doAssert firstSheet.cell("A1").date == dateTime(2022, Month.mFeb, 12, 0, 0, 0, 0, local())
-doAssert firstSheet.cell("A2").date == dateTime(1945, Month.mDec, 25, 0, 0, 0, 0, local())
-doAssert firstSheet.cell("A3").date == dateTime(1995, Month.mApr, 01, 0, 0, 0, 0, local())
-doAssert firstSheet.cell("A4").date == dateTime(1900, Month.mJan, 11, 0, 0, 0, 0, local())
-doAssert firstSheet.cell("A5").date == dateTime(1900, Month.mMar, 03, 0, 0, 0, 0, local())
+# Datetime cells keep their time component.
+let dt = ws["A7"].value.asDateTime.get
+doAssert dt == dateTime(1900, Month.mMar, 3, 13, 0, 0, 0, utc())
+wb.close()
 
-
-# Datetime cells (A4:A6)
-echo $firstSheet.cell("A7").date, $firstSheet.cell("A7").value
-doAssert firstSheet.cell("A7").date == dateTime(1900, Month.mMar, 03, 13, 0, 0, 0, local())
+echo "tdates: ok"
