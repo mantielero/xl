@@ -1,13 +1,20 @@
 name: test
 
-# Disabled during the v2 migration (PLAN-V2, phase 0). Run manually when needed.
 on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       run_macos:
         description: "Run macOS compatibility smoke tests"
         type: boolean
         default: true
+      run_bench:
+        description: "Run the benchmark smoke build"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -44,8 +51,16 @@ jobs:
       - name: Install dependencies
         run: nimble install -y --depsOnly
 
+      - name: Dependency rules and coverage ratchet (t0 gates)
+        run: |
+          sh tools/check-deps.sh
+          sh tools/ratchet.sh
+
       - name: Check and run full test suite
         run: nimble test
+
+      - name: Golden snapshots
+        run: nimble golden
 
       - name: Run xl_calc package tests
         run: nimble test
@@ -89,6 +104,7 @@ jobs:
         run: nimble testCompat
 
   macos-compat:
+    # macOS runs on demand only (workflow_dispatch with run_macos), not on push.
     if: github.event_name == 'workflow_dispatch' && inputs.run_macos
     name: macos-compat / Nim ${{ matrix.nim }}
     runs-on: macos-latest
@@ -123,6 +139,36 @@ jobs:
       - name: Run OS-compatibility smoke tests
         run: nimble testCompat
 
+  differentials:
+    name: differentials / ubuntu-latest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Nim
+        uses: jiro4989/setup-nim-action@v2
+        with:
+          nim-version: "2.2.14"
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Cache Nimble packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nimble
+          key: nimble-${{ runner.os }}-2.2.14-diff-${{ hashFiles('xl.nimble') }}
+          restore-keys: |
+            nimble-${{ runner.os }}-2.2.14-
+            nimble-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: nimble install -y --depsOnly
+
+      - name: Run differential and parallel-read tests
+        run: |
+          nim c -r --mm:orc tests/integration/tdifferential.nim
+          nim c -r --mm:orc tests/integration/tdifferential_stream.nim
+          nim c -r --mm:orc tests/integration/tparallel.nim
+
   sanitizers:
     name: sanitizers / ubuntu-latest
     runs-on: ubuntu-latest
@@ -156,3 +202,26 @@ jobs:
 
       - name: Run tests with AddressSanitizer and UndefinedBehaviorSanitizer
         run: nimble test
+
+  bench:
+    # Benchmarks are heavy and run only on demand.
+    if: github.event_name == 'workflow_dispatch' && inputs.run_bench
+    name: bench-smoke / ubuntu-latest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Nim
+        uses: jiro4989/setup-nim-action@v2
+        with:
+          nim-version: "2.2.14"
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install dependencies
+        run: nimble install -y --depsOnly
+
+      - name: Build benchmark smoke (compile only)
+        run: |
+          for f in bench/nim/bench_read_xl.nim bench/nim/bench_write_xl.nim bench/nim/bench_xmlio.nim; do
+            nim c -d:release --mm:orc --threads:on --hints:off "$f"
+          done
