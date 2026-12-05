@@ -53,8 +53,8 @@ jobs:
 
       - name: Dependency rules and coverage ratchet (t0 gates)
         run: |
-          sh tools/check-deps.sh
-          sh tools/ratchet.sh
+          bash tools/check-deps.sh
+          bash tools/ratchet.sh
 
       - name: Check and run full test suite
         run: nimble test

@@ -148,13 +148,13 @@ task docs, "Generate the HTML API documentation into docs/ (GitHub Pages root)":
 # phase 7; these run everything locally.
 task t0, "Fast checks: type-check, dependency rules, ratchet":
   exec "nim check --mm:orc src/xl.nim"
-  exec "sh tools/check-deps.sh"
-  exec "sh tools/ratchet.sh"
+  exec "bash tools/check-deps.sh"
+  exec "bash tools/ratchet.sh"
 
 task t1, "Full unit/integration suite plus dependency rules":
   exec "nim check --mm:orc src/xl.nim"
-  exec "sh tools/check-deps.sh"
-  exec "sh tools/ratchet.sh"
+  exec "bash tools/check-deps.sh"
+  exec "bash tools/ratchet.sh"
   exec "nim c -r --mm:orc tests/contract/tgolden.nim"
   exec "nim c -r --mm:orc tests/contract/tsrc.nim"
   exec "nim c -r --mm:orc tests/integration/tformulacorpus.nim"
