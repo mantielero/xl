@@ -5,6 +5,10 @@ import ../../src/xl/opc
 import ../../src/xl/book/model
 import ../../src/xl/book/sheetxml
 
+func sameKind(a, b: XlCellKind): bool =
+  ## Number and date cells are both numeric and may interchange on round-trip.
+  a == b or (a in {xckNumber, xckDate} and b in {xckNumber, xckDate})
+
 # ----------------------------------------------------------------------------
 # Synthetic documents
 # ----------------------------------------------------------------------------
@@ -117,9 +121,6 @@ block: # every fixture's first sheet parses and re-parses to the same model
         let doc2 = parseSheetXml(serialized)
         doAssert doc2.model.usedRowCount == doc.model.usedRowCount
         doAssert doc2.model.usedCellCount == doc.model.usedCellCount
-        # Number and date cells are both numeric; their serial must round-trip.
-        proc sameKind(a, b: XlCellKind): bool =
-          a == b or (a in {xckNumber, xckDate} and b in {xckNumber, xckDate})
         for row, col, value in doc.model.allCells:
           let other = doc2.model.cell(row, col)
           doAssert sameKind(other.kind, value.kind)
