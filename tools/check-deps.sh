@@ -5,8 +5,7 @@
 #   1. core must not import book, stream or legacy.
 #   2. book and stream import only core + infrastructure (opc, xmlio, zipio,
 #      formula, offcrypto, cfb, ...) and not each other.
-#   3. Nothing under src/ imports legacy or private/xn once the migration is
-#      complete. Until then, the known exceptions are listed below.
+#   3. Nothing under src/ imports the removed legacy editor or private/xn.
 #
 # Exit status: 0 when the rules hold, 1 otherwise.
 
@@ -20,11 +19,9 @@ fail() {
   status=1
 }
 
-# Temporary exceptions (remove as phases progress; see PLAN-V2).
+# No exceptions: the legacy editor and private/xn were removed in 2.0.0.
 # Format: "path-prefix:import-substring"
-exceptions=(
-  "src/xl.nim:legacy"
-)
+exceptions=()
 
 is_exception() {
   local file="$1" needle="$2" entry

@@ -92,8 +92,8 @@ after each gate.
       preserving existing bytes; `readPart` now returns unsaved edits. Fixed the
       created-workbook style id (registry id is the `cellXfs` index). Tests:
       `tests/unit/tbookdeferred.nim`.
-- [ ] Phase 5 — migrate tests, examples, CLI and docs
-- [ ] Phase 6 — delete `legacy`
+- [x] Phase 5 — migrate tests, examples, CLI and docs
+- [x] Phase 6 — delete `legacy`
 - [ ] Phase 7 — rebuild CI
 
 ## Phase 0 checklist
@@ -162,3 +162,20 @@ Bugs fixed while migrating: self-closing `<sheetData/>`; prefix-aware
 `<x:sheet>`/`<x:row>`/`<x:col>` parsing; `t="str"` formula-result cells;
 property-preserving `core.xml` edits; Excel 1900 leap-year correction in
 `asDateTime`; `cellXfs` style index (no base shift).
+
+## Phase 6 — remove the legacy editor (2.0.0)
+
+- Deleted `src/xl/legacy.nim` and `src/xl/private/xn.nim`; `src/xl.nim` now
+  re-exports `xl/book/bookapi` (the v2 façade) instead of legacy.
+- Version bumped to 2.0.0.
+- `tools/check-deps.sh`: no legacy exceptions remain.
+- Added `Sheet.copy(name)` (v2) so `timages`' copy-preservation tests run on the
+  v2 editor.
+- Fixed a real OPC bug: `.rels` targets are now serialized relative to the source
+  part (`../tables/...`), instead of the resolved absolute name that corrupted
+  relationships whenever an existing package was rewritten.
+- `nimble docs` now documents the v2 API under `docs/xl/book/` (no separate
+  `bookapi.html` step).
+
+Every test, example (`nimble example`), golden scenario and the docs build pass
+without `legacy.nim`.

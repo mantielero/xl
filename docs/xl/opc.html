@@ -276,7 +276,8 @@
 <div id="addRelationship-procs-all">
   <div id="addRelationship,XlOpcPackage,string,string,string,string">
   <dt><pre><span class="Keyword">proc</span> <a href="#addRelationship%2CXlOpcPackage%2Cstring%2Cstring%2Cstring%2Cstring"><span class="Identifier">addRelationship</span></a><span class="Other">(</span><span class="Identifier">pkg</span><span class="Other">:</span> <a href="#XlOpcPackage"><span class="Identifier">XlOpcPackage</span></a><span class="Other">;</span> <span class="Identifier">sourcePart</span><span class="Other">,</span> <span class="Identifier">kind</span><span class="Other">,</span> <span class="Identifier">target</span><span class="Other">:</span> <span class="Identifier">string</span><span class="Other">;</span>
-                     <span class="Identifier">id</span> <span class="Other">=</span> <span class="StringLit">&quot;&quot;</span><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">string</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
+                     <span class="Identifier">id</span> <span class="Other">=</span> <span class="StringLit">&quot;&quot;</span><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">string</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">XlOpcFormatError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span>
+                                        <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
     Add a relationship to <tt class="docutils literal"><span class="pre"><span class="Identifier">sourcePart</span></span></tt> (&quot;&quot; is the package root) and return the relationship id. <tt class="docutils literal"><span class="pre"><span class="Identifier">target</span></span></tt> is stored as given (relative to the source part).
@@ -504,7 +505,7 @@
       <div class="twelve-columns footer">
         <span class="nim-sprite"></span>
         <br>
-        <small style="color: var(--hint);">Made with Nim. Generated: 2026-12-04 20:37:53 UTC</small>
+        <small style="color: var(--hint);">Made with Nim. Generated: 2026-12-05 09:19:03 UTC</small>
       </div>
     </div>
   </div>

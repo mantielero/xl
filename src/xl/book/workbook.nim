@@ -248,6 +248,43 @@ proc addSheetDocument*(book: XlWorkbookDocument, name: string): XlBookSheet =
                        document: parseSheetXml(emptySheetXml()), dirty: true)
   book.sheets.add result
 
+proc copySheetDocument*(book: XlWorkbookDocument, source: XlBookSheet,
+                        name: string): XlBookSheet =
+  ## Add a worksheet that copies `source`'s cells, merges and layout, but not
+  ## its drawings, comments or tables (matching the historical `copy`).
+  for sheet in book.sheets:
+    if sheet.name.toLowerAscii == name.toLowerAscii:
+      raise newException(XlError, "duplicate sheet name: " & name)
+  let n = book.maxSheetPart + 1
+  let partName = "xl/worksheets/sheet" & $n & ".xml"
+  # Build a clean document with only the cell model and layout.
+  var doc = parseSheetXml(emptySheetXml())
+  for row, col, cell in source.document.model.allCells:
+    doc.model.setCell(row, col, cell)
+  doc.merges = source.document.merges
+  doc.columnWidths = source.document.columnWidths
+  doc.rowOptions = source.document.rowOptions
+  doc.freezeRows = source.document.freezeRows
+  doc.freezeCols = source.document.freezeCols
+  discard book.pkg.addPart(partName,
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml",
+    emptySheetXml())
+  let rid = book.pkg.addRelationship("xl/workbook.xml",
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet",
+    "worksheets/sheet" & $n & ".xml")
+  let sheetId = book.maxSheetId + 1
+  let wb = book.pkg.readPart("xl/workbook.xml")
+  let close = wb.find("</sheets>")
+  if close < 0:
+    raise newException(XlError, "xl/workbook.xml has no </sheets>")
+  let entry = "<sheet name=\"" & name & "\" sheetId=\"" & $sheetId &
+    "\" r:id=\"" & rid & "\"/>"
+  book.pkg.markDirty("xl/workbook.xml",
+    wb[0 ..< close] & entry & wb[close .. ^1])
+  result = XlBookSheet(name: name, partName: partName, rId: rid,
+                       loaded: true, document: doc, dirty: true)
+  book.sheets.add result
+
 proc rewritePartRefs(pkg: XlOpcPackage, partName: string, edit: XlRefEdit) =
   ## Rewrite `ref="..."` attributes in an arbitrary part (tables, drawings).
   if not pkg.hasPart(partName): return

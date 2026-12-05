@@ -153,7 +153,6 @@ millions of rows. Benchmarks live in `bench/`.
 - [`docs/xl.html`](docs/xl.html) — generated API reference (GitHub Pages serves
   `docs/`; `docs/index.html` redirects here). Regenerate with `nimble docs`.
 - [`docs/theindex.html`](docs/theindex.html) — alphabetical symbol index.
-- [`docs/bookapi.html`](docs/bookapi.html) — API reference for the v2 editor façade.
 - [`docs/API-V2.md`](docs/API-V2.md) — the v2 API surface.
 - [`docs/MIGRATING.md`](docs/MIGRATING.md) — migrating v1 code to the v2 API.
 - [`docs/COMPAT.md`](docs/COMPAT.md) — feature matrix (read / write / preserve on

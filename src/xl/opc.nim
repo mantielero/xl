@@ -435,14 +435,40 @@ proc relsPartName(sourcePart: string): string =
     return "_rels/" & sourcePart & ".rels"
   sourcePart[0 ..< slash] & "/_rels/" & sourcePart[slash + 1 .. ^1] & ".rels"
 
-proc serializeRelationships(rels: seq[XlRelationship]): string =
-  ## Rebuild a `.rels` part.
+proc relativeTarget(sourcePart, resolved: string): string =
+  ## Express the resolved part name `resolved` relative to `sourcePart`'s
+  ## directory, using `../` for siblings (needed when serializing `.rels`).
+  let slash = sourcePart.rfind('/')
+  let base = if slash < 0: "" else: sourcePart[0 ..< slash]
+  if base.len == 0:
+    return resolved
+  let sourceDirs = base.split('/')
+  let targetDirs = resolved.split('/')
+  # Longest common directory prefix.
+  var common = 0
+  while common < sourceDirs.len and common < targetDirs.len - 1 and
+        sourceDirs[common] == targetDirs[common]:
+    inc common
+  var parts: seq[string]
+  for _ in common ..< sourceDirs.len:
+    parts.add ".."
+  for k in common ..< targetDirs.len:
+    parts.add targetDirs[k]
+  if parts.len == 0: return resolved
+  parts.join("/")
+
+proc serializeRelationships(sourcePart: string,
+                            rels: seq[XlRelationship]): string =
+  ## Rebuild a `.rels` part for `sourcePart`, writing targets relative to it.
   result = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" &
     "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
   for rel in rels:
     let mode = if rel.mode == tmExternal: " TargetMode=\"External\"" else: ""
+    let target =
+      if rel.mode == tmExternal: rel.target
+      else: relativeTarget(sourcePart, rel.target)
     result.add "<Relationship Id=\"" & rel.id & "\" Type=\"" & rel.kind &
-      "\" Target=\"" & rel.target & "\"" & mode & "/>"
+      "\" Target=\"" & target & "\"" & mode & "/>"
   result.add "</Relationships>"
 
 proc nextRelId(rels: openArray[XlRelationship]): string =
@@ -487,9 +513,12 @@ proc addRelationship*(pkg: XlOpcPackage, sourcePart, kind, target: string,
   let key = asciiLower(sourcePart)
   var rels = pkg.rels.getOrDefault(key)
   let relId = if id.len > 0: id else: nextRelId(rels)
-  rels.add XlRelationship(id: relId, kind: kind, target: target)
+  # Store the resolved part name; serialization re-relativizes it.
+  let resolved = resolveTarget(sourcePart, target)
+  rels.add XlRelationship(id: relId, kind: kind, target: resolved)
   pkg.rels[key] = rels
-  pkg.markDirty(relsPartName(sourcePart), serializeRelationships(rels))
+  pkg.markDirty(relsPartName(sourcePart),
+                serializeRelationships(sourcePart, rels))
   relId
 
 proc setContentType*(pkg: XlOpcPackage, name, contentType: string) =

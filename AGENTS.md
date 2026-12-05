@@ -16,7 +16,7 @@ Extend `khchen/xl` (https://github.com/khchen/xl; a pure Nim library to read, cr
 
 The baseline is the commit this repository was forked from (origin: https://github.com/khchen/xl). There is **no** `upstream/xl/` working copy: the fork is at the repository root and the original sources live in Git history. The exact commit is recorded in **`upstream/BASELINE.md`**:
 
-- The baseline is **read-only in effect**: do not rewrite the frozen public API. Inspect the original sources with `git show <hash>:<path>` (see `upstream/BASELINE.md`); do not add a separate copy.
+- The baseline sources are frozen in Git history for reference. The 2.0.0 public API is the v2 editor façade (`xl/book/bookapi`), which replaces the removed v1 DOM editor (tag `v1-legacy-final`); inspect the original sources with `git show <hash>:<path>` (see `upstream/BASELINE.md`).
 - The evolved library lives in `src/` with the public API in `src/xl.nim` (Nimble `srcDir = "src"`). Tests, examples and benchmarks import it as `xl` (see the per-directory `config.nims`). Reuse and adapt baseline code while keeping the original attribution and license (check the fork's `license.txt`/`NOTICE`).
 - Benchmarks and parity tests compare `src/` against the frozen API in `tests/contract/` (golden tests) and against Excel-authored fixtures in `tests/fixtures/`.
 - If upstream changes, do not merge it automatically: record the new baseline commit in `upstream/BASELINE.md` and the rationale in `docs/DECISIONS.md`.
@@ -43,14 +43,14 @@ xl.nimble                     # package definition (srcDir = "src")
 src/
   xl.nim                      # public entry point; re-exports the public API
   xl/
-    legacy.nim                # original DOM-based reader/writer (public API contract)
+    book/                     # v2 editor façade: model, sst, styletable, sheetxml,
+                              # workbook, create, structure, features, styleappend, bookapi
     zipio.nim zipdeflate.nim zipwriter.nim   # ZIP reading/writing (streaming, ZIP64)
     opc.nim                   # [Content_Types], .rels, parts, dirty tracking
     xmlio/
       tokenizer.nim           # DOM-free pull tokenizer (critical path)
       spandom.nim             # span-based DOM for small parts
     private/
-      xn.nim                  # small editable DOM (nodes, namespaces, escaping)
       fastfloat.nim           # number parsing
     reader/
       stream.nim reader.nim   # streaming reader + metadata passes
@@ -76,7 +76,7 @@ tools/
   xl_cli.nim xmlcmp.nim       # CLI (info/dump/to-csv/diff/validate) and XML parity harness
 ```
 
-This tree reflects the current layout; it was consolidated onto the new core in Phase 1.5 without changing the legacy public API.
+This tree reflects the 2.0.0 layout: the v2 editor lives in `xl/book/`, the v1 DOM editor (`legacy.nim`, `private/xn.nim`) was removed, and `src/xl.nim` re-exports the v2 API.
 
 Move the existing code into this structure gradually (with re-exports), not all at once.
 

@@ -9,8 +9,10 @@
 ##
 ## `import xl` re-exports the whole public API:
 ##
-## - `xl/legacy` — the original DOM-based reader/writer (`newWorkbook`, `load`,
-##   `XlCell`, styles, ranges, merges, insert/delete rows and columns, ...);
+## - `xl/book/bookapi` — the ergonomic editor façade (1-based `Workbook`,
+##   `Sheet`, `Cell`, `Range`, `Value`, `Style`; `newWorkbook`, `openWorkbook`,
+##   `save`; styles, formulas, structural edits, validations, conditional
+##   formatting, tables, comments, images, protection, document properties);
 ## - `xl/reader` — the streaming reader (`openReader`, `sheet.rows`);
 ## - `xl/writer` — the constant-memory streaming writer (`openStreamingWriter`,
 ##   `writeRow`, `close`);
@@ -30,8 +32,8 @@ import xl/core/style
 export style
 import xl/core/refs
 export refs
-import xl/legacy
-export legacy
+import xl/book/bookapi
+export bookapi
 import xl/reader
 export reader
 import xl/writer
@@ -60,6 +62,7 @@ export parser
 runnableExamples:
   import std/os
   let path = getTempDir() / "xl-public-entry.xlsx"
-  var workbook = newWorkbook()
-  discard workbook.add("Sheet1")
+  var workbook = newWorkbook("Sheet1")
+  workbook.active["A1"] = "Hello"
   workbook.save(path)
+  workbook.close()

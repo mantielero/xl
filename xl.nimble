@@ -8,7 +8,7 @@
 import std/os
 
 # Package
-version       = "1.1.0"
+version       = "2.0.0"
 author        = "Ward"
 description   = "Xl - Open XML Spreadsheet (Excel) Library for Nim"
 license       = "MIT"
@@ -140,8 +140,6 @@ task example, "Build all the examples":
 # Documentation
 task docs, "Generate the HTML API documentation into docs/ (GitHub Pages root)":
   exec "nim doc --project --index:on --path:src --outdir:docs src/xl.nim"
-  # The v2 editor API is documented separately until `src/xl.nim` re-exports it.
-  exec "nim doc --project --index:on --path:src --outdir:docs src/xl/book/bookapi.nim"
   # GitHub Pages entry point and Jekyll opt-out (docgen clears the outdir).
   writeFile("docs/index.html", "<meta http-equiv=\"refresh\" content=\"0; url=xl.html\" />\n")
   writeFile("docs/.nojekyll", "")

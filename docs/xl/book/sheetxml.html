@@ -16,10 +16,10 @@
 <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAABmJLR0QA/wD/AP+gvaeTAAAACXBIWXMAAA3XAAAN1wFCKJt4AAAAB3RJTUUH4QQQEwksSS9ZWwAAAk1JREFUWMPtll2ITVEUx39nn/O7Y5qR8f05wtCUUr6ZIS++8pEnkZInPImneaCQ5METNdOkeFBKUhMPRIkHKfEuUZSUlGlKPN2TrgfncpvmnntnmlEyq1Z7t89/rf9a6+y99oZxGZf/XeIq61EdtgKXgdXA0xrYAvBjOIF1AI9zvjcC74BSpndrJPkBWDScTF8Aa4E3wDlgHbASaANmVqlcCnwHvgDvgVfAJ+AikAAvgfVZwLnSVZHZaOuKoQi3ZOMi4NkYkpe1p4J7A8BpYAD49hfIy/oqG0+hLomiKP2L5L+1ubn5115S+3OAn4EnwBlgMzCjyt6ZAnQCJ4A7wOs88iRJHvw50HoujuPBoCKwHWiosy8MdfZnAdcHk8dxXFJ3VQbQlCTJvRBCGdRbD4M6uc5glpY3eAihpN5S5w12diSEcCCEcKUO4ljdr15T76ur1FDDLIQQ3qv71EdDOe3Kxj3leRXyk+pxdWnFWod6Wt2bY3de3aSuUHcPBVimHs7mK9WrmeOF6lR1o9qnzskh2ar2qm1qizpfXaPeVGdlmGN5pb09qMxz1Xb1kLqgzn1RyH7JUXW52lr5e/Kqi9qpto7V1atuUzfnARrV7jEib1T76gG2qxdGmXyiekkt1GswPTtek0aBfJp6YySGBfWg2tPQ0FAYgf1stUfdmdcjarbYJEniKIq6gY/Aw+zWHAC+p2labGpqiorFYgGYCEzN7oQdQClN07O1/EfDyGgC0ALMBdYAi4FyK+4H3gLPsxfR1zRNi+NP7nH5J+QntnXe5B5mpfQAAAAASUVORK5CYII=">
 
 <!-- CSS -->
-<link rel="stylesheet" type="text/css" href="nimdoc.out.css?v=2.2.14">
+<link rel="stylesheet" type="text/css" href="../../nimdoc.out.css?v=2.2.14">
 
 <!-- JS -->
-<script type="text/javascript" src="dochack.js?v=2.2.14"></script>
+<script type="text/javascript" src="../../dochack.js?v=2.2.14"></script>
 </head>
 <body>
   <div class="document" id="documentId">
@@ -40,7 +40,7 @@
     </div>
     <div id="global-links">
       <ul class="simple">
-        <li><a id="indexLink" href="theindex.html">Index</a></li>
+        <li><a id="indexLink" href="../../theindex.html">Index</a></li>
       </ul>
     </div>
     <div id="searchInputDiv">
@@ -91,7 +91,10 @@
   drawingRId*: string        ## Relationship id assigned to the drawing part for `&lt;drawing&gt;`.
   hasSheetViews*: bool       ## The original prefix already contains `&lt;sheetViews&gt;`.
   hasCols*: bool             ## The original prefix already contains `&lt;cols&gt;`.
-  hasMergeCells*: bool       ## The original suffix already contains `&lt;mergeCells&gt;`.">XlSheetDocument</a></li>
+  hasMergeCells*: bool       ## The original suffix already contains `&lt;mergeCells&gt;`.
+  mergesDirty*: bool         ## The editor changed merges; the suffix `&lt;mergeCells&gt;` is rebuilt.
+  suffixEdits*: seq[XlRefEdit] ## Structural edits (in order) to apply to A1 refs in the suffix
+                               ## (validations, conditional formatting, tables, ...). Empty means none.">XlSheetDocument</a></li>
 
     </ul>
   </details>
@@ -140,7 +143,7 @@
     <div class="section" id="6">
   <h1><a class="toc-backref" href="#6">Imports</a></h1>
   <dl class="item">
-    <a class="reference external" href="features.html">features</a>, <a class="reference external" href="_._/core/refs.html">../core/refs</a>, <a class="reference external" href="_._/xmlio/tokenizer.html">../xmlio/tokenizer</a>, <a class="reference external" href="_._/writer/numbers.html">../writer/numbers</a>, <a class="reference external" href="model.html">model</a>
+    <a class="reference external" href="features.html">features</a>, <a class="reference external" href="../core/refs.html">../core/refs</a>, <a class="reference external" href="../formula/refs.html">../formula/refs</a>, <a class="reference external" href="../xmlio/tokenizer.html">../xmlio/tokenizer</a>, <a class="reference external" href="../writer/numbers.html">../writer/numbers</a>, <a class="reference external" href="model.html">model</a>
   </dl>
 </div>
 <div class="section" id="7">
@@ -191,7 +194,10 @@
   <span class="Identifier">drawingRId</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">string</span>        <span class="Comment">## Relationship id assigned to the drawing part for `&lt;drawing&gt;`.</span>
   <span class="Identifier">hasSheetViews</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">bool</span>       <span class="Comment">## The original prefix already contains `&lt;sheetViews&gt;`.</span>
   <span class="Identifier">hasCols</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">bool</span>             <span class="Comment">## The original prefix already contains `&lt;cols&gt;`.</span>
-  <span class="Identifier">hasMergeCells</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">bool</span>       <span class="Comment">## The original suffix already contains `&lt;mergeCells&gt;`.</span></pre></dt>
+  <span class="Identifier">hasMergeCells</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">bool</span>       <span class="Comment">## The original suffix already contains `&lt;mergeCells&gt;`.</span>
+  <span class="Identifier">mergesDirty</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">bool</span>         <span class="Comment">## The editor changed merges; the suffix `&lt;mergeCells&gt;` is rebuilt.</span>
+  <span class="Identifier">suffixEdits</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">seq</span><span class="Other">[</span><a href="../formula/refs.html#XlRefEdit"><span class="Identifier">XlRefEdit</span></a><span class="Other">]</span> <span class="Comment">## Structural edits (in order) to apply to A1 refs in the suffix</span>
+                               <span class="Comment">## (validations, conditional formatting, tables, ...). Empty means none.</span></pre></dt>
   <dd>
     
     A worksheet part split into its preserved frame and parsed cell data.
@@ -219,8 +225,8 @@
 </div>
 <div id="serialize-procs-all">
   <div id="serialize,XlSheetDocument">
-  <dt><pre><span class="Keyword">proc</span> <a href="#serialize%2CXlSheetDocument"><span class="Identifier">serialize</span></a><span class="Other">(</span><span class="Identifier">doc</span><span class="Other">:</span> <a href="#XlSheetDocument"><span class="Identifier">XlSheetDocument</span></a><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">string</span> {.<span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">KeyError</span><span class="Other">,</span> <span class="Identifier">XlWriteError</span><span class="Other">]</span><span class="Other">,</span>
-    <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
+  <dt><pre><span class="Keyword">proc</span> <a href="#serialize%2CXlSheetDocument"><span class="Identifier">serialize</span></a><span class="Other">(</span><span class="Identifier">doc</span><span class="Other">:</span> <a href="#XlSheetDocument"><span class="Identifier">XlSheetDocument</span></a><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">string</span> {.
+    <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">KeyError</span><span class="Other">,</span> <span class="Identifier">XlWriteError</span><span class="Other">,</span> <span class="Identifier">XlRefEditError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
     Reassemble the worksheet: preserved prefix (with editor fragments inserted in schema order) + rebuilt <tt class="docutils literal"><span class="pre"><span class="Operator">&lt;</span><span class="Identifier">sheetData</span><span class="Operator">&gt;</span></span></tt> + editor post-fragments + suffix.
@@ -270,7 +276,7 @@
       <div class="twelve-columns footer">
         <span class="nim-sprite"></span>
         <br>
-        <small style="color: var(--hint);">Made with Nim. Generated: 2026-12-04 20:38:28 UTC</small>
+        <small style="color: var(--hint);">Made with Nim. Generated: 2026-12-05 09:18:55 UTC</small>
       </div>
     </div>
   </div>

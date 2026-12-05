@@ -482,13 +482,14 @@ proc testSheetCopyDropsDrawings(root: string) =
   let drawingElementBefore = childFragment(source, "xl/worksheets/sheet1.xml",
                                            "drawing")
 
-  let workbook = xl.load(source)
-  let copied = workbook.sheet(0).copy("Image copy")
+  var workbook = openWorkbook(source)
+  let copied = workbook[1].copy("Image copy")
   doAssert copied.name == "Image copy"
-  doAssert len(workbook) == 2
+  doAssert workbook.sheetCount == 2
 
   let path = tempPath("copy-drops-images")
   workbook.save(path)
+  workbook.close()
   let zip = openZip(path)
   doAssert zip.hasEntry("xl/worksheets/sheet1.xml")
   doAssert zip.hasEntry("xl/worksheets/sheet2.xml")
@@ -526,10 +527,11 @@ proc testSheetCopyDropsLegacyDrawings(root: string) =
                                           "legacyDrawing")
   doAssert legacyElementBefore.len > 0
 
-  let workbook = xl.load(source)
-  discard workbook.sheet(0).copy("Notes copy")
+  var workbook = openWorkbook(source)
+  discard workbook[1].copy("Notes copy")
   let path = tempPath("copy-drops-notes")
   workbook.save(path)
+  workbook.close()
 
   doAssert partText(path, "xl/comments1.xml") == commentsBefore
   doAssert partText(path, "xl/drawings/vmlDrawing1.vml") == vmlBefore

@@ -10,7 +10,7 @@ not as available functionality. The matrix follows the feature list in
 | Layer | Module | Purpose |
 | --- | --- | --- |
 | Editor API (v2) | `xl/book/bookapi` | Create, open, edit and save a workbook with the ergonomic 1-based façade; untouched parts are preserved byte-for-byte. |
-| Legacy DOM API | `xl/legacy` | The original public API; retained until 2.0.0 removes it (see `docs/MIGRATING.md`). |
+| Legacy DOM API | `xl/legacy` | The original v1 public API, removed in 2.0.0 (tag `v1-legacy-final`); migrate with `docs/MIGRATING.md`. |
 | Streaming reader | `xl/reader` | Bounded-memory row iteration, three `sharedStrings` modes, dates, formulas and sheet metadata, including sheet views and panes. |
 | Streaming writer | `xl/writer` | Constant-memory worksheets, format registry, schema-order elements, typed sheet views and panes, limits and shortest round-trip numbers. |
 | Typed mapping | `xl/typemap` | `toSheet[T]` / `fromSheet[T]` for objects and tuples, `Option[T]`, `DateTime` and `Time`. |

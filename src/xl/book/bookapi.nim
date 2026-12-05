@@ -995,3 +995,10 @@ proc usedBounds*(sheet: Sheet): tuple[rows, cols: int] =
 proc merges*(sheet: Sheet): seq[string] =
   ## The merged A1 ranges of the sheet.
   sheet.ensureSheet().document.merges
+
+proc copy*(sheet: Sheet, name: string): Sheet =
+  ## Copy the sheet's cells, merges and layout into a new sheet `name`.
+  ## Drawings, comments and tables are not copied.
+  let bs = sheet.ensureSheet()
+  discard sheet.book.doc.copySheetDocument(bs, name)
+  Sheet(book: sheet.book, index: sheet.book.doc.sheets.len - 1)
