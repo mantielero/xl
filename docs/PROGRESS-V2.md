@@ -94,7 +94,7 @@ after each gate.
       `tests/unit/tbookdeferred.nim`.
 - [x] Phase 5 — migrate tests, examples, CLI and docs
 - [x] Phase 6 — delete `legacy`
-- [ ] Phase 7 — rebuild CI
+- [x] Phase 7 — rebuild CI
 
 ## Phase 0 checklist
 
@@ -179,3 +179,19 @@ property-preserving `core.xml` edits; Excel 1900 leap-year correction in
 
 Every test, example (`nimble example`), golden scenario and the docs build pass
 without `legacy.nim`.
+
+## Phase 7 — CI restored
+
+- `.github/workflows/test.yml` runs on push/PR to `main`:
+  `linux-full` (Nim 2.0.16 + 2.2.14: check-deps + ratchet, `nimble test`,
+  `nimble golden`, `xl_calc` tests, `nimble example`), `windows-compat`
+  (`nimble testCompat`), `differentials` (differential + parallel read) and
+  `sanitizers` (ASan/UBSan).
+- **macOS runs on demand only** (`workflow_dispatch` with `run_macos`), never on
+  push/PR. Benchmarks also run only on demand (`run_bench`).
+- Benchmarks migrated to the v2 editor so they compile under 2.0.0.
+- Fixed CI portability: `check-deps`/`ratchet` are invoked with `bash` (they use
+  bash arrays and `[[ ]]`; Ubuntu's `sh` is dash), and a Nim 2.0.16 iterator
+  capture in `tbooksheetxml` was hoisted to a top-level `func`.
+
+All jobs green on GitHub (Nim 2.0.16 and 2.2.14).
