@@ -14,7 +14,7 @@
 import std/[options, os, strutils, times]
 import xlsx
 import xlsx/book/bookapi as bookapi
-import ../tools/xl_cli
+import ../tools/xlsx_cli
 
 proc tempPath(name: string): string =
   getTempDir() / "xl-compat-" & name & ".xlsx"

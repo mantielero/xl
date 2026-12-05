@@ -73,7 +73,7 @@ bench/                        # reproducible benchmarks + comparison scripts
 docs/
   AUDIT.md  DECISIONS.md  COMPAT.md  TODO.md
 tools/
-  xl_cli.nim xmlcmp.nim       # CLI (info/dump/to-csv/diff/validate) and XML parity harness
+  xlsx_cli.nim xmlcmp.nim       # CLI (info/dump/to-csv/diff/validate) and XML parity harness
 ```
 
 This tree reflects the 2.0.0 layout: the v2 editor lives in `xlsx/book/`, the v1 DOM editor (`legacy.nim`, `private/xn.nim`) was removed, and `src/xlsx.nim` re-exports the v2 API.

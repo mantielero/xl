@@ -2,7 +2,7 @@
 
 import std/[os, strutils]
 import ../../src/xlsx
-import ../../tools/xl_cli
+import ../../tools/xlsx_cli
 
 const Fixture = "tests/fixtures/openpyxl/hidden_sheets.xlsx"
 

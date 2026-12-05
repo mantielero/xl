@@ -18,7 +18,7 @@ not as available functionality. The matrix follows the feature list in
 | OPC and XML core | `xlsx/opc`, `xlsx/zipio`, `xlsx/xmlio` | Raw parts, dirty tracking, ZIP64/deflate, pull tokenizer and small-part DOM. |
 | Style document | `xlsx/styles` | Span-based access to `cellXfs`, named styles, `dxfs`, indexed colors and theme colors of an existing workbook; can be supplied to the streaming writer. |
 | Rich strings | `xlsx/richtext` | Run-level `rPr` + `t` parsing into `XlRiches` and serialization for inline/shared strings. |
-| CLI | `tools/xl_cli.nim` | `info`, `dump`, `to-csv`, `diff` and `validate`, also available as pure functions. |
+| CLI | `tools/xlsx_cli.nim` | `info`, `dump`, `to-csv`, `diff` and `validate`, also available as pure functions. |
 
 There are three ways to handle a file:
 
@@ -201,10 +201,10 @@ available with `openReader(path, XlReaderOptions(readChartData: true))`.
 ### CLI
 
 ```bash
-nim c -r --path:. tools/xl_cli.nim -- info workbook.xlsx
-nim c -r --path:. tools/xl_cli.nim -- to-csv workbook.xlsx --sheet 1
-nim c -r --path:. tools/xl_cli.nim -- diff left.xlsx right.xlsx
-nim c -r --path:. tools/xl_cli.nim -- validate workbook.xlsx
+nim c -r --path:. tools/xlsx_cli.nim -- info workbook.xlsx
+nim c -r --path:. tools/xlsx_cli.nim -- to-csv workbook.xlsx --sheet 1
+nim c -r --path:. tools/xlsx_cli.nim -- diff left.xlsx right.xlsx
+nim c -r --path:. tools/xlsx_cli.nim -- validate workbook.xlsx
 ```
 
 The same commands are available without subprocesses through `infoText`,

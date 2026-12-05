@@ -28,7 +28,7 @@ type
 
 const
   HelpText = """
-usage: xl_cli COMMAND [OPTIONS]
+usage: xlsx_cli COMMAND [OPTIONS]
 
 commands:
   info FILE                    show workbook and worksheet metadata
@@ -253,17 +253,17 @@ proc runCli*(args: seq[string]): int =
     case command
     of "info":
       if positional.len != 1:
-        stderr.writeLine("xl_cli: info requires one file")
+        stderr.writeLine("xlsx_cli: info requires one file")
         return 2
       stdout.write(infoText(positional[0]))
     of "dump":
       if positional.len != 1:
-        stderr.writeLine("xl_cli: dump requires one file")
+        stderr.writeLine("xlsx_cli: dump requires one file")
         return 2
       stdout.write(dumpText(positional[0], optionValue(args, @["--sheet"])))
     of "to-csv":
       if positional.len != 1:
-        stderr.writeLine("xl_cli: to-csv requires one file")
+        stderr.writeLine("xlsx_cli: to-csv requires one file")
         return 2
       let text = csvText(positional[0], optionValue(args, @["--sheet"]))
       let destination = optionValue(args, @["--output", "-o"])
@@ -273,23 +273,23 @@ proc runCli*(args: seq[string]): int =
         stdout.write(text)
     of "diff":
       if positional.len != 2:
-        stderr.writeLine("xl_cli: diff requires two files")
+        stderr.writeLine("xlsx_cli: diff requires two files")
         return 2
       let comparison = diffText(positional[0], positional[1])
       stdout.write(comparison.text)
       return comparison.code
     of "validate":
       if positional.len != 1:
-        stderr.writeLine("xl_cli: validate requires one file")
+        stderr.writeLine("xlsx_cli: validate requires one file")
         return 2
       let report = validateText(positional[0])
       stdout.write(report.text)
       return report.code
     else:
-      stderr.writeLine("xl_cli: unknown command: " & command)
+      stderr.writeLine("xlsx_cli: unknown command: " & command)
       return 2
   except CatchableError as exc:
-    stderr.writeLine("xl_cli: " & exc.msg)
+    stderr.writeLine("xlsx_cli: " & exc.msg)
     return 2
   result = 0
 
