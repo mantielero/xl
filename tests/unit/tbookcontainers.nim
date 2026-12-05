@@ -1,10 +1,10 @@
 ## Unit tests for the v2 facade, phase 4 block 7: containers and preserve-only.
 
 import std/[os, strutils]
-import ../../src/xl/core/value
-import ../../src/xl/book/bookapi
-import ../../src/xl/opc
-import ../../src/xl/zipio
+import ../../src/xlsx/core/value
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/opc
+import ../../src/xlsx/zipio
 
 proc partXml(path, name: string): string =
   let z = openZip(path)

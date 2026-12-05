@@ -1,5 +1,5 @@
 import std/[options, times]
-import ../../src/xl/book/bookapi
+import ../../src/xlsx/book/bookapi
 
 let wb = openWorkbook("tests/dates/dates.xlsx")
 let ws = wb.active

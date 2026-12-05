@@ -7,7 +7,7 @@
 ## shared raw memory; no GC-managed reference is passed to workers.
 
 import std/[os, strutils]
-import ../../src/xl/reader
+import ../../src/xlsx/reader
 
 const
   Fixture = "tests/fixtures/openpyxl/hidden_sheets.xlsx"

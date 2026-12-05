@@ -6,10 +6,10 @@
 ## `defined(xlApiV2Full)` and arrives in later increments.
 
 import std/[options, os]
-import ../../src/xl/core/value
-import ../../src/xl/book/bookapi
-import ../../src/xl/book/objects
-import ../../src/xl/stream/api
+import ../../src/xlsx/core/value
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/book/objects
+import ../../src/xlsx/stream/api
 
 proc absolutePath(name: string): string =
   getTempDir() / ("xl-api-sketch-" & name)

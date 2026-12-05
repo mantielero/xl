@@ -1,9 +1,9 @@
 ## Unit tests for the v2 editor worksheet XML load/serialize (PLAN-V2, 2b).
 
 import std/[os, strutils]
-import ../../src/xl/opc
-import ../../src/xl/book/model
-import ../../src/xl/book/sheetxml
+import ../../src/xlsx/opc
+import ../../src/xlsx/book/model
+import ../../src/xlsx/book/sheetxml
 
 func sameKind(a, b: XlCellKind): bool =
   ## Number and date cells are both numeric and may interchange on round-trip.

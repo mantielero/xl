@@ -8,7 +8,7 @@
 # Example source: https://xlsxwriter.readthedocs.io/example_doc_properties.html
 
 import std/times
-import xl/book/bookapi
+import xlsx/book/bookapi
 
 var workbook = newWorkbook("Properties")
 

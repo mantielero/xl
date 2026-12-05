@@ -1,8 +1,8 @@
 ## Unit tests for Phase 7.5: `fullCalcOnLoad` write option.
 
 import std/[os, strutils]
-import ../../src/xl
-import ../../src/xl/zipio
+import ../../src/xlsx
+import ../../src/xlsx/zipio
 
 proc readWorkbook(path: string): string =
   let archive = openZip(path)

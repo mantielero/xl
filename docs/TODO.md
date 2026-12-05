@@ -7,7 +7,7 @@ sub-tasks are merged.
 
 ## Phase 5.1 — Full styles
 
-- [x] **5.1a Style-sheet and theme document** — `src/xl/styles.nim`,
+- [x] **5.1a Style-sheet and theme document** — `src/xlsx/styles.nim`,
   `XlStylesDocument`: typed `cellXfs` / `cellStyleXfs` metadata, named styles,
   raw `dxfs`, indexed colors and theme color slots; edits use the span-based
   DOM so unmodified subtrees and unmodified package parts stay byte-identical.
@@ -18,7 +18,7 @@ sub-tasks are merged.
   stable by replacing records instead of shifting them. Tests in
   `tests/unit/tstylesformats.nim` round-trip all 164 `dxfs` of the
   conditional-formatting fixture and check raw subtrees and other parts.
-- [x] **5.1c Rich strings** — `src/xl/richtext.nim` parses `<r><rPr>...<t>` runs
+- [x] **5.1c Rich strings** — `src/xlsx/richtext.nim` parses `<r><rPr>...<t>` runs
   from tokenizer events into the legacy `XlRiches` type. `XlStreamCell.riches`
   exposes runs for shared and inline strings in all three `sharedStrings` modes;
   `richTextCell` writes runs as `<is>` or `<si>` with the shared font serializer.
@@ -305,8 +305,8 @@ sub-tasks are merged.
 ### Phase 6.1 — Encrypted file reading
 
 - [x] **6.1a Agile 4.4 decryption baseline** — `nimcrypto` added as a pure Nim
-  dependency for AES-CBC/SHA/HMAC primitives; in-tree `src/xl/cfb.nim` reads
-  the minimal CFB streams needed by MS-OFFCRYPTO. `src/xl/offcrypto.nim`
+  dependency for AES-CBC/SHA/HMAC primitives; in-tree `src/xlsx/cfb.nim` reads
+  the minimal CFB streams needed by MS-OFFCRYPTO. `src/xlsx/offcrypto.nim`
   decrypts Agile (4.4) password-encrypted OOXML packages. `openPackage`,
   `openReader` (`XlReaderOptions.password`) and legacy `load(password=...)`
   decrypt before ZIP parsing. `tests/unit/tencrypted.nim` generates an
@@ -317,8 +317,8 @@ sub-tasks are merged.
   including the detected major.minor version and that only Agile (4.4) is
   supported. `tests/unit/tencrypted.nim` covers generated 2.2/3.2/4.2 CFB
   containers. Standard/CryptoAPI decryption remains unsupported.
-- [x] **6.1c Limits and malformed-container hardening** — `src/xl/cfb.nim`
-  enforces directory/FAT/stream size and chain bounds; `src/xl/offcrypto.nim`
+- [x] **6.1c Limits and malformed-container hardening** — `src/xlsx/cfb.nim`
+  enforces directory/FAT/stream size and chain bounds; `src/xlsx/offcrypto.nim`
   enforces a decrypted package size limit and fails with typed crypto errors.
   `tests/unit/tencrypted.nim` covers non-CFB input, missing required CFB streams
   and wrong/missing passwords. Dedicated fuzz targets remain future work.
@@ -346,7 +346,7 @@ sub-tasks are merged.
 
 ### Phase 7.1 — Reference rewriting
 
-- [x] **7.1a A1 reference engine** — `src/xl/formula/refs.nim` exposes
+- [x] **7.1a A1 reference engine** — `src/xlsx/formula/refs.nim` exposes
   `XlRefEdit` (axis/operation/position/count) and `rewriteFormula` /
   `rewriteReference`. It shifts cells, cell ranges, whole-row and whole-column
   ranges on insert/delete, preserves `$` markers, turns deleted targets into
@@ -381,7 +381,7 @@ sub-tasks are merged.
 
 ### Phase 7.2 — Modern-function prefixes
 
-- [x] **7.2a Prefix engine and table** — `src/xl/formula/future.nim` holds the
+- [x] **7.2a Prefix engine and table** — `src/xlsx/formula/future.nim` holds the
   `_xlfn.` future-function and dynamic-array tables plus the `_xlfn._xlws.`
   worksheet functions and `_xlpm.` LAMBDA parameters. `qualifyFormula` prefixes
   recognised calls, is idempotent, and skips string literals, quoted sheet names
@@ -415,7 +415,7 @@ sub-tasks are merged.
 
 ### Phase 7.4 — Formula parser
 
-- [x] **7.4a Tokenizer** — `src/xl/formula/parser.nim` `tokenizeFormula` splits
+- [x] **7.4a Tokenizer** — `src/xlsx/formula/parser.nim` `tokenizeFormula` splits
   formula text into typed tokens: numbers, string literals (with `""` escapes),
   booleans, error literals, A1 references (cells, ranges, whole columns/rows,
   `$` markers), sheet qualifiers, 3D spans, external workbooks, R1C1 references,
@@ -438,21 +438,21 @@ sub-tasks are merged.
   Tests in `tests/unit/tfullcalc.nim` cover the default, the opt-out and the
   schema position.
 
-### Phase 7.6 — Evaluator package `xl_calc`
+### Phase 7.6 — Evaluator package `xlsx_calc`
 
-- [x] **7.6a Values and coercions** — `xl_calc/src/xl_calc/values.nim` defines
+- [x] **7.6a Values and coercions** — `xlsx_calc/src/xlsx_calc/values.nim` defines
   `XlValue` (empty, number, string, boolean, error, array), the Excel error
   codes and Excel-style coercions (`toNumber`, `toText`, `toBool`, `compare`,
   `equals`) and operators (`+ - * / ^`, unary minus, `%`, `&`). Tests in
-  `xl_calc/tests/tvalues.nim`.
-- [x] **7.6b Evaluator** — `xl_calc/src/xl_calc/eval.nim` walks the
-  `xl/formula/parser` AST through `evaluate`/`evaluateFormula`, resolving cells,
+  `xlsx_calc/tests/tvalues.nim`.
+- [x] **7.6b Evaluator** — `xlsx_calc/src/xlsx_calc/eval.nim` walks the
+  `xlsx/formula/parser` AST through `evaluate`/`evaluateFormula`, resolving cells,
   ranges and names through `XlCalcContext`, with a core arithmetic/logic/text/
   math/statistics function set (array-aware `SUM`/`AVERAGE`/`MIN`/`MAX`/…).
-  Tests in `xl_calc/tests/teval.nim`.
-- [x] **7.6c Dependency graph** — `xl_calc/src/xl_calc/deps.nim` exposes
+  Tests in `xlsx_calc/tests/teval.nim`.
+- [x] **7.6c Dependency graph** — `xlsx_calc/src/xlsx_calc/deps.nim` exposes
   `formulaReferences`, `DependencyGraph`, `addDependency`, `dependenciesOf` and
-  `topologicalOrder` (with cycle detection). Tests in `xl_calc/tests/tdeps.nim`.
-- [x] **7.6d Package** — `xl_calc/xl_calc.nimble` (`requires "xl"`), a
+  `topologicalOrder` (with cycle detection). Tests in `xlsx_calc/tests/tdeps.nim`.
+- [x] **7.6d Package** — `xlsx_calc/xlsx_calc.nimble` (`requires "xl"`), a
   `readme.md`, and a `nimble test` task. It is a separate package, out of the
   `xl` core.

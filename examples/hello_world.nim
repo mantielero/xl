@@ -7,7 +7,7 @@
 
 # Example source: https://www.gemboxsoftware.com/spreadsheet/examples/c-sharp-vb-net-excel-library/601
 
-import xl/book/bookapi
+import xlsx/book/bookapi
 
 var workbook = newWorkbook("Hello World")
 let sheet = workbook.active

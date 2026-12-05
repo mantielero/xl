@@ -5,7 +5,7 @@
 ## compiler from removing the conversion work.
 
 import std/[cmdline, strutils, times]
-import ../../src/xl/writer/numbers
+import ../../src/xlsx/writer/numbers
 
 proc main() =
   let samples = if paramCount() > 0: parseInt(paramStr(1)) else: 1_000_000

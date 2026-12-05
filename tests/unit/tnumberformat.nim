@@ -1,10 +1,10 @@
 ## Tests for shortest round-trip floats and exact integer writing.
 
 import std/[math, os, strutils]
-import ../../src/xl
-import ../../src/xl/private/fastfloat
-import ../../src/xl/writer/numbers
-import ../../src/xl/zipwriter
+import ../../src/xlsx
+import ../../src/xlsx/private/fastfloat
+import ../../src/xlsx/writer/numbers
+import ../../src/xlsx/zipwriter
 import ../../tools/xmlcmp
 
 proc requireContains(haystack, needle: string) =

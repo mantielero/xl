@@ -5,8 +5,8 @@
 ## changes, every other part stays byte-identical.
 
 import std/[json, os, tables]
-import ../../src/xl/book/workbook
-import ../../src/xl/zipio
+import ../../src/xlsx/book/workbook
+import ../../src/xlsx/zipio
 
 proc repoRoot(): string =
   result = currentSourcePath().splitPath.head / ".." / ".."

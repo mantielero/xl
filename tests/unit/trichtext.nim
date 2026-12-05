@@ -6,11 +6,11 @@
 ## modes and verifies the emitted OOXML.
 
 import std/[options, os, strutils]
-import ../../src/xl/reader
-import ../../src/xl/richtext
-import ../../src/xl/writer
-import ../../src/xl/xmlio/tokenizer
-import ../../src/xl/zipio
+import ../../src/xlsx/reader
+import ../../src/xlsx/richtext
+import ../../src/xlsx/writer
+import ../../src/xlsx/xmlio/tokenizer
+import ../../src/xlsx/zipio
 
 const
   RichSi = """<si><r><rPr><b/><i val="0"/><sz val="11"/><color rgb="FFFF0000"/><rFont val="Arial"/><family val="2"/><u val="double"/><scheme val="minor"/></rPr><t>one &amp; </t></r><r><t xml:space="preserve"> two</t></r><rPh sb="0" eb="3"><t>PHONETIC</t></rPh></si>"""

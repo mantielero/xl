@@ -1,6 +1,6 @@
 ## Golden scenario: structural edits (insert/delete) and formulas that follow.
 
-import ../../src/xl/book/bookapi
+import ../../src/xlsx/book/bookapi
 import ./support
 
 proc build(): Workbook =

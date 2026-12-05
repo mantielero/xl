@@ -3,8 +3,8 @@
 ## conditional formatting, tables, drawings and defined names).
 
 import std/[os, strutils]
-import ../../src/xl/book/bookapi
-import ../../src/xl/zipio
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/zipio
 
 proc repoRoot(): string =
   result = currentSourcePath().splitPath.head / ".." / ".."

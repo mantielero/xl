@@ -9,8 +9,8 @@
 ## temporary file is removed on close.
 
 import std/[json, os, strutils, tempfiles, times]
-import ../../src/xl/opc
-import ../../src/xl/reader
+import ../../src/xlsx/opc
+import ../../src/xlsx/reader
 
 const
   CraftedSheetXml = """<?xml version="1.0" encoding="UTF-8"?>

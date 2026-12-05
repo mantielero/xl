@@ -10,8 +10,8 @@
 # Simplification: the v2 facade does not yet expose hyperlink targets, so the
 # URL is written as text and styled like a link.
 
-import xl/book/bookapi
-import xl/core/style
+import xlsx/book/bookapi
+import xlsx/core/style
 
 let redLink = Style(raw: XlStyle(font: XlFont(
   color: some(XlColor(rgb: some("ff0000"))),

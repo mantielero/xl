@@ -1,21 +1,21 @@
 # API v2 (target for 2.0.0)
 
 This document records the public surface of the v2 API. It reflects what the
-`xl/book`, `xl/core` and `xl/stream` modules actually implement; signatures here
+`xlsx/book`, `xlsx/core` and `xlsx/stream` modules actually implement; signatures here
 track the source.
 
 Conventions:
 
 - Indices are **1-based** (`(row, col)`), matching Excel and A1 references
   (`ws[3, 2]` is `B3`, `wb[1]` is the first sheet).
-- `import xl` re-exports `core` + `book` + `stream`. Submodules can also be
-  imported directly (`import xl/book/bookapi`, `import xl/reader`, ...).
+- `import xlsx` re-exports `core` + `book` + `stream`. Submodules can also be
+  imported directly (`import xlsx/book/bookapi`, `import xlsx/reader`, ...).
 - No compatibility shim with v1: see `docs/MIGRATING.md`.
 - Style values are immutable and combine with `+`.
 - Errors: `XlError` → `XlFormatError`, `XlLimitError`, `XlPasswordError`,
-  `XlIoError` (`xl/core/errors`).
+  `XlIoError` (`xlsx/core/errors`).
 
-## Core (`xl/core`)
+## Core (`xlsx/core`)
 
 ```nim
 Value*   = object          ## kind: empty/number/text/bool/date/error
@@ -29,7 +29,7 @@ XlFormatError*, XlLimitError*, XlPasswordError*, XlIoError* = object of XlError
 `isError`. String, numeric and boolean literals convert implicitly, so
 `ws["A1"] = 42` works.
 
-## Book (`xl/book/bookapi`) — create, read and edit
+## Book (`xlsx/book/bookapi`) — create, read and edit
 
 ```nim
 proc newWorkbook*(name = "Sheet1", kind = xckXlsx): Workbook
@@ -96,10 +96,10 @@ proc writeObjects*[T](ws: Sheet, at: string, items: seq[T], header = true)
 proc readObjects*[T](ws: Sheet, at: string, header = true): seq[T]
 ```
 
-## Streaming (`xl/stream`, `xl/reader`, `xl/writer`)
+## Streaming (`xlsx/stream`, `xlsx/reader`, `xlsx/writer`)
 
-The streaming reader (`xl/reader`) and constant-memory writer (`xl/writer`) keep
-their v1 signatures; the thin `xl/stream` facade adds:
+The streaming reader (`xlsx/reader`) and constant-memory writer (`xlsx/writer`) keep
+their v1 signatures; the thin `xlsx/stream` facade adds:
 
 ```nim
 proc streamWriter*(path: string): StreamWriter

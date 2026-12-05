@@ -1,10 +1,10 @@
 ## Unit tests for sheet and workbook protection.
 
 import std/[os, options]
-import ../../src/xl/book/bookapi
-import ../../src/xl/reader
-import ../../src/xl/writer
-import ../../src/xl/protection
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/reader
+import ../../src/xlsx/writer
+import ../../src/xlsx/protection
 
 block: # sheet protection legacy password round-trip
   let dir = getTempDir() / "xl-protection-test"

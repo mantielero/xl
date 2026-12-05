@@ -6,11 +6,11 @@
 ## relationship. The fixtures provide a normal workbook and one with 164 dxfs.
 
 import std/[options, os, strutils]
-import ../../src/xl/reader
-import ../../src/xl/styles
-import ../../src/xl/writer
-import ../../src/xl/xmlio/spandom
-import ../../src/xl/zipio
+import ../../src/xlsx/reader
+import ../../src/xlsx/styles
+import ../../src/xlsx/writer
+import ../../src/xlsx/xmlio/spandom
+import ../../src/xlsx/zipio
 import ../../tools/xmlcmp
 
 const

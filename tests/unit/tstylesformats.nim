@@ -1,8 +1,8 @@
 ## Unit tests for Phase 5.1b typed style formats.
 
 import std/[options, os, strutils]
-import ../../src/xl/styles
-import ../../src/xl/zipio
+import ../../src/xlsx/styles
+import ../../src/xlsx/zipio
 
 const
   Sample = "tests/fixtures/openpyxl/sample.xlsx"

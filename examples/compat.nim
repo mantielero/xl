@@ -12,8 +12,8 @@
 ## workbooks in the repository.
 
 import std/[options, os, strutils, times]
-import xl
-import xl/book/bookapi as bookapi
+import xlsx
+import xlsx/book/bookapi as bookapi
 import ../tools/xl_cli
 
 proc tempPath(name: string): string =

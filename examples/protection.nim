@@ -7,8 +7,8 @@
 
 # Example source: https://xlsxwriter.readthedocs.io/example_protection.html
 
-import xl/book/bookapi
-import xl/core/style
+import xlsx/book/bookapi
+import xlsx/core/style
 
 var workbook = newWorkbook("Sheet1")
 let sheet = workbook.active

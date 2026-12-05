@@ -10,9 +10,9 @@
 ## different lexical forms and different insertion orders. See `tests/PARITY.md`.
 
 import std/[algorithm, os, options, strtabs, strutils, tables, xmltree]
-import ../../src/xl
-import ../../src/xl/zipio
-import ../../src/xl/writer/numbers
+import ../../src/xlsx
+import ../../src/xlsx/zipio
+import ../../src/xlsx/writer/numbers
 import ../../tools/xmlcmp
 
 const

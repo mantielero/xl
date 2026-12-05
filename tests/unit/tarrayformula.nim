@@ -1,9 +1,9 @@
 ## Unit tests for Phase 7.3a: legacy CSE array-formula writing.
 
 import std/[os, strutils]
-import ../../src/xl
-import ../../src/xl/book/bookapi
-import ../../src/xl/zipio
+import ../../src/xlsx
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/zipio
 
 proc readSheet(path: string): string =
   let archive = openZip(path)

@@ -9,8 +9,8 @@
 ## reviewed in the diff.
 
 import std/[algorithm, os, strutils]
-import ../../src/xl/book/bookapi
-import ../../src/xl/core/value
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/core/value
 
 proc goldenRoot(): string =
   currentSourcePath().parentDir

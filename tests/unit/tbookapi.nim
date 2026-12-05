@@ -1,8 +1,8 @@
 ## Unit tests for the v2 ergonomic facade (PLAN-V2, phase 3).
 
 import std/[options, os, times]
-import ../../src/xl/core/value
-import ../../src/xl/book/bookapi
+import ../../src/xlsx/core/value
+import ../../src/xlsx/book/bookapi
 
 block: # create, write by A1, (row, col) 1-based, and ranges
   var wb = newWorkbook()

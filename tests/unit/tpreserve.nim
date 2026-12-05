@@ -5,12 +5,12 @@
 ## licensed corpus does not provide are synthesised at test time.
 
 import std/[os, strutils]
-import ../../src/xl/book/bookapi
-import ../../src/xl/reader
-import ../../src/xl/opc
-import ../../src/xl/xmlio/spandom
-import ../../src/xl/zipio
-import ../../src/xl/zipwriter
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/reader
+import ../../src/xlsx/opc
+import ../../src/xlsx/xmlio/spandom
+import ../../src/xlsx/zipio
+import ../../src/xlsx/zipwriter
 
 const
   ExternalLinkFixture = "tests/fixtures/calamine/errors.xlsx"

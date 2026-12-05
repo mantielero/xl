@@ -16,7 +16,7 @@
 ##   doAssert xlCsvField("plain") == "plain"
 
 import std/[algorithm, math, os, sequtils, strutils, tables]
-import ../src/xl/reader
+import ../src/xlsx/reader
 
 type
   XlCliResult* = object

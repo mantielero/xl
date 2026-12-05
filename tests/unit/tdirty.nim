@@ -1,7 +1,7 @@
 ## Unit tests for dirty tracking and lossless saves.
 
 import std/[os, strutils]
-import ../../src/xl/opc
+import ../../src/xlsx/opc
 
 proc rawBytes(archive: XlZipArchive, name: string): string =
   let raw = archive.rawEntryData(name)

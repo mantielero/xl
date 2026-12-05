@@ -40,7 +40,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.nimble
-          key: nimble-${{ runner.os }}-${{ matrix.nim }}-${{ hashFiles('xl.nimble') }}
+          key: nimble-${{ runner.os }}-${{ matrix.nim }}-${{ hashFiles('xlsx.nimble') }}
           restore-keys: |
             nimble-${{ runner.os }}-${{ matrix.nim }}-
             nimble-${{ runner.os }}-
@@ -62,9 +62,9 @@ jobs:
       - name: Golden snapshots
         run: nimble golden
 
-      - name: Run xl_calc package tests
+      - name: Run xlsx_calc package tests
         run: nimble test
-        working-directory: xl_calc
+        working-directory: xlsx_calc
 
       - name: Build examples
         run: nimble example
@@ -89,7 +89,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.nimble
-          key: nimble-${{ runner.os }}-${{ matrix.nim }}-${{ hashFiles('xl.nimble') }}
+          key: nimble-${{ runner.os }}-${{ matrix.nim }}-${{ hashFiles('xlsx.nimble') }}
           restore-keys: |
             nimble-${{ runner.os }}-${{ matrix.nim }}-
             nimble-${{ runner.os }}-
@@ -125,7 +125,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.nimble
-          key: nimble-${{ runner.os }}-${{ matrix.nim }}-${{ hashFiles('xl.nimble') }}
+          key: nimble-${{ runner.os }}-${{ matrix.nim }}-${{ hashFiles('xlsx.nimble') }}
           restore-keys: |
             nimble-${{ runner.os }}-${{ matrix.nim }}-
             nimble-${{ runner.os }}-
@@ -155,7 +155,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.nimble
-          key: nimble-${{ runner.os }}-2.2.14-diff-${{ hashFiles('xl.nimble') }}
+          key: nimble-${{ runner.os }}-2.2.14-diff-${{ hashFiles('xlsx.nimble') }}
           restore-keys: |
             nimble-${{ runner.os }}-2.2.14-
             nimble-${{ runner.os }}-
@@ -189,7 +189,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.nimble
-          key: nimble-${{ runner.os }}-2.2.14-sanitizers-${{ hashFiles('xl.nimble') }}
+          key: nimble-${{ runner.os }}-2.2.14-sanitizers-${{ hashFiles('xlsx.nimble') }}
           restore-keys: |
             nimble-${{ runner.os }}-2.2.14-
             nimble-${{ runner.os }}-

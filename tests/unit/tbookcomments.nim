@@ -1,9 +1,9 @@
 ## Unit tests for the v2 facade, phase 4 block 5b-2: comments and images.
 
 import std/[base64, os, strutils]
-import ../../src/xl/core/value
-import ../../src/xl/book/bookapi
-import ../../src/xl/zipio
+import ../../src/xlsx/core/value
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/zipio
 
 proc tinyPng(): string =
   ## A minimal 16x16 red PNG (80 bytes).

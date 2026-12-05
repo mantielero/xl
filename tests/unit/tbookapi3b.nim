@@ -1,9 +1,9 @@
 ## Unit tests for the v2 facade, phase 3b: append, merge, freeze, column widths.
 
 import std/[os, strutils]
-import ../../src/xl/core/value
-import ../../src/xl/book/bookapi
-import ../../src/xl/zipio
+import ../../src/xlsx/core/value
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/zipio
 
 proc sheetXml(path: string): string =
   let z = openZip(path)

@@ -1,17 +1,44 @@
-# Xl
+# xlsx
 
-Xl is a pure Nim library to create, read and modify Open XML spreadsheet
-(`.xlsx`) files.
+`xlsx` is a pure Nim library to create, read and modify Open XML spreadsheet
+(`.xlsx`, `.xlsm`, `.xltx`, `.xltm`) files.
 
-[![test](https://github.com/mantielero/xl/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/mantielero/xl/actions/workflows/test.yml?query=branch%3Amain)
+[![test](https://github.com/mantielero/xlsx/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/mantielero/xlsx/actions/workflows/test.yml?query=branch%3Amain)
 
 - Pure Nim dependencies: [zippy](https://github.com/guzba/zippy) (ZIP) and
   [`nimcrypto`](https://github.com/cheatfate/nimcrypto) (encryption/protection).
 - Requires Nim 2.0.16 or newer.
 
+## Project history
+
+`xlsx` began as a fork of [`khchen/xl`](https://github.com/khchen/xl) and has
+since diverged so far — a new 1-based editor API, a rewritten OPC/XML core, a
+streaming reader/writer, and a separate formula evaluator — that it is now
+maintained as an **independent project**. It is not a drop-in re-export of
+`xl`; see [`docs/MIGRATING.md`](docs/MIGRATING.md) for the API differences.
+
+The library has been developed with the assistance of **artificial
+intelligence**, driven by an evolving specification and continuously validated
+against the behaviour of mature reference implementations. The design draws on
+ideas and test corpora from:
+
+- [`khchen/xl`](https://github.com/khchen/xl) — the original Nim library this
+  project started from.
+- [`tafia/calamine`](https://github.com/tafia/calamine) — streaming Excel
+  reading in Rust.
+- [`jmcnamara/XlsxWriter`](https://github.com/jmcnamara/XlsxWriter) and
+  [`jmcnamara/rust_xlsxwriter`](https://github.com/jmcnamara/rust_xlsxwriter) —
+  constant-memory writing and XML parity references.
+- [`janwilmans/libxlsxwriter`](https://github.com/jmcnamara/libxlsxwriter) — C
+  reference writer.
+- [`tfussell/xlnt`](https://github.com/tfussell/xlnt) — C++ spreadsheet
+  library (OpenXLSX-adjacent design review).
+- [`openpyxl`](https://github.com/fluidware/openpyxl) and Apache POI — reader
+  test corpora and differential expectations.
+
 ## Features
 
-- An ergonomic, **1-based** editor API (`xl/book/bookapi`) to create, read and
+- An ergonomic, **1-based** editor API (`xlsx/book/bookapi`) to create, read and
   edit `.xlsx`/`.xlsm`/`.xltx`/`.xltm` files; untouched parts are kept
   byte-for-byte (lossless round-trip).
 - Cells: strings, numbers, dates (`1900` and `1904` systems), booleans, errors,
@@ -27,11 +54,11 @@ Xl is a pure Nim library to create, read and modify Open XML spreadsheet
   tables, images, charts (bar/column/line/pie/scatter), legacy comments,
   sparklines and print settings.
 - Document properties (core, extended, custom) and sheet/workbook protection.
-- **Streaming** reader (`xl/reader`) and **constant-memory** streaming writer
-  (`xl/writer`) for large files.
+- **Streaming** reader (`xlsx/reader`) and **constant-memory** streaming writer
+  (`xlsx/writer`) for large files.
 - **Formula tooling**: an A1/R1C1/3D/structured-reference tokenizer and parser
-  (`xl/formula/parser`), A1 reference rewriting for structural edits
-  (`xl/formula/refs`) and Excel 2010+ function prefixing (`_xlfn.`).
+  (`xlsx/formula/parser`), A1 reference rewriting for structural edits
+  (`xlsx/formula/refs`) and Excel 2010+ function prefixing (`_xlfn.`).
 - Reads password-encrypted workbooks (MS-OFFCRYPTO Agile 4.4).
 - Preserves (on edit) pivot tables, slicers, form controls, OLE objects,
   external links, macros (`.xlsm`) and threaded comments.
@@ -39,21 +66,21 @@ Xl is a pure Nim library to create, read and modify Open XML spreadsheet
 ## Installation
 
 ```sh
-nimble install xl
+nimble install xlsx
 ```
 
-Formula **evaluation** is a separate package, `xl_calc` (see below); the core
+Formula **evaluation** is a separate package, `xlsx_calc` (see below); the core
 library only reads, writes and manipulates files.
 
 ## Examples
 
-The public API is the v2 façade in `xl/book/bookapi` (import it directly, or
-`import xl` to get everything). Indices are **1-based**, matching Excel.
+The public API is the v2 façade in `xlsx/book/bookapi` (import it directly, or
+`import xlsx` to get everything). Indices are **1-based**, matching Excel.
 
 Create a workbook:
 
 ```nim
-import xl/book/bookapi
+import xlsx/book/bookapi
 
 var workbook = newWorkbook("Hello World")
 let sheet = workbook.active
@@ -68,7 +95,7 @@ workbook.close()
 Open, modify and save:
 
 ```nim
-import xl/book/bookapi
+import xlsx/book/bookapi
 
 var workbook = openWorkbook("filename.xlsx")
 let sheet = workbook.active
@@ -100,7 +127,7 @@ Migrating existing v1 code? See [`docs/MIGRATING.md`](docs/MIGRATING.md).
 For large worksheets, read and write row by row with bounded memory:
 
 ```nim
-import xl
+import xlsx
 
 # Constant-memory writer.
 var writer = openStreamingWriter("data.xlsx")
@@ -125,7 +152,7 @@ more.
 ### Formulas
 
 ```nim
-import xl
+import xlsx
 
 # Tokenize and parse a formula (no evaluation).
 let tokens = tokenizeFormula("SUM(A1:A3)")
@@ -145,12 +172,12 @@ More examples are in [`examples/`](examples/).
 
 For the fastest path when reading or creating a whole workbook, use the v2
 editor (`openWorkbook` / `newWorkbook`) for a single sheet. The streaming
-reader/writer (`xl/reader`, `xl/writer`) keeps memory bounded for files with
+reader/writer (`xlsx/reader`, `xlsx/writer`) keeps memory bounded for files with
 millions of rows. Benchmarks live in `bench/`.
 
 ## Documentation
 
-- [`docs/xl.html`](docs/xl.html) — generated API reference (GitHub Pages serves
+- [`docs/xlsx.html`](docs/xlsx.html) — generated API reference (GitHub Pages serves
   `docs/`; `docs/index.html` redirects here). Regenerate with `nimble docs`.
 - [`docs/theindex.html`](docs/theindex.html) — alphabetical symbol index.
 - [`docs/API-V2.md`](docs/API-V2.md) — the v2 API surface.
@@ -160,26 +187,26 @@ millions of rows. Benchmarks live in `bench/`.
 - [`docs/DECISIONS.md`](docs/DECISIONS.md) — design decisions and alternatives.
 - [`changelog.md`](changelog.md) — release notes.
 
-## Formula evaluation (`xl_calc`)
+## Formula evaluation (`xlsx_calc`)
 
-`xl_calc/` is a standalone package that evaluates formulas using the parser:
+`xlsx_calc/` is a standalone package that evaluates formulas using the parser:
 values and coercions, a core function library (`SUM`, `AVERAGE`, `MIN`, `MAX`,
 `COUNT`, `IF`, `AND`, `OR`, `ROUND`, `ABS`, `SQRT`, `MOD`, `LEN`, `UPPER`,
 `TRIM`, `IFERROR`, ...), and a cell dependency graph with topological ordering.
-See [`xl_calc/readme.md`](xl_calc/readme.md).
+See [`xlsx_calc/readme.md`](xlsx_calc/readme.md).
 
 ```nim
-import xl_calc
+import xlsx_calc
 
 doAssert evaluateFormula("SUM(1,2,3)").number == 6
 ```
 
 ## Package layout
 
-The package follows the standard Nimble layout: `xl.nimble` declares
-`srcDir = "src"`, the public entry point is `src/xl.nim`, and public submodules
-live under `src/xl/`. Tests are in `tests/`, examples in `examples/`, benchmarks
-in `bench/` and the evaluator in `xl_calc/`.
+The package follows the standard Nimble layout: `xlsx.nimble` declares
+`srcDir = "src"`, the public entry point is `src/xlsx.nim`, and public submodules
+live under `src/xlsx/`. Tests are in `tests/`, examples in `examples/`, benchmarks
+in `bench/` and the evaluator in `xlsx_calc/`.
 
 ## License
 

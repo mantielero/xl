@@ -1,6 +1,6 @@
 ## Unit tests for Phase 7.2 modern-function prefixes.
 
-import ../../src/xl/formula/future
+import ../../src/xlsx/formula/future
 
 block: # namespace classification
   doAssert functionNamespace("XLOOKUP") == xfnFuture

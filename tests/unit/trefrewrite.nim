@@ -5,8 +5,8 @@
 ## `#REF!`. Ranges stored in the worksheet DOM are out of scope here.
 
 import std/os
-import ../../src/xl/core/errors
-import ../../src/xl/book/bookapi
+import ../../src/xlsx/core/errors
+import ../../src/xlsx/book/bookapi
 
 proc openSheet(): Sheet =
   let wb = newWorkbook()

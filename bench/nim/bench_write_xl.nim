@@ -1,7 +1,7 @@
 ## Write one configurable dataset with the v2 editor.
 
 import std/[cmdline, strutils]
-import ../../src/xl/book/bookapi
+import ../../src/xlsx/book/bookapi
 
 const Cols = 10
 

@@ -8,7 +8,7 @@
 ##   /tmp/opencode/bench_parallel_read parallel bench/data/multisheet_4x50k.xlsx 4
 
 import std/[cmdline, monotimes, strutils, times]
-import ../../src/xl/reader
+import ../../src/xlsx/reader
 
 const
   Repeats = 3

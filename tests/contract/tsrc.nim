@@ -1,8 +1,8 @@
 ## Verify that the public entry point under `src/` exports the public API.
 
 import std/[os, options, times]
-import ../../src/xl
-import ../../src/xl/book/bookapi as bookapi
+import ../../src/xlsx
+import ../../src/xlsx/book/bookapi as bookapi
 
 proc main() =
   let path = getTempDir() / "xl-src-entry.xlsx"

@@ -1,8 +1,8 @@
 # Migrating from v1 to v2
 
-`xl` 2.0.0 replaces the original DOM-based editor (`xl/legacy`, types
+`xlsx` (formerly `xl`) 2.0.0 replaces the original DOM-based editor (`xl/legacy`, types
 `XlWorkbook`/`XlSheet`/`XlCell`, `newWorkbook()`/`load`/`save`) with an
-ergonomic façade in `xl/book/bookapi`. This guide maps the common calls.
+ergonomic façade in `xlsx/book/bookapi`. This guide maps the common calls.
 
 The last release with the v1 API is tagged **`v1-legacy-final`**. No
 compatibility shim ships in 2.0.0 (decision D2 in `docs/DECISIONS.md`); the two
@@ -10,7 +10,7 @@ APIs never need to be mixed in one program.
 
 ## The mental model
 
-| v1 (`xl/legacy`) | v2 (`xl/book/bookapi`) |
+| v1 (`xl/legacy`) | v2 (`xlsx/book/bookapi`) |
 |---|---|
 | `newWorkbook()` then `workbook.add("Name")` | `newWorkbook("Name")` (first sheet) or `wb.addSheet("Name")` |
 | `xl.load(path)` | `openWorkbook(path)` |
@@ -27,14 +27,14 @@ Everything indices-related is **1-based** in v2: `wb[1]` is the first sheet,
 
 ```nim
 # v1
-import xl
+import xlsx
 var wb = newWorkbook()
 var ws = wb.add("Sheet1")
 ws.cell("A1").value = "Hello"
 wb.save("out.xlsx")
 
 # v2
-import xl/book/bookapi
+import xlsx/book/bookapi
 var wb = newWorkbook("Sheet1")
 let ws = wb.active
 ws["A1"] = "Hello"
@@ -74,7 +74,7 @@ sheet["A1"].style = style(bold = true, size = 14.0, fill = "#DDDDDD")
 sheet["A1"].style = style(bold = true) + style(numFmt = "0.00")   # `+` overrides
 
 # full fidelity when the builder is not enough
-import xl/core/style
+import xlsx/core/style
 sheet["A1"].style = Style(raw: XlStyle(
   font: XlFont(bold: some(true), color: some(XlColor(rgb: some("FF0000"))))))
 ```
@@ -138,15 +138,15 @@ wb.addCustomProperty("Department", "Finance")
 
 ## Streaming API (unchanged)
 
-The streaming reader (`xl/reader`) and constant-memory writer (`xl/writer`)
+The streaming reader (`xlsx/reader`) and constant-memory writer (`xlsx/writer`)
 keep their v1 surface. If code only streams, it needs no changes; you may still
-narrow `import xl` to `import xl/reader` / `import xl/writer`.
+narrow `import xlsx` to `import xlsx/reader` / `import xlsx/writer`.
 
 ## Errors
 
 v1 raised `XlError`. v2 keeps `XlError` as the base and adds specific subtypes
 (`XlFormatError`, `XlLimitError`, `XlPasswordError`, `XlIoError`) from
-`xl/core/errors`; catching `XlError` still works.
+`xlsx/core/errors`; catching `XlError` still works.
 
 ## Checklist
 

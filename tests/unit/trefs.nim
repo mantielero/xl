@@ -1,6 +1,6 @@
 ## Unit tests for Phase 7.1a A1 reference rewriting.
 
-import ../../src/xl/formula/refs
+import ../../src/xlsx/formula/refs
 
 proc insertRow(at, count: int): XlRefEdit {.inline.} =
   XlRefEdit(axis: xraRow, operation: xroInsert, at: at, count: count)

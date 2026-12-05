@@ -7,8 +7,8 @@
 ## as ISO text or as a serial).
 
 import std/[json, math, os, strutils, times]
-import ../../src/xl/book/bookapi
-import ../../src/xl/core/value
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/core/value
 
 proc closeTo(left, right: float): bool =
   abs(left - right) <= 1e-9 * max(1.0, abs(right))

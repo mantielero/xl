@@ -1,9 +1,9 @@
 ## Unit tests for the v2 facade, phase 4 block 5b-1: worksheet tables.
 
 import std/[os, strutils]
-import ../../src/xl/core/value
-import ../../src/xl/book/bookapi
-import ../../src/xl/zipio
+import ../../src/xlsx/core/value
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/zipio
 
 block: # a table writes tableN.xml, its rels, content type and tableParts
   let path = getTempDir() / "xl-tbl-basic.xlsx"

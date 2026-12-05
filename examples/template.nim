@@ -8,7 +8,7 @@
 # Template source: https://templates.office.com/en-us/invoice-with-sales-tax-tm03986960
 
 import std/random
-import xl/book/bookapi
+import xlsx/book/bookapi
 
 randomize()
 

@@ -7,11 +7,11 @@
 ## the table part, its relationship and its content type untouched.
 
 import std/[options, os, strutils]
-import ../../src/xl
-import ../../src/xl/book/bookapi
-import ../../src/xl/opc
-import ../../src/xl/xmlio/spandom
-import ../../src/xl/zipio
+import ../../src/xlsx
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/opc
+import ../../src/xlsx/xmlio/spandom
+import ../../src/xlsx/zipio
 import ../../tools/xmlcmp
 
 const TableFixture = "tests/fixtures/rust_xlsxwriter/table01.xlsx"

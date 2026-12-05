@@ -1,6 +1,6 @@
 ## Unit tests for Phase 7.4: formula tokenizer and AST.
 
-import ../../src/xl/formula/parser
+import ../../src/xlsx/formula/parser
 
 proc kinds(formula: string): seq[XlFormulaTokenKind] =
   for token in tokenizeFormula(formula):

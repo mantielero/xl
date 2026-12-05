@@ -10,8 +10,8 @@
 # Simplification: the v2 facade writes plain cell text, so this shows a merged,
 # centred cell rather than per-run rich text.
 
-import xl/book/bookapi
-import xl/core/style
+import xlsx/book/bookapi
+import xlsx/core/style
 
 var workbook = newWorkbook("Merge Rich String")
 let sheet = workbook.active

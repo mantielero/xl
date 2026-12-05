@@ -1,9 +1,9 @@
 ## Integration tests for Phase 7.2: future-function prefixes written to files.
 
 import std/[os, strutils]
-import ../../src/xl/writer
-import ../../src/xl/book/bookapi
-import ../../src/xl/zipio
+import ../../src/xlsx/writer
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/zipio
 
 proc readSheet(path: string): string =
   let archive = openZip(path)

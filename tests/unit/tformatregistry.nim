@@ -1,9 +1,9 @@
 ## Unit tests for the format registry and styles.xml serialization.
 
 import std/[os, options, strutils]
-import ../../src/xl/core/style
-import ../../src/xl/writer/styles
-import ../../src/xl/zipwriter
+import ../../src/xlsx/core/style
+import ../../src/xlsx/writer/styles
+import ../../src/xlsx/zipwriter
 import ../../tools/xmlcmp
 
 proc requireContains(haystack, needle: string) =

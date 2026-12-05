@@ -2,8 +2,8 @@
 
 import std/[os, random, strutils]
 import zippy
-import ../../src/xl/zipdeflate
-import ../../src/xl/zipwriter
+import ../../src/xlsx/zipdeflate
+import ../../src/xlsx/zipwriter
 
 proc joinedBlockRoundtrip(first, second: string) =
   let joined =

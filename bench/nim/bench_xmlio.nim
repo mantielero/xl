@@ -8,7 +8,7 @@
 ## reports the number of events and consumes the result.
 
 import std/[cmdline, parsexml, strutils, streams, syncio, times, xmlparser, xmltree]
-import ../../src/xl/xmlio/spandom
+import ../../src/xlsx/xmlio/spandom
 
 proc benchTokenizer(path: string): int64 =
   var tokenizer = newXmlTokenizer()

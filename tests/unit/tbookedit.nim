@@ -1,9 +1,9 @@
 ## Unit tests for the v2 facade, phase 4 block 4: structural edits.
 
 import std/[os, strutils]
-import ../../src/xl/core/value
-import ../../src/xl/book/bookapi
-import ../../src/xl/zipio
+import ../../src/xlsx/core/value
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/zipio
 
 block: # insertRows shifts cells and rewrites formulas
   var wb = newWorkbook()

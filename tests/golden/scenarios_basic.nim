@@ -3,7 +3,7 @@
 ## Builds a workbook with the v2 editor and records a normalized snapshot.
 
 import std/[times]
-import ../../src/xl/book/bookapi
+import ../../src/xlsx/book/bookapi
 import ./support
 
 proc build(): Workbook =

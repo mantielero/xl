@@ -1,9 +1,9 @@
 import std/[base64, endians, os, strutils, tables]
 import nimcrypto/[rijndael, bcmode, hash, hmac, sha2]
-import ../../src/xl
-import ../../src/xl/reader/stream
-import ../../src/xl/book/bookapi
-import ../../src/xl/zipwriter
+import ../../src/xlsx
+import ../../src/xlsx/reader/stream
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/zipwriter
 
 const
   cfbSignature = [0xD0'u8, 0xCF'u8, 0x11'u8, 0xE0'u8, 0xA1'u8, 0xB1'u8,

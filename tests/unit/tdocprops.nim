@@ -5,11 +5,11 @@
 ## reader and writer expose typed values with XML parity against licensed parts.
 
 import std/[os, strutils]
-import ../../src/xl
-import ../../src/xl/book/bookapi
-import ../../src/xl/opc
-import ../../src/xl/zipio
-import ../../src/xl/zipwriter
+import ../../src/xlsx
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/opc
+import ../../src/xlsx/zipio
+import ../../src/xlsx/zipwriter
 import ../../tools/xmlcmp
 
 const

@@ -1,10 +1,10 @@
 ## Unit tests for the v2 facade, phase 3c: objects <-> rows and streaming.
 
 import std/[options, os, times]
-import ../../src/xl/core/value
-import ../../src/xl/book/bookapi
-import ../../src/xl/book/objects
-import ../../src/xl/stream/api
+import ../../src/xlsx/core/value
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/book/objects
+import ../../src/xlsx/stream/api
 
 type
   Sale = object

@@ -9,15 +9,15 @@ not as available functionality. The matrix follows the feature list in
 
 | Layer | Module | Purpose |
 | --- | --- | --- |
-| Editor API (v2) | `xl/book/bookapi` | Create, open, edit and save a workbook with the ergonomic 1-based façade; untouched parts are preserved byte-for-byte. |
+| Editor API (v2) | `xlsx/book/bookapi` | Create, open, edit and save a workbook with the ergonomic 1-based façade; untouched parts are preserved byte-for-byte. |
 | Legacy DOM API | `xl/legacy` | The original v1 public API, removed in 2.0.0 (tag `v1-legacy-final`); migrate with `docs/MIGRATING.md`. |
-| Streaming reader | `xl/reader` | Bounded-memory row iteration, three `sharedStrings` modes, dates, formulas and sheet metadata, including sheet views and panes. |
-| Streaming writer | `xl/writer` | Constant-memory worksheets, format registry, schema-order elements, typed sheet views and panes, limits and shortest round-trip numbers. |
+| Streaming reader | `xlsx/reader` | Bounded-memory row iteration, three `sharedStrings` modes, dates, formulas and sheet metadata, including sheet views and panes. |
+| Streaming writer | `xlsx/writer` | Constant-memory worksheets, format registry, schema-order elements, typed sheet views and panes, limits and shortest round-trip numbers. |
 | Typed mapping | `xl/typemap` | `toSheet[T]` / `fromSheet[T]` for objects and tuples, `Option[T]`, `DateTime` and `Time`. |
-| Autofit | `xl/util/autofit` | Embedded Calibri/Arial metrics, ECMA-376 column widths and line-break row heights. |
-| OPC and XML core | `xl/opc`, `xl/zipio`, `xl/xmlio` | Raw parts, dirty tracking, ZIP64/deflate, pull tokenizer and small-part DOM. |
-| Style document | `xl/styles` | Span-based access to `cellXfs`, named styles, `dxfs`, indexed colors and theme colors of an existing workbook; can be supplied to the streaming writer. |
-| Rich strings | `xl/richtext` | Run-level `rPr` + `t` parsing into `XlRiches` and serialization for inline/shared strings. |
+| Autofit | `xlsx/util/autofit` | Embedded Calibri/Arial metrics, ECMA-376 column widths and line-break row heights. |
+| OPC and XML core | `xlsx/opc`, `xlsx/zipio`, `xlsx/xmlio` | Raw parts, dirty tracking, ZIP64/deflate, pull tokenizer and small-part DOM. |
+| Style document | `xlsx/styles` | Span-based access to `cellXfs`, named styles, `dxfs`, indexed colors and theme colors of an existing workbook; can be supplied to the streaming writer. |
+| Rich strings | `xlsx/richtext` | Run-level `rPr` + `t` parsing into `XlRiches` and serialization for inline/shared strings. |
 | CLI | `tools/xl_cli.nim` | `info`, `dump`, `to-csv`, `diff` and `validate`, also available as pure functions. |
 
 There are three ways to handle a file:
@@ -43,19 +43,19 @@ limits or only as raw XML; **No** = no API; **N/A** = not a read/write feature.
 
 | Feature | Read | Write | Preserve on edit | Notes |
 | --- | --- | --- | --- | --- |
-| ZIP central directory, ZIP64, stored/deflate, data descriptors | Yes | Yes | Yes | `xl/zipio.nim`, `xl/zipwriter.nim`; bounded reads and optional parallel block compression. |
-| OPC parts, content types, relationships | Yes | Yes | Yes | `xl/opc.nim`; unknown parts stay raw, only dirty parts are serialized. |
+| ZIP central directory, ZIP64, stored/deflate, data descriptors | Yes | Yes | Yes | `xlsx/zipio.nim`, `xl/zipwriter.nim`; bounded reads and optional parallel block compression. |
+| OPC parts, content types, relationships | Yes | Yes | Yes | `xlsx/opc.nim`; unknown parts stay raw, only dirty parts are serialized. |
 | XML tokenizer / small-part DOM | Yes | Yes | Yes | Prefixes, Strict OOXML, BOM, CDATA, entities and chunk boundaries covered by tests. |
 | Cell kinds `s`, `str`, `inlineStr`, `b`, `e`, `d`, `n`, empty cells and gaps | Yes | Yes | Yes | Streaming cells are `XlStreamCell`; writer cells are `XlWriteCell`. |
 | Shared strings | Yes | Yes | Yes (OPC) | Eager, lazy offset and mmap read modes; writer appends `<si>` to a temporary file. |
-| Rich strings | Yes | Yes | Partial (OPC) | `xl/richtext` exposes `XlRiches` on `XlStreamCell` for shared and inline strings; `richTextCell` writes runs with `<rPr>` fonts. Legacy keeps its limited `rPr` subset; OPC keeps the original part byte-for-byte. |
-| Formulas: normal, shared, array, cached value | Yes | Yes | Partial (OPC) | Reader expands shared formulas and reports `formulaType`, `formulaRef`, `sharedIndex` and `cachedValue`. Writers emit plain formula text, legacy CSE array formulas via `arrayFormulaCell` (`t="array" ref="..."`), and qualify Excel 2010+ / dynamic-array function names with `_xlfn.`/`_xlfn._xlws.` (option `qualifyFutureFunctions`, default on; `qualifyLambdaParameters` handles `_xlpm.`). Legacy edits preserve `t="array"`/`ref` and rewrite the range on structural edits. `dynamicArrayCell` writes dynamic arrays (`cm="1"` plus an `xl/metadata.xml` part and `sheetMetadata` relationship), matching XlsxWriter/Excel. The writer emits `<calcPr calcId="124519" fullCalcOnLoad="1"/>` by default (option `fullCalcOnLoad`) so formulas recalculate on open. `xl/formula/parser` provides a tokenizer and AST for A1/R1C1/3D/structured references (read-only analysis; no evaluator). |
+| Rich strings | Yes | Yes | Partial (OPC) | `xlsx/richtext` exposes `XlRiches` on `XlStreamCell` for shared and inline strings; `richTextCell` writes runs with `<rPr>` fonts. Legacy keeps its limited `rPr` subset; OPC keeps the original part byte-for-byte. |
+| Formulas: normal, shared, array, cached value | Yes | Yes | Partial (OPC) | Reader expands shared formulas and reports `formulaType`, `formulaRef`, `sharedIndex` and `cachedValue`. Writers emit plain formula text, legacy CSE array formulas via `arrayFormulaCell` (`t="array" ref="..."`), and qualify Excel 2010+ / dynamic-array function names with `_xlfn.`/`_xlfn._xlws.` (option `qualifyFutureFunctions`, default on; `qualifyLambdaParameters` handles `_xlpm.`). Legacy edits preserve `t="array"`/`ref` and rewrite the range on structural edits. `dynamicArrayCell` writes dynamic arrays (`cm="1"` plus an `xl/metadata.xml` part and `sheetMetadata` relationship), matching XlsxWriter/Excel. The writer emits `<calcPr calcId="124519" fullCalcOnLoad="1"/>` by default (option `fullCalcOnLoad`) so formulas recalculate on open. `xlsx/formula/parser` provides a tokenizer and AST for A1/R1C1/3D/structured references (read-only analysis; no evaluator). |
 | Dates: built-in/custom formats, 1900 and 1904, ISO `t="d"` | Yes | Partial | Partial | `dateTimeValue` / `timeValue`; typed mapping serializes `DateTime` and `Time` as UTC serials. |
 | Styles: fonts, fills, borders, alignment, protection, number formats | Yes | Yes | Partial | Legacy exposes the full `XlStyle`; the streaming registry deduplicates the same public type. |
-| Style-sheet and theme metadata (`cellXfs`, `cellStyleXfs`, `dxfs`, named styles, indexed colors, theme slots) | Yes | Partial | Yes (OPC) | `xl/styles` reads these records as typed `XlStyle` values, interns formats, edits named styles, raw and typed `dxfs`, indexed and theme colors. Add/update/clear keep ids stable; unmodified subtrees and parts stay byte-identical. `stylesDocument` copies them, including the theme, into a new streaming workbook and appends equal styles only once. |
+| Style-sheet and theme metadata (`cellXfs`, `cellStyleXfs`, `dxfs`, named styles, indexed colors, theme slots) | Yes | Partial | Yes (OPC) | `xlsx/styles` reads these records as typed `XlStyle` values, interns formats, edits named styles, raw and typed `dxfs`, indexed and theme colors. Add/update/clear keep ids stable; unmodified subtrees and parts stay byte-identical. `stylesDocument` copies them, including the theme, into a new streaming workbook and appends equal styles only once. |
 | Hyperlinks | Partial | Partial | Partial (OPC) | Legacy handles external links; internal `location` links are not modelled. Raw `<hyperlinks>` can be emitted with `writeSheetElement`. |
 | Merged cells | Yes | Yes | Partial | Legacy `merge`/`unmerge`; streaming `mergedRangeAt`; writer accepts raw `sekMergeCells`. |
-| Insert/delete rows and columns | N/A | Yes | Yes (rewritten) | Cell values and merges move. Cell formulas, data-validation and conditional-formatting `sqref`/formula ranges, defined names scoped to the edited sheet, table `ref`/`autoFilter`/`sortState` ranges and drawing `from`/`to` anchors are rewritten (`xl/formula/refs.nim`, `rewriteFormula`/`rewriteReference`); references to deleted cells become `#REF!` and anchor coordinates collapse to the deletion point. Unaffected parts stay byte-identical. |
+| Insert/delete rows and columns | N/A | Yes | Yes (rewritten) | Cell values and merges move. Cell formulas, data-validation and conditional-formatting `sqref`/formula ranges, defined names scoped to the edited sheet, table `ref`/`autoFilter`/`sortState` ranges and drawing `from`/`to` anchors are rewritten (`xlsx/formula/refs.nim`, `rewriteFormula`/`rewriteReference`); references to deleted cells become `#REF!` and anchor coordinates collapse to the deletion point. Unaffected parts stay byte-identical. |
 | Freeze and split panes | Yes | Yes | Yes (OPC) | `XlSheetView`, `XlPane` and `XlSelection` expose typed read data; `writeSheetViews` and `freezePanes` emit schema-ordered fragments. OPC preserves unknown view attributes and children. |
 | AutoFilter | Partial | Yes | Yes (OPC) | `XlAutoFilter` and `XlFilterColumn` expose range, value filters, custom filters and extension presence; `setAutoFilter` writes the fragment, its hidden `_xlnm._FilterDatabase` name and a verbatim x14 `<extLst>`. Legacy read remains raw XML. |
 | Page setup, margins, headers and footers | Yes | Yes | Yes (OPC) | `XlPrintOptions`, `XlPageMargins`, `XlPageSetup` and `XlHeaderFooter` expose typed read data; the writer adds `setPrintOptions`, `setPageMargins`, `setPageSetup` and `setHeaderFooter`, including once-only escaping of header/footer codes and a scoped `r:id` for printer settings. Legacy preserves the fragments semantically on edit. |
@@ -89,8 +89,8 @@ limits or only as raw XML; **No** = no API; **N/A** = not a read/write feature.
   Standard/CryptoAPI decryption and write/encryption remain pending.
 - Nothing pending inside the core: reference rewriting, `_xlfn.` prefixes,
   dynamic arrays, the formula parser and `fullCalcOnLoad` are implemented
-  (Phase 7). The formula evaluator lives in the separate `xl_calc` package
-  (`xl_calc/values`, `xl_calc/eval`, `xl_calc/deps`); see `xl_calc/readme.md`.
+  (Phase 7). The formula evaluator lives in the separate `xlsx_calc` package
+  (`xlsx_calc/values`, `xlsx_calc/eval`, `xlsx_calc/deps`); see `xlsx_calc/readme.md`.
 
 ## Executable examples
 
@@ -104,7 +104,7 @@ nim r examples/compat.nim
 ### Legacy DOM API
 
 ```nim
-import xl
+import xlsx
 
 var workbook = newWorkbook()
 var sheet = workbook.add("Hello")
@@ -119,7 +119,7 @@ doAssert loaded.active["A1"].value == "English:"
 ### Streaming write and read
 
 ```nim
-import xl
+import xlsx
 
 var writer = openStreamingWriter(path, "Data")
 writer.writeRow(1, @[textCell("Name"), numberCell(42)])
@@ -136,7 +136,7 @@ for row in reader.sheet(0).rows:
 
 ```nim
 import std/[options, times]
-import xl
+import xlsx
 
 xlType:
   type Person = object
@@ -164,7 +164,7 @@ cannot carry field pragmas; define an `xlColumnName` overload instead.
 ### Autofit
 
 ```nim
-import xl
+import xlsx
 
 var writer = openStreamingWriter(path)
 writer.writeSheet(data, 1, XlAutoFitOptions(enabled: true))
@@ -178,7 +178,7 @@ writing rows respectively.
 ### Charts
 
 ```nim
-import xl
+import xlsx
 
 var series = XlChartSeries(name: "Revenue", nameRef: "Sheet1!$B$1",
   categoryRef: "Sheet1!$A$2:$A$4", valueRef: "Sheet1!$B$2:$B$4")

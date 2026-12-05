@@ -2,10 +2,10 @@
 ## strings and the style table.
 
 import std/[options, strutils, tables]
-import ../../src/xl/core/style
-import ../../src/xl/book/model
-import ../../src/xl/book/sst
-import ../../src/xl/book/styletable
+import ../../src/xlsx/core/style
+import ../../src/xlsx/book/model
+import ../../src/xlsx/book/sst
+import ../../src/xlsx/book/styletable
 
 block: # sparse storage keeps only used cells and sorts columns
   let sheet = newSheetModel()

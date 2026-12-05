@@ -5,8 +5,8 @@
 ## omits `standalone="yes"`), so it is normalised before comparing a part.
 
 import std/[os, strutils, options]
-import ../../src/xl
-import ../../src/xl/zipio
+import ../../src/xlsx
+import ../../src/xlsx/zipio
 
 proc readPart(path, part: string): string =
   let archive = openZip(path)

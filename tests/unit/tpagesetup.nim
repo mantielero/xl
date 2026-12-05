@@ -7,10 +7,10 @@
 ## page fragments as raw DOM subtrees.
 
 import std/[options, os, strutils]
-import ../../src/xl
-import ../../src/xl/book/bookapi
-import ../../src/xl/xmlio/spandom
-import ../../src/xl/zipio
+import ../../src/xlsx
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/xmlio/spandom
+import ../../src/xlsx/zipio
 import ../../tools/xmlcmp
 
 const

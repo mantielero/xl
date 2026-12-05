@@ -1,7 +1,7 @@
 ## Unit tests for the streaming ZIP layer.
 
 import std/[os, strutils]
-import ../../src/xl/zipio
+import ../../src/xlsx/zipio
 import zippy
 import zippy/crc
 import zippy/ziparchives

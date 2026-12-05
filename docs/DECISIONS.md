@@ -39,7 +39,7 @@ the code.
   job on Linux. macOS and Windows run `nimble testCompat` on Nim 2.0.16 and
   2.2.14: a smoke suite covering file I/O, ZIP/OPC, streaming read/write,
   round-trip, CLI, parallel read and contract tests. `actions/cache` caches
-  `~/.nimble` keyed by OS, Nim version and `xl.nimble` hash.
+  `~/.nimble` keyed by OS, Nim version and `xlsx.nimble` hash.
 - **Discarded alternative:** keep the full 3-OS × 2-Nim matrix for every test,
   or split tests into many parallel macOS jobs. The full matrix was slow and
   expensive, especially on macOS where queued/cancelled runners stalled merges.
@@ -722,7 +722,7 @@ the code.
   replay it verbatim, as done for other raw worksheet elements. That would
   give preservation but no typed criteria for callers and no way to build a
   filter without hand-writing XML. A second alternative was adding the types to
-  a new feature module; worksheet metadata already lives in `xl/reader`, so a
+  a new feature module; worksheet metadata already lives in `xlsx/reader`, so a
   separate module would only duplicate exports.
 - **Reason:** the corpus has no sheet-level `<autoFilter>` fixture (only a
   leftover `_xlnm._FilterDatabase` name and a table-level filter), so parity is
@@ -735,7 +735,7 @@ the code.
 ## 2026-11-29 — Phase 5.2a sheet views and panes
 
 - **Decision:** define `XlSheetView`, `XlPane`, `XlSelection`, `XlPaneState`
-  and `XlPanePosition` in `xl/reader`. `loadSheetMetadata` parses them on
+  and `XlPanePosition` in `xlsx/reader`. `loadSheetMetadata` parses them on
   tokenizer events alongside dimensions, columns and merges. The writer
   imports those types and exposes `writeSheetViews` plus the `freezePanes`
   convenience helper; both emit one `<sheetViews>` fragment through the
@@ -779,12 +779,12 @@ the code.
 
 ## 2026-11-29 — Phase 5.1c rich strings
 
-- **Decision:** add `src/xl/richtext.nim`. A tokenizer-driven collector turns
+- **Decision:** add `src/xlsx/richtext.nim`. A tokenizer-driven collector turns
   `<r><rPr>...<t>` runs into the existing `XlRiches` type, so `XlStreamCell`
   gains a `riches` field and `richTextCell` writes runs as `<is>` or `<si>`
   according to the writer's string mode. Font properties are parsed directly
   from `<rPr>` child attributes and serialized through a shared
-  `serializeFontProperties` helper in `xl/writer/styles`, which uses `rFont`
+  `serializeFontProperties` helper in `xlsx/writer/styles`, which uses `rFont`
   for runs and `name` for style fonts. Shared strings index a `hasRuns` flag
   per span, so lazy and mmap modes decode run fonts only for strings that
   actually contain runs. Phonetic `<rPh>` text is ignored from both the plain
@@ -803,7 +803,7 @@ the code.
 
 ## 2026-11-28 — Writer numbers use Dragonbox round-trip and exact integers
 
-- **Decision:** add `src/xl/writer/numbers.nim`. Floats are appended with
+- **Decision:** add `src/xlsx/writer/numbers.nim`. Floats are appended with
   `addFloatRoundtrip` from `std/formatfloat`, which emits the shortest
   round-trip significand and, unlike `$float`, produces the same canonical form
   on Nim 2.0.16 and 2.2.14. Integers are emitted from a fixed 20-byte stack
@@ -831,7 +831,7 @@ the code.
 
 ## 2026-11-28 — Excel limits live in one reusable module
 
-- **Decision:** add `src/xl/writer/limits.nim` with the Excel limits (1,048,576
+- **Decision:** add `src/xlsx/writer/limits.nim` with the Excel limits (1,048,576
   rows, 16,384 columns, 32,767 characters per cell, 31-character sheet names),
   public validation helpers and `XlWriteError`. `stream.nim` imports and
   re-exports it, so the existing public entry points keep the same exception
@@ -852,7 +852,7 @@ the code.
 
 ## 2026-11-28 — Worksheet element order comes from one enum
 
-- **Decision:** `XlSheetElementKind` in `src/xl/writer/stream.nim` declares every
+- **Decision:** `XlSheetElementKind` in `src/xlsx/writer/stream.nim` declares every
   `CT_Worksheet` child in ECMA-376 sequence. `writeSheetElement` stores each
   supplied XML fragment in an array indexed by that enum; `beginRow` flushes the
   pre-`sheetData` entries in ordinal order and `close` flushes the post-`sheetData`
@@ -876,9 +876,9 @@ the code.
 ## 2026-11-28 — Streaming worksheet entries are stored, not deflated
 
 - **Decision:** write the worksheet through a new `XlZipStreamEntry` API in
-  `src/xl/zipwriter.nim`. The local header sets the general-purpose bit 3 and
+  `src/xlsx/zipwriter.nim`. The local header sets the general-purpose bit 3 and
   `finishEntry` appends a data descriptor with the incremental CRC32, the
-  stored size and the uncompressed size. `src/xl/reader/stream.nim`-style
+  stored size and the uncompressed size. `src/xlsx/reader/stream.nim`-style
   streaming is used on write: rows are appended from a 64 KiB buffer, so peak
   memory is bounded by one row plus that buffer. Text cells use `inlineStr` in
   `wsmInline` mode; `wsmSharedTemp` appends each `<si>` to a temporary file and
@@ -901,7 +901,7 @@ the code.
 ## 2026-11-28 — Writer style registry reuses `XlStyle`
 
 - **Decision:** implement the Phase 3 format registry in
-  `src/xl/writer/styles.nim` using the existing public `XlStyle` value types
+  `src/xlsx/writer/styles.nim` using the existing public `XlStyle` value types
   from `xl/legacy`. Deduplicate fonts, fills, borders, number formats and
   complete cell formats with ordered tables, keep the implicit default records
   (one font, two fills, one border, one `xf`) at ids 0, and emit alignment and
@@ -1029,7 +1029,7 @@ the code.
 
 ## 2026-11-27 — Add a `nimble test` task
 
-- **Decision:** define a `test` task in `xl.nimble` that runs `nim check` on the
+- **Decision:** define a `test` task in `xlsx.nimble` that runs `nim check` on the
   library and compiles/runs the XML parity unit test and the existing date
   test.
 - **Discarded alternative:** keep invoking `nim c -r` manually.
@@ -1149,7 +1149,7 @@ the code.
 
 ## 2026-11-27 — Set the minimum supported Nim version to 2.0.16
 
-- **Decision:** require `nim >= 2.0.16` in `xl.nimble` and validate that version
+- **Decision:** require `nim >= 2.0.16` in `xlsx.nimble` and validate that version
   in CI together with 2.2.14.
 - **Discarded alternative:** keep the inherited `nim >= 1.6.0` requirement.
 - **Reason:** the test harness imports `std/syncio`, which Nim 1.6.20 does not
@@ -1197,7 +1197,7 @@ the code.
 
 ## 2026-11-27 — OPC layer with raw-byte parts
 
-- **Decision:** `xl/opc.nim` reads `[Content_Types].xml` and `.rels` parts with
+- **Decision:** `xlsx/opc.nim` reads `[Content_Types].xml` and `.rels` parts with
   `std/xmlparser` as an initial bridge, indexes all other parts by normalized
   name and returns their unmodified bytes through `readPart`. Internal
   relationship targets are resolved relative to the source part, external ones
@@ -1212,7 +1212,7 @@ the code.
 
 ## 2026-11-27 — Streaming ZIP reader with own inflate
 
-- **Decision:** `xl/zipio.nim` opens archives with `std/memfiles`, parses the
+- **Decision:** `xlsx/zipio.nim` opens archives with `std/memfiles`, parses the
   central directory (including ZIP64) without copying entry data, and inflates
   each entry on demand into a caller-provided buffer with a fixed 32 KiB history
   window. The reader also validates CRC32 incrementally with slicing-by-8,
@@ -1259,8 +1259,8 @@ the code.
 
 ## 2026-11-28 — Keep the own XML tokenizer and span-based DOM
 
-- **Decision:** `xl/xmlio/tokenizer.nim` stays on the streaming critical path and
-  `xl/xmlio/spandom.nim` handles small editable parts. `bench/bench_xmlio.py`
+- **Decision:** `xlsx/xmlio/tokenizer.nim` stays on the streaming critical path and
+  `xlsx/xmlio/spandom.nim` handles small editable parts. `bench/bench_xmlio.py`
   regenerates a 1,000,000-row × 10-column `sheet.xml` (335 MB) and a 1,000-sheet
   small part, measures each parser three times through `bench/time_one.py` and
   writes `bench/xmlio_results.json`. Best samples on this machine:
@@ -1292,20 +1292,20 @@ the code.
 
 ## 2026-11-28 — Move the implementation under `src/`
 
-- **Decision:** the baseline implementation is now `src/xl/legacy.nim`, the
-  public package entry point is `src/xl.nim` (which imports and exports
-  `xl/legacy`), and the Phase 1 core modules live under `src/xl/`. A small
+- **Decision:** the baseline implementation is now `src/xlsx/legacy.nim`, the
+  public package entry point is `src/xlsx.nim` (which imports and exports
+  `xl/legacy`), and the Phase 1 core modules live under `src/xlsx/`. A small
   repository-root `xl.nim` re-exports the same implementation so that direct
   compilation from a checkout keeps working. Internal tests and benchmarks now
-  point at `../../src/xl/...`; `tests/contract/tsrc.nim` verifies that the
+  point at `../../src/xlsx/...`; `tests/contract/tsrc.nim` verifies that the
   `src/` entry point exports the frozen API.
 - **Discarded alternative:** leave the implementation at the repository root and
   add only a re-export under `src/`, or delete the root shim entirely.
 - **Reason:** Nimble uses `src/` as the package source directory, so examples
-  and installed users resolve `import xl` to `src/xl.nim`. Moving the real code
+  and installed users resolve `import xlsx` to `src/xlsx.nim`. Moving the real code
   there makes the new layout effective without changing any public symbol:
   `tests/contract/tgolden.nim` still passes unchanged through the root shim,
-  `tsrc.nim` passes through `src/xl.nim`, and all examples build. Keeping the
+  `tsrc.nim` passes through `src/xlsx.nim`, and all examples build. Keeping the
   root shim avoids breaking contributors who compile tests with `--path:.`
   instead of Nimble.
 
@@ -1328,7 +1328,7 @@ the code.
 
 ## 2026-11-28 — Add an additive streaming reader API
 
-- **Decision:** `src/xl/reader.nim` exports `openReader`, `XlReader`,
+- **Decision:** `src/xlsx/reader.nim` exports `openReader`, `XlReader`,
   `XlStreamSheet`, `iterator rows`, and typed `XlStreamCell`/`XlStreamRow`
   objects. `XlOpcPackage.openPartStream` exposes the Phase 1 streaming ZIP
   reader for worksheet parts. Shared strings are resolved from an in-memory
@@ -1432,7 +1432,7 @@ the code.
 
 ## 2026-11-28 — Adopt an internal Eisel-Lemire float parser for streaming
 
-- **Decision:** `src/xl/private/fastfloat.nim` parses numeric cells in the
+- **Decision:** `src/xlsx/private/fastfloat.nim` parses numeric cells in the
   streaming reader with a Clinger fast path for short decimals and the
   Eisel-Lemire core adapted from `fast_float` (Apache-2.0,
   https://github.com/fastfloat/fast_float). The 128-bit power table is kept in
@@ -1462,7 +1462,7 @@ the code.
   `zippy.compress(..., dfDeflate)`, clears `BFINAL` in non-final blocks and
   appends an empty stored block to realign the bit stream. The marker is chosen
   by inflating the candidate with the small-buffer streaming decoder in
-  `xl/zipio.nim`, which also verifies length and CRC32. `XlZipDeflateEntry`
+  `xlsx/zipio.nim`, which also verifies length and CRC32. `XlZipDeflateEntry`
   compresses up to eight blocks in parallel and writes them in input order.
   `XlWriteOptions.compression` enables this by default; `compression: false`
   restores stored entries. The default block size is 1 MiB and the default
@@ -1590,7 +1590,7 @@ the code.
 
 ## 2026-11-28 — Phase 4.2 font-free autofit
 
-- **Decision:** `xl/util/autofit.nim` embeds one-byte glyph advances for
+- **Decision:** `xlsx/util/autofit.nim` embeds one-byte glyph advances for
   printable ASCII in Calibri 11 and Arial 11. Other code points use the font's
   default advance and CJK ranges use twice that advance. Column widths follow
   the ECMA-376 formula `Truncate((pixels + padding) / maxDigitWidth * 256) /
@@ -1645,7 +1645,7 @@ the code.
 
 ## 2026-11-28 — Phase 5.1a style and theme document
 
-- **Decision:** `src/xl/styles.nim` uses `xmlio/spandom` to edit `xl/styles.xml`
+- **Decision:** `src/xlsx/styles.nim` uses `xmlio/spandom` to edit `xlsx/styles.xml`
   and the theme part in place. `cellXfs`, `cellStyleXfs`, named styles, `dxfs`,
   indexed colors and theme slots are read through small typed records; edits to
   named styles, raw `dxfs`, indexed colors and theme colors mark only the
@@ -1664,7 +1664,7 @@ the code.
 
 ## 2026-11-29 — Phase 5.1b typed formats
 
-- **Decision:** `xl/styles` now resolves `cellXfs` and `dxfs` to the existing
+- **Decision:** `xlsx/styles` now resolves `cellXfs` and `dxfs` to the existing
   `XlStyle` / `XlColor` types and exposes `internNumFmt`, `internFont`,
   `internFill`, `internBorder`, `addCellXf`, `updateCellXf`, `clearCellXf`,
   `addDxfStyle`, `updateDxfStyle` and `clearDxf`. Removing a record replaces it
@@ -1674,7 +1674,7 @@ the code.
   `serializeAlignment`, `serializeProtection` and `serializeNumFmt` helpers.
   Explicit false flags such as `<b val="0"/>` are preserved in both paths.
 - **Discarded alternative:** renumber the tables after a removal, or rebuild
-  `xl/styles.xml` from the format registry. Renumbering would silently retarget
+  `xlsx/styles.xml` from the format registry. Renumbering would silently retarget
   cells and conditional-formatting rules; rebuilding would drop unknown
   extensions and change unmodified subtrees.
 - **Reason:** stable ids match how OOXML references style records, and sharing
@@ -1685,8 +1685,8 @@ the code.
 ## 2026-12-01 — Phase 6.1 Agile encrypted OOXML reading
 
 - **Decision:** Phase 6.1 uses `nimcrypto` (pure Nim, MIT) for Agile 4.4
-  cryptographic primitives. A minimal in-tree CFB reader (`src/xl/cfb.nim`)
-  and MS-OFFCRYPTO Agile decryptor (`src/xl/offcrypto.nim`) decrypt the
+  cryptographic primitives. A minimal in-tree CFB reader (`src/xlsx/cfb.nim`)
+  and MS-OFFCRYPTO Agile decryptor (`src/xlsx/offcrypto.nim`) decrypt the
   `EncryptionInfo`/`EncryptedPackage` streams into a temporary decrypted ZIP.
   `password` is wired through `openPackage`, `openReader` and legacy `load`.
   Non-Agile MS-OFFCRYPTO versions are diagnosed with `XlCryptoFormatError`.
@@ -1701,7 +1701,7 @@ the code.
 
 - **Decision:** Sheet and workbook protection are represented as typed fields
   in legacy and streaming APIs, including modern hash attributes. Legacy save
-  preserves unchanged protection DOM through snapshots. `src/xl/protection.nim`
+  preserves unchanged protection DOM through snapshots. `src/xlsx/protection.nim`
   provides legacy XOR hashing/verification and modern SpreadsheetML hash
   generation/verification (SHA-512/SHA-384/SHA-256/SHA-1) using nimcrypto.
   Random salts use `nimcrypto/sysrand`.
@@ -1714,7 +1714,7 @@ the code.
 
 ## 2026-12-01 — Phase 7.1 A1 reference rewriting
 
-- **Decision:** Reference rewriting lives in `src/xl/formula/refs.nim` and works
+- **Decision:** Reference rewriting lives in `src/xlsx/formula/refs.nim` and works
   on text, building no workbook model. A single `XlRefEdit` descriptor
   (`axis`, `operation`, `at`, `count`) drives `rewriteFormula` (sheet-aware: it
   shifts unqualified references and references qualified with the named sheet,
@@ -1763,7 +1763,7 @@ the code.
 
 ## 2026-12-01 — Phase 7.2 modern-function prefixes
 
-- **Decision:** `src/xl/formula/future.nim` holds the function tables taken from
+- **Decision:** `src/xlsx/formula/future.nim` holds the function tables taken from
   the MS-XLSX "future functions" list and the XlsxWriter documentation, split
   into `_xlfn.` future functions, `_xlfn.` dynamic-array functions and
   `_xlfn._xlws.` worksheet functions, plus `_xlpm.` LAMBDA parameters.
@@ -1826,7 +1826,7 @@ the code.
 
 ## 2026-12-01 — Phase 7.4 formula parser
 
-- **Decision:** `src/xl/formula/parser.nim` provides `tokenizeFormula` and
+- **Decision:** `src/xlsx/formula/parser.nim` provides `tokenizeFormula` and
   `parseFormula`. The tokenizer is a hand-written scanner (numbers, strings with
   `""` escapes, booleans, errors, A1/R1C1/3D/external/structured references,
   identifiers, operators, delimiters); the parser is a precedence-climbing
@@ -1834,18 +1834,18 @@ the code.
   the range-intersection operator only between two references. Errors carry a
   source position. The parser is read-only analysis; it does not evaluate.
 - **Discarded alternative:** a grammar-generator dependency or an evaluator in
-  the core. The evaluator is the separate `xl_calc` package (7.6); a hand-written
+  the core. The evaluator is the separate `xlsx_calc` package (7.6); a hand-written
   scanner keeps the zero-dependency core and is enough for reference analysis.
 - **Reason:** correct reference analysis needs a real tokenizer (string and sheet
   handling, R1C1, structured references) that the earlier regex-style rewriting
   cannot provide. The corpus confirms the parser accepts every real formula used
   by the licensed fixtures.
 
-## 2026-12-01 — Phase 7.6 evaluator as a separate package `xl_calc`
+## 2026-12-01 — Phase 7.6 evaluator as a separate package `xlsx_calc`
 
 - **Decision:** The formula evaluator ships as a standalone package under
-  `xl_calc/` with its own `xl_calc.nimble` that `requires "xl"`. It consumes the
-  read-only `xl/formula/parser` AST and provides `values` (XlValue, error codes,
+  `xlsx_calc/` with its own `xlsx_calc.nimble` that `requires "xl"`. It consumes the
+  read-only `xlsx/formula/parser` AST and provides `values` (XlValue, error codes,
   coercions and operators), `eval` (`evaluate`/`evaluateFormula` with a core
   function set and a caller-supplied `XlCalcContext` for cells/ranges/names) and
   `deps` (reference collection, dependency graph, `topologicalOrder`, cycle
@@ -1858,20 +1858,20 @@ the code.
   compute results in Nim need evaluation, so keeping it opt-in avoids coupling
   and keeps the core small.
 
-## 2026-12-01 — Package layout: `srcDir` and the `xl_calc` subpackage
+## 2026-12-01 — Package layout: `srcDir` and the `xlsx_calc` subpackage
 
-- **Decision:** `xl.nimble` sets `srcDir = "src"` and adds `xl_calc` to
+- **Decision:** `xlsx.nimble` sets `srcDir = "src"` and adds `xlsx_calc` to
   `skipDirs`. Before this, Nimble treated the package as a root-layout module
   (`entryPoints = xl.nim`) and **omitted the whole `src/` tree** on install, so
   every installed copy was broken (`import xl/formula/parser` and even
   `xl/legacy` could not resolve). The CI `linux-full` job also runs
-  `xl_calc`'s own tests via a `working-directory: xl_calc` step.
+  `xlsx_calc`'s own tests via a `working-directory: xlsx_calc` step.
 - **Discarded alternative:** keeping the root `xl.nim` as the entry point and
-  making `src/xl.nim` a duplicate. The root file is only a compatibility shim for
-  root checkouts; the installed package must expose `src/xl.nim`.
+  making `src/xlsx.nim` a duplicate. The root file is only a compatibility shim for
+  root checkouts; the installed package must expose `src/xlsx.nim`.
 - **Reason:** without `srcDir`, `nimble install` shipped 2 files instead of the
-  31 that make up the library. With it, consumers and the `xl_calc` package
-  resolve the real modules, and `xl_calc` is excluded from the `xl` package so it
+  31 that make up the library. With it, consumers and the `xlsx_calc` package
+  resolve the real modules, and `xlsx_calc` is excluded from the `xl` package so it
   stays a separate dependency.
 
 ## 2026-12-03 — PLAN-V2 phase 0: defer moving legacy/xn out of src/
@@ -1890,18 +1890,18 @@ the code.
 ## 2026-12-03 — PLAN-V2 phase 1: core types extracted; legacy move deferred again
 
 - **Decision:** Phase 1 extracts the shared style/rich/error/ref types into
-  `src/xl/core/` (`style.nim`, `errors.nim`, `refs.nim`). `styles.nim`,
+  `src/xlsx/core/` (`style.nim`, `errors.nim`, `refs.nim`). `styles.nim`,
   `typemap.nim`, `richtext.nim` and `writer/styles.nim` now import `core` instead
   of `legacy`; `legacy` imports and re-exports `core`, and its duplicate
   definitions are removed. `check-deps` drops from six exceptions to one
-  (`src/xl.nim:legacy`).
+  (`src/xlsx.nim:legacy`).
 - **Deferred:** moving `legacy.nim`/`private/xn.nim` to `tests/oracle/` (the
   phase's closing step).
 - **Discarded alternative:** move them now and drop the `legacy` re-export from
-  `src/xl.nim`. That is impossible while the v1 facade IS the legacy API: the 14
+  `src/xlsx.nim`. That is impossible while the v1 facade IS the legacy API: the 14
   examples and ~38 tests call `newWorkbook`, `workbook.add`, ... and would all
   break, so `nimble t1` would be red — against the plan's own rule.
-- **Reason:** the last `src/xl.nim:legacy` exception can only disappear once the
+- **Reason:** the last `src/xlsx.nim:legacy` exception can only disappear once the
   v2 facade exists (phase 3) and examples/tests migrate (phase 5). The oracle
   move belongs with those phases; the substantive phase-1 goal (shared core with
   no engine depending on legacy except the eventual facade) is met.
@@ -1926,7 +1926,7 @@ the code.
 ## 2026-12-04 — v2 editor façade and the 2.0.0 migration
 
 - **Decision:** ship the ergonomic editor as a new module tree
-  (`xl/book/{model,sst,styletable,sheetxml,workbook,create,structure,features,styleappend,bookapi}.nim`)
+  (`xlsx/book/{model,sst,styletable,sheetxml,workbook,create,structure,features,styleappend,bookapi}.nim`)
   with **1-based** indices, an immutable `Value`/`Style`, and byte-for-byte
   preservation of untouched OPC parts. The v1 DOM editor (`xl/legacy`,
   `private/xn`) is retained through Phase 5 and deleted in Phase 6 (2.0.0); the

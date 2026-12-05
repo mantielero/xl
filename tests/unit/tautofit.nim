@@ -1,8 +1,8 @@
 ## Unit tests for Phase 4.2 font-free autofit.
 
 import std/[os, strutils]
-import ../../src/xl
-import ../../src/xl/zipio
+import ../../src/xlsx
+import ../../src/xlsx/zipio
 
 proc tempPath(name: string): string =
   getTempDir() / "xl-autofit-" & name & ".xlsx"

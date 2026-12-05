@@ -1,8 +1,8 @@
 ## Unit tests for Phase 5.1a style-sheet and theme access.
 
 import std/[os, sequtils, strutils]
-import ../../src/xl/styles
-import ../../src/xl/zipio
+import ../../src/xlsx/styles
+import ../../src/xlsx/zipio
 
 const
   Sample = "tests/fixtures/openpyxl/sample.xlsx"

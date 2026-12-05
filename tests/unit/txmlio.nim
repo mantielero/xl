@@ -1,8 +1,8 @@
 ## Unit tests for the DOM-free XML tokenizer and span-based DOM.
 
 import std/[random, strutils]
-import ../../src/xl/xmlio/tokenizer
-import ../../src/xl/xmlio/spandom
+import ../../src/xlsx/xmlio/tokenizer
+import ../../src/xlsx/xmlio/spandom
 
 proc tokenize(data: string, chunkSize: int): seq[string] =
   var tokenizer = newXmlTokenizer()

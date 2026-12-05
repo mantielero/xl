@@ -8,12 +8,12 @@
 ## person parts and their worksheet extension are preserved as raw data.
 
 import std/[os, strutils]
-import ../../src/xl
-import ../../src/xl/book/bookapi
-import ../../src/xl/opc
-import ../../src/xl/xmlio/spandom
-import ../../src/xl/zipio
-import ../../src/xl/zipwriter
+import ../../src/xlsx
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/opc
+import ../../src/xlsx/xmlio/spandom
+import ../../src/xlsx/zipio
+import ../../src/xlsx/zipwriter
 import ../../tools/xmlcmp
 
 const CommentFixture = "tests/fixtures/openpyxl/comments.xlsx"

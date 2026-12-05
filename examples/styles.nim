@@ -7,8 +7,8 @@
 
 # Example source: https://www.gemboxsoftware.com/spreadsheet/examples/c-sharp-vb-net-excel-style-formatting/202
 
-import xl/book/bookapi
-import xl/core/style
+import xlsx/book/bookapi
+import xlsx/core/style
 
 var workbook = newWorkbook("Styles")
 let sheet = workbook.active

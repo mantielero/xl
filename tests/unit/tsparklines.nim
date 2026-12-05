@@ -5,11 +5,11 @@
 ## an ECMA-376 extension block with XML parity against licensed reference XML.
 
 import std/[os, strutils]
-import ../../src/xl
-import ../../src/xl/book/bookapi
-import ../../src/xl/xmlio/spandom
-import ../../src/xl/zipio
-import ../../src/xl/zipwriter
+import ../../src/xlsx
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/xmlio/spandom
+import ../../src/xlsx/zipio
+import ../../src/xlsx/zipwriter
 import ../../tools/xmlcmp
 
 const

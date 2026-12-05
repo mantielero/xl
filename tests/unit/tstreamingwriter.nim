@@ -1,9 +1,9 @@
 ## Unit tests for the constant-memory streaming writer.
 
 import std/[os, options, sequtils, strutils]
-import ../../src/xl
-import ../../src/xl/book/bookapi
-import ../../src/xl/zipwriter
+import ../../src/xlsx
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/zipwriter
 import ../../tools/xmlcmp
 
 proc requireContains(haystack, needle: string) =

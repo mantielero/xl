@@ -1,7 +1,7 @@
 ## Integration tests for the `xl` command-line utilities (Phase 4.3).
 
 import std/[os, strutils]
-import ../../src/xl
+import ../../src/xlsx
 import ../../tools/xl_cli
 
 const Fixture = "tests/fixtures/openpyxl/hidden_sheets.xlsx"

@@ -7,18 +7,18 @@ All new documentation follows the English-only rule in `AGENTS.md`. References u
 
 | Item | Finding |
 | --- | --- |
-| Baseline | `mantielero/xl`, commit `3f4a3ee50eff48e03502a6d3a5dc335ff9ba00b6` (2024-07-13, "Merge pull request #6 from igordsm/date-1900"), remote `origin = https://github.com/mantielero/xl`. |
-| Source layout | `xl.nim` (3749 lines) plus `xl/private/xn.nim` (707 lines), at repository root. |
-| Version / toolchain | `xl.nimble:9-17`: version 1.1.0, `nim >= 1.6.0`, `zippy >= 0.10.4` (installed locally: zippy 0.10.20). |
-| License | MIT; `license.txt`: "Copyright (c) Chen Kai-Hung, Ward". Compatible with the plan. The copyright headers are in `xl.nim:1-6`, `xl/private/xn.nim:1-6`, `xl.nimble:1-6`. |
-| Files reviewed | `xl.nim`, `xl/private/xn.nim`, `readme.md`, `changelog.md`, `xl.nimble`, `tests/dates/tdates.nim`, all `examples/*.nim`, `docs/index.html` (generated API docs). |
-| Tests present | One test file, `tests/dates/tdates.nim` (5 date assertions). `xl.nimble` defines only `example` and `sweep` tasks; **there is no `nimble test` task**, so the rule "run `nimble test` after every change" cannot be satisfied until Phase 0.6 adds it. |
+| Baseline | `mantielero/xlsx`, commit `3f4a3ee50eff48e03502a6d3a5dc335ff9ba00b6` (2024-07-13, "Merge pull request #6 from igordsm/date-1900"), remote `origin = https://github.com/mantielero/xlsx`. |
+| Source layout | `xl.nim` (3749 lines) plus `xlsx/private/xn.nim` (707 lines), at repository root. |
+| Version / toolchain | `xlsx.nimble:9-17`: version 1.1.0, `nim >= 1.6.0`, `zippy >= 0.10.4` (installed locally: zippy 0.10.20). |
+| License | MIT; `license.txt`: "Copyright (c) Chen Kai-Hung, Ward". Compatible with the plan. The copyright headers are in `xl.nim:1-6`, `xlsx/private/xn.nim:1-6`, `xlsx.nimble:1-6`. |
+| Files reviewed | `xl.nim`, `xlsx/private/xn.nim`, `readme.md`, `changelog.md`, `xlsx.nimble`, `tests/dates/tdates.nim`, all `examples/*.nim`, `docs/index.html` (generated API docs). |
+| Tests present | One test file, `tests/dates/tdates.nim` (5 date assertions). `xlsx.nimble` defines only `example` and `sweep` tasks; **there is no `nimble test` task**, so the rule "run `nimble test` after every change" cannot be satisfied until Phase 0.6 adds it. |
 
 ### Discrepancy with `AGENTS.md`
 
 `AGENTS.md` section 1.1 and Phase 0 assume a read-only copy of the original
 repository at `upstream/xl/`. That directory does not exist: the user replaced it
-with a clone of the `mantielero/xl` fork at the repository root. **The fork at the
+with a clone of the `mantielero/xlsx` fork at the repository root. **The fork at the
 root is the baseline and source of truth from now on**; all citations below refer
 to it. Task 0.7 should record the commit hash in `upstream/BASELINE.md` (or an
 agreed replacement path).
@@ -48,7 +48,7 @@ agreed replacement path).
 
 ### 2.2 XML
 
-- `xl/private/xn.nim:8-12` states that `XlNode` is copied from `std/xmltree` and
+- `xlsx/private/xn.nim:8-12` states that `XlNode` is copied from `std/xmltree` and
   `std/xmlparser`. `parseXn (345-347)` calls `parseXml (306-347)`, which uses
   `std/parsexml.XmlParser` with `{reportWhitespace}` and builds a **full DOM**
   (`XlNode`, `xn.nim:14-40`). `xl.nim:parse (513-516)` converts a raw part to DOM
@@ -121,7 +121,7 @@ the DOM (`$$`). Untouched OPC parts keep their XML bytes but are recompressed.
    streaming inflater (32 KB window) or an upstream zippy contribution; record the
    decision in `docs/DECISIONS.md`.
 2. **XML parser and its share of runtime?** `std/parsexml.XmlParser` via a DOM
-   copied into `xl/private/xn.nim`; the whole part is parsed on first access. The
+   copied into `xlsx/private/xn.nim`; the whole part is parsed on first access. The
    `experimental` path only skips the sheet-level DOM, it is not streaming. No
    benchmark exists yet, so no performance share can be claimed.
 3. **Which listed features already exist?** See the matrix: styles, rich strings,

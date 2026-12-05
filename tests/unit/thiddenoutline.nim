@@ -6,9 +6,9 @@
 ## accessors that keep `<outlinePr>` in the DOM.
 
 import std/[os, strutils]
-import ../../src/xl
-import ../../src/xl/book/bookapi
-import ../../src/xl/zipio
+import ../../src/xlsx
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/zipio
 
 const
   HideUnhide = "tests/fixtures/closedxml/HideUnhide.xlsx"

@@ -7,7 +7,7 @@
 ## It also rejects non-empty streamed cells absent from the reference.
 
 import std/[json, math, os, strutils, tables, times]
-import ../../src/xl/reader
+import ../../src/xlsx/reader
 
 proc closeTo(left, right: float): bool =
   abs(left - right) <= 1e-12 * max(1.0, abs(right))

@@ -5,8 +5,8 @@
 ## `edit.txt`) pin. Replaces the frozen v1 API contract for 2.0.0.
 
 import std/[options, os, times]
-import ../../src/xl/book/bookapi
-import ../../src/xl/core/style
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/core/style
 
 proc assertEditorContract() =
   let path = getTempDir() / "xl-golden-contract.xlsx"

@@ -10,8 +10,8 @@
 # Simplification: the legacy `collection()` object does not exist in the v2
 # API, so the bold/money formats are applied directly to the cells they cover.
 
-import xl/book/bookapi
-import xl/core/style
+import xlsx/book/bookapi
+import xlsx/core/style
 
 # Some data we want to write to the worksheet.
 const expenses = {

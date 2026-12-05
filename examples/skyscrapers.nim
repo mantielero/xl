@@ -7,8 +7,8 @@
 
 # Example source: https://www.gemboxsoftware.com/spreadsheet/examples/c-sharp-create-write-excel-file/402
 
-import xl/book/bookapi
-import xl/core/style
+import xlsx/book/bookapi
+import xlsx/core/style
 
 var workbook = newWorkbook("Skyscrapers")
 let sheet = workbook.active

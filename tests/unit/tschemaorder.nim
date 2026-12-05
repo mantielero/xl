@@ -1,9 +1,9 @@
 ## Unit tests for ECMA-376 worksheet element ordering.
 
 import std/[os, strutils, xmltree]
-import ../../src/xl
-import ../../src/xl/book/bookapi
-import ../../src/xl/zipwriter
+import ../../src/xlsx
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/zipwriter
 import ../../tools/xmlcmp
 
 proc requireError(body: proc()) =

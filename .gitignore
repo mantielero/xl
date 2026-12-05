@@ -93,10 +93,10 @@ nimcache/
 /bench/results.json
 /bench/rust/target/
 
-# xl_calc test binaries
-/xl_calc/tests/tvalues
-/xl_calc/tests/teval
-/xl_calc/tests/tdeps
+# xlsx_calc test binaries
+/xlsx_calc/tests/tvalues
+/xlsx_calc/tests/teval
+/xlsx_calc/tests/tdeps
 
 # Generated NimDoc index files
 /docs/**/*.idx

@@ -7,7 +7,7 @@
 
 # Example source: https://xlsxwriter.readthedocs.io/tutorial01.html
 
-import xl/book/bookapi
+import xlsx/book/bookapi
 
 # Some data we want to write to the worksheet.
 const expenses = {

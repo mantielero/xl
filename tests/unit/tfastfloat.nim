@@ -1,7 +1,7 @@
 ## Equivalence and edge-case tests for the internal fast float parser.
 
 import std/[math, random]
-import ../../src/xl/private/fastfloat
+import ../../src/xlsx/private/fastfloat
 
 proc cStrtod(text: cstring, endptr: ptr cstring): cdouble {.
   importc: "strtod", header: "<stdlib.h>".}

@@ -47,28 +47,28 @@ while IFS= read -r file; do
 done < <(find src -name '*.nim')
 
 # 2) core must not import book/stream/legacy.
-if [[ -d src/xl/core ]]; then
+if [[ -d src/xlsx/core ]]; then
   while IFS= read -r file; do
     if grep -qE '^(import|export).*(book|stream|legacy)' "$file" 2>/dev/null; then
       fail "$file (core) imports book/stream/legacy"
     fi
-  done < <(find src/xl/core -name '*.nim')
+  done < <(find src/xlsx/core -name '*.nim')
 fi
 
 # 3) book must not import stream, and stream must not import book.
-if [[ -d src/xl/book ]]; then
+if [[ -d src/xlsx/book ]]; then
   while IFS= read -r file; do
     if grep -qE '^(import|export).*stream' "$file" 2>/dev/null; then
       fail "$file (book) imports stream"
     fi
-  done < <(find src/xl/book -name '*.nim')
+  done < <(find src/xlsx/book -name '*.nim')
 fi
-if [[ -d src/xl/stream ]]; then
+if [[ -d src/xlsx/stream ]]; then
   while IFS= read -r file; do
     if grep -qE '^(import|export).*book' "$file" 2>/dev/null; then
       fail "$file (stream) imports book"
     fi
-  done < <(find src/xl/stream -name '*.nim')
+  done < <(find src/xlsx/stream -name '*.nim')
 fi
 
 if [[ $status -eq 0 ]]; then

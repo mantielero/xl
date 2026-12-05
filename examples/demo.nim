@@ -10,8 +10,8 @@
 # are not part of it, and the legacy `collection()` groups do not exist, so
 # those parts of the original demo are reduced to the formats v2 can express.
 
-import xl/book/bookapi
-import xl/core/style
+import xlsx/book/bookapi
+import xlsx/core/style
 import std/[times, strformat]
 
 const DateFmt = style(numFmt = "yyyy/m/d")

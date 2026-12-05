@@ -6,7 +6,7 @@ after each gate.
 ## Phases
 
 - [x] **Phase 0 — preparation** (see notes below)
-- [~] Phase 1 — shared `core` types: extracted to `src/xl/core/{style,errors,refs}.nim`;
+- [~] Phase 1 — shared `core` types: extracted to `src/xlsx/core/{style,errors,refs}.nim`;
       dependents import `core`, not `legacy`. Oracle move deferred to phases 3+5
       (see DECISIONS).
 - [~] Phase 2 — editor engine (`book/`):
@@ -55,7 +55,7 @@ after each gate.
       `tests/unit/tbookstructure.nim`.
       **block 4 (structural edits) done** — `insertRows`/`deleteRows`/
       `insertCols`/`deleteCols` shift cells, rewrite formulas via
-      `xl/formula/refs` (`#REF!` for deleted targets) and move merges, frozen
+      `xlsx/formula/refs` (`#REF!` for deleted targets) and move merges, frozen
       panes, column formats and row options. Tests: `tests/unit/tbookedit.nim`.
       **block 5a (validation + conditional formatting) done** — `book/features.nim`
       holds the types and schema-ordered serializers: `addValidation` with
@@ -77,7 +77,7 @@ after each gate.
       **block 6 (document properties + protection) done** — `setTitle`/
       `setCreator`/`setProperties`/`addCustomProperty` write
       `docProps/core.xml`, `app.xml` and `custom.xml`; `protectSheet`/
-      `unprotectSheet` (legacy XOR hash via `xl/protection`) write
+      `unprotectSheet` (legacy XOR hash via `xlsx/protection`) write
       `<sheetProtection>`, and `protectWorkbook` writes `<workbookProtection>`
       into `xl/workbook.xml`. Tests: `tests/unit/tbookdocprops.nim`.
       **block 7 (containers + preserve-only) done** — `newWorkbook(kind=...)`
@@ -116,7 +116,7 @@ after each gate.
 | Date | Commit | t0 | t1 | t2 | Notes |
 |------|--------|----|----|----|-------|
 | 2026-12-03 | phase 0 | ok | ok | – | goldens basic/edit generated; legacy move deferred to phase 1 |
-| 2026-12-03 | phase 1 | ok | ok | – | core/{style,errors,refs} extracted; 1 dependency exception left (src/xl.nim) |
+| 2026-12-03 | phase 1 | ok | ok | – | core/{style,errors,refs} extracted; 1 dependency exception left (src/xlsx.nim) |
 | 2026-12-03 | phase 2a | ok | ok | – | book/{model,sst,styletable} + tbookmodel; no src/ import of book yet |
 | 2026-12-03 | phase 2b | ok | ok | – | book/sheetxml (split+parse+serialize) + tbooksheetxml; corpus model round-trip |
 | 2026-12-03 | phase 2c | ok | ok | – | book/workbook + tbookidentity: 25 fixtures byte-identical; locality verified. Phase 2 core complete |
@@ -165,8 +165,8 @@ property-preserving `core.xml` edits; Excel 1900 leap-year correction in
 
 ## Phase 6 — remove the legacy editor (2.0.0)
 
-- Deleted `src/xl/legacy.nim` and `src/xl/private/xn.nim`; `src/xl.nim` now
-  re-exports `xl/book/bookapi` (the v2 façade) instead of legacy.
+- Deleted `src/xlsx/legacy.nim` and `src/xlsx/private/xn.nim`; `src/xlsx.nim` now
+  re-exports `xlsx/book/bookapi` (the v2 façade) instead of legacy.
 - Version bumped to 2.0.0.
 - `tools/check-deps.sh`: no legacy exceptions remain.
 - Added `Sheet.copy(name)` (v2) so `timages`' copy-preservation tests run on the
@@ -184,7 +184,7 @@ without `legacy.nim`.
 
 - `.github/workflows/test.yml` runs on push/PR to `main`:
   `linux-full` (Nim 2.0.16 + 2.2.14: check-deps + ratchet, `nimble test`,
-  `nimble golden`, `xl_calc` tests, `nimble example`), `windows-compat`
+  `nimble golden`, `xlsx_calc` tests, `nimble example`), `windows-compat`
   (`nimble testCompat`), `differentials` (differential + parallel read) and
   `sanitizers` (ASan/UBSan).
 - **macOS runs on demand only** (`workflow_dispatch` with `run_macos`), never on

@@ -11,8 +11,8 @@
 # API, so the bold/money/date formats are applied directly to the cells they
 # cover.
 
-import xl/book/bookapi
-import xl/core/style
+import xlsx/book/bookapi
+import xlsx/core/style
 import std/times
 
 # Some data we want to write to the worksheet.

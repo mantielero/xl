@@ -1,10 +1,10 @@
 ## Unit tests for the v2 facade, phase 4 block 1: styles.
 
 import std/[os, strutils]
-import ../../src/xl/core/value
-import ../../src/xl/core/errors
-import ../../src/xl/book/bookapi
-import ../../src/xl/zipio
+import ../../src/xlsx/core/value
+import ../../src/xlsx/core/errors
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/zipio
 
 proc part(path, name: string): string =
   let z = openZip(path)

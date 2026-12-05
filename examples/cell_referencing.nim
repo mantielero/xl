@@ -10,7 +10,7 @@
 # Simplification: the v2 facade has no per-range border/outline styling
 # (`sheet.range(...).outline = ...`), so only the range bounds are shown here.
 
-import xl/book/bookapi
+import xlsx/book/bookapi
 import std/strformat
 
 var workbook = newWorkbook("Referencing")

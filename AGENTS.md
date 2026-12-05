@@ -17,7 +17,7 @@ Extend `khchen/xl` (https://github.com/khchen/xl; a pure Nim library to read, cr
 The baseline is the commit this repository was forked from (origin: https://github.com/khchen/xl). There is **no** `upstream/xl/` working copy: the fork is at the repository root and the original sources live in Git history. The exact commit is recorded in **`upstream/BASELINE.md`**:
 
 - The baseline sources are frozen in Git history for reference. The 2.0.0 public API is the v2 editor façade (`xl/book/bookapi`), which replaces the removed v1 DOM editor (tag `v1-legacy-final`); inspect the original sources with `git show <hash>:<path>` (see `upstream/BASELINE.md`).
-- The evolved library lives in `src/` with the public API in `src/xl.nim` (Nimble `srcDir = "src"`). Tests, examples and benchmarks import it as `xl` (see the per-directory `config.nims`). Reuse and adapt baseline code while keeping the original attribution and license (check the fork's `license.txt`/`NOTICE`).
+- The evolved library lives in `src/` with the public API in `src/xlsx.nim` (Nimble `srcDir = "src"`). Tests, examples and benchmarks import it as `xlsx` (see the per-directory `config.nims`). Reuse and adapt baseline code while keeping the original attribution and license (check the fork's `license.txt`/`NOTICE`).
 - Benchmarks and parity tests compare `src/` against the frozen API in `tests/contract/` (golden tests) and against Excel-authored fixtures in `tests/fixtures/`.
 - If upstream changes, do not merge it automatically: record the new baseline commit in `upstream/BASELINE.md` and the rationale in `docs/DECISIONS.md`.
 - The baseline public API is the compatibility contract (rule of section 2): `tests/contract/tgolden.nim` pins it (behavioural *golden tests*).
@@ -39,7 +39,7 @@ The baseline is the commit this repository was forked from (origin: https://gith
 ## 3. Target repository structure
 
 ```
-xl.nimble                     # package definition (srcDir = "src")
+xlsx.nimble                   # package definition (srcDir = "src")
 src/
   xl.nim                      # public entry point; re-exports the public API
   xl/
@@ -76,7 +76,7 @@ tools/
   xl_cli.nim xmlcmp.nim       # CLI (info/dump/to-csv/diff/validate) and XML parity harness
 ```
 
-This tree reflects the 2.0.0 layout: the v2 editor lives in `xl/book/`, the v1 DOM editor (`legacy.nim`, `private/xn.nim`) was removed, and `src/xl.nim` re-exports the v2 API.
+This tree reflects the 2.0.0 layout: the v2 editor lives in `xlsx/book/`, the v1 DOM editor (`legacy.nim`, `private/xn.nim`) was removed, and `src/xlsx.nim` re-exports the v2 API.
 
 Move the existing code into this structure gradually (with re-exports), not all at once.
 

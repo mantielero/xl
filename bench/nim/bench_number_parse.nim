@@ -8,7 +8,7 @@
 ##   /tmp/opencode/bench_number_parse scientific
 
 import std/[cmdline, random, strutils, times]
-import ../../src/xl/private/fastfloat
+import ../../src/xlsx/private/fastfloat
 
 const
   Count = 1_000_000

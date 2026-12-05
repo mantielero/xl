@@ -4,8 +4,8 @@
 ##   [ROWS] [inline|shared] [stored|deflated] [BLOCK_MIB] [THREADS]
 
 import std/[cmdline, monotimes, strutils, times]
-import ../../src/xl
-import ../../src/xl/zipdeflate
+import ../../src/xlsx
+import ../../src/xlsx/zipdeflate
 
 const Cols = 10
 

@@ -1,8 +1,8 @@
 ## Read every cell of a workbook with the v2 editor.
 
 import std/[cmdline, math, strutils]
-import ../../src/xl/book/bookapi
-import ../../src/xl/core/value
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/core/value
 
 proc main() =
   if paramCount() != 1:

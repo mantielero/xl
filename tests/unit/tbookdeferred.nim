@@ -1,11 +1,11 @@
 ## Unit tests for the deferred Phase 4 items: multi-sheet and opened-file styles.
 
 import std/[os, strutils]
-import ../../src/xl/core/value
-import ../../src/xl/core/errors
-import ../../src/xl/book/bookapi
-import ../../src/xl/book/workbook
-import ../../src/xl/zipio
+import ../../src/xlsx/core/value
+import ../../src/xlsx/core/errors
+import ../../src/xlsx/book/bookapi
+import ../../src/xlsx/book/workbook
+import ../../src/xlsx/zipio
 
 proc repoRoot(): string =
   result = currentSourcePath().splitPath.head / ".." / ".."
